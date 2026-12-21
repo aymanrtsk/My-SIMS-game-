@@ -1,0 +1,483 @@
+function stopUIEvent(e) {
+  e.stopPropagation();
+}
+
+function closeWoho() {
+  if (wohoMenu) wohoMenu.classList.remove('open');
+}
+
+function cancelHandHold() {
+  if (!handHoldActive) return;
+  handHoldActive = false;
+  if (holdHandsBtn) holdHandsBtn.textContent = 'Hold Hands';
+  if (releaseHandBtn) releaseHandBtn.classList.remove('show');
+}
+
+function cancelAnyMiniGame() {
+  hugActive = false;
+  hugBlend = 0;
+  backHugActive = false;
+  backHugBlend = 0;
+  backHugTime = 0;
+  syncDanceActive = false;
+  syncDanceBlend = 0;
+  syncDanceTime = 0;
+  syncDanceClosing = false;
+  clearTimeout(window._bhTimer);
+  clearTimeout(window._syncTimer);
+}
+
+function startHug() {
+  if (hugActive || backHugActive || syncDanceActive) return;
+  cancelHandHold();
+  cancelAnyMiniGame();
+  closeWoho();
+  npcPanelOpen = false;
+  if (npcPanel) npcPanel.classList.remove('open');
+  if (interactBtn) interactBtn.classList.remove('show');
+
+  let dx = npc.position.x - player.position.x;
+  let dz = npc.position.z - player.position.z;
+  let dist = Math.hypot(dx, dz);
+  if (dist < 0.05) { dx = 0; dz = 1; dist = 1; }
+  const dirX = dx / dist;
+  const dirZ = dz / dist;
+
+  const midX = (player.position.x + npc.position.x) * 0.5;
+  const midZ = (player.position.z + npc.position.z) * 0.5;
+
+  const pairLimit = LIMIT - 0.15;
+  hugTargetPX = THREE.MathUtils.clamp(midX - dirX * 0.150, -pairLimit, pairLimit);
+  hugTargetPZ = THREE.MathUtils.clamp(midZ - dirZ * 0.150, -pairLimit, pairLimit);
+  hugTargetNX = THREE.MathUtils.clamp(midX + dirX * 0.160, -pairLimit, pairLimit);
+  hugTargetNZ = THREE.MathUtils.clamp(midZ + dirZ * 0.160, -pairLimit, pairLimit);
+
+  hugTargetPYaw = Math.atan2(dirX, dirZ);
+  hugTargetNYaw = Math.atan2(-dirX, -dirZ);
+
+  hugStartPX = player.position.x;
+  hugStartPZ = player.position.z;
+  hugStartPYaw = player.rotation.y;
+  hugStartNX = npc.position.x;
+  hugStartNZ = npc.position.z;
+  hugStartNYaw = npc.rotation.y;
+
+  velX = 0; velZ = 0;
+  npcVelX = 0; npcVelZ = 0;
+  stick.x = 0; stick.y = 0;
+
+  hugActive = true;
+  hugTime = 0;
+  hugBlend = 0;
+  heartTimer = 0.75;
+
+  if (npcDialogue) npcDialogue.textContent = "Aww, come here! *hug*";
+  npcTalkAnim = 1.0;
+}
+
+function startBackHug() {
+  if (backHugActive || hugActive || syncDanceActive) return;
+  cancelHandHold();
+  cancelAnyMiniGame();
+  closeWoho();
+  npcPanelOpen = false;
+  if (npcPanel) npcPanel.classList.remove('open');
+  if (interactBtn) interactBtn.classList.remove('show');
+
+  let dx = npc.position.x - player.position.x;
+  let dz = npc.position.z - player.position.z;
+  let dist = Math.hypot(dx, dz);
+  if (dist < 0.05) {
+    dx = Math.sin(npc.rotation.y);
+    dz = Math.cos(npc.rotation.y);
+    dist = 1;
+  }
+  const dirX = dx / dist;
+  const dirZ = dz / dist;
+  const pairLimit = LIMIT - 0.15;
+
+  bhTargetNX = THREE.MathUtils.clamp(npc.position.x, -pairLimit, pairLimit);
+  bhTargetNZ = THREE.MathUtils.clamp(npc.position.z, -pairLimit, pairLimit);
+  bhTargetNYaw = Math.atan2(dirX, dirZ);
+
+  bhTargetPX = THREE.MathUtils.clamp(bhTargetNX - dirX * 0.205, -pairLimit, pairLimit);
+  bhTargetPZ = THREE.MathUtils.clamp(bhTargetNZ - dirZ * 0.205, -pairLimit, pairLimit);
+  bhTargetPYaw = bhTargetNYaw;
+
+  bhStartPX = player.position.x;
+  bhStartPZ = player.position.z;
+  bhStartPYaw = player.rotation.y;
+  bhStartNX = npc.position.x;
+  bhStartNZ = npc.position.z;
+  bhStartNYaw = npc.rotation.y;
+
+  velX = 0; velZ = 0;
+  npcVelX = 0; npcVelZ = 0;
+  stick.x = 0; stick.y = 0;
+
+  backHugActive = true;
+  backHugTime = 0;
+  backHugBlend = 0;
+
+  if (npcDialogue) npcDialogue.textContent = "Oh! A hug from behind? Hehe~";
+  npcTalkAnim = 1.0;
+
+  clearTimeout(window._bhTimer);
+  window._bhTimer = setTimeout(() => {
+    backHugActive = false;
+    backHugTime = 0;
+    backHugBlend = 0;
+  }, 4850);
+}
+
+function startSyncDance() {
+  if (syncDanceActive || hugActive || backHugActive) return;
+  cancelHandHold();
+  cancelAnyMiniGame();
+  closeWoho();
+  npcPanelOpen = false;
+  if (npcPanel) npcPanel.classList.remove('open');
+  if (interactBtn) interactBtn.classList.remove('show');
+
+  const pFwdX = Math.sin(player.rotation.y);
+  const pFwdZ = Math.cos(player.rotation.y);
+  const pairLimit = LIMIT - 0.15;
+  const standDist = 0.34;
+
+  syncTargetNX = THREE.MathUtils.clamp(player.position.x + pFwdX * standDist, -pairLimit, pairLimit);
+  syncTargetNZ = THREE.MathUtils.clamp(player.position.z + pFwdZ * standDist, -pairLimit, pairLimit);
+  syncTargetNYaw = Math.atan2(-pFwdX, -pFwdZ);
+
+  syncStartNX = npc.position.x;
+  syncStartNZ = npc.position.z;
+  syncStartNYaw = npc.rotation.y;
+
+  velX = 0; velZ = 0;
+  npcVelX = 0; npcVelZ = 0;
+  stick.x = 0; stick.y = 0;
+
+  syncDanceActive = true;
+  syncDanceTime = 0;
+  syncDanceBlend = 0;
+  syncDanceClosing = false;
+
+  if (npcDialogue) npcDialogue.textContent = "Here we go~";
+  npcTalkAnim = 1.0;
+}
+
+function endSyncDance() {
+  if (!syncDanceActive) return;
+  syncDanceClosing = true;
+  clearTimeout(window._syncTimer);
+}
+window.endSyncDance = endSyncDance;
+
+window.startBackHug = startBackHug;
+window.startSyncDance = startSyncDance;
+
+function toggleHandHold() {
+  if (handHoldActive) {
+    handHoldActive = false;
+    if (holdHandsBtn) holdHandsBtn.textContent = 'Hold Hands';
+    if (releaseHandBtn) releaseHandBtn.classList.remove('show');
+    if (npcDialogue) npcDialogue.textContent = "Okay, letting go~";
+    npcTalkAnim = 1.0;
+    return;
+  }
+  if (hugActive || backHugActive || syncDanceActive) return;
+
+  handHoldActive = true;
+  if (typeof attackActive !== 'undefined') {
+    attackActive = false;
+    attackTime = 0;
+  }
+  closeWoho();
+  npcPanelOpen = false;
+  if (npcPanel) npcPanel.classList.remove('open');
+  if (interactBtn) interactBtn.classList.remove('show');
+  if (npcDialogue) npcDialogue.textContent = "Let's hold hands!";
+  npcTalkAnim = 1.0;
+  if (holdHandsBtn) holdHandsBtn.textContent = 'Let Go';
+  if (releaseHandBtn) releaseHandBtn.classList.add('show');
+}
+
+if (interactBtn) {
+  interactBtn.addEventListener('pointerdown', stopUIEvent);
+  interactBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    npcPanelOpen = true;
+    if (npcPanel) npcPanel.classList.add('open');
+    closeWoho();
+    interactBtn.classList.remove('show');
+  });
+}
+
+if (releaseHandBtn) {
+  releaseHandBtn.addEventListener('pointerdown', stopUIEvent);
+  releaseHandBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    toggleHandHold();
+  });
+}
+
+if (closeNpcBtn) {
+  closeNpcBtn.addEventListener('pointerdown', stopUIEvent);
+  closeNpcBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    npcPanelOpen = false;
+    if (npcPanel) npcPanel.classList.remove('open');
+  });
+}
+
+if (closeWohoBtn) {
+  closeWohoBtn.addEventListener('pointerdown', stopUIEvent);
+  closeWohoBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    closeWoho();
+  });
+}
+
+if (backSyncStartBtn) {
+  backSyncStartBtn.addEventListener('pointerdown', stopUIEvent);
+  backSyncStartBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    closeWoho();
+    startBackHug();
+  });
+}
+
+if (syncDanceStartBtn) {
+  syncDanceStartBtn.addEventListener('pointerdown', stopUIEvent);
+  syncDanceStartBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    closeWoho();
+    startSyncDance();
+  });
+}
+
+if (talkBtn) {
+  talkBtn.addEventListener('pointerdown', stopUIEvent);
+  talkBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (npcDialogue) npcDialogue.textContent = talkLines[talkIdx % talkLines.length];
+    talkIdx++;
+    npcTalkAnim = 1.0;
+  });
+}
+
+if (hugBtn) {
+  hugBtn.addEventListener('pointerdown', stopUIEvent);
+  hugBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    startHug();
+  });
+}
+
+if (backHugBtn) {
+  backHugBtn.addEventListener('pointerdown', stopUIEvent);
+  backHugBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (npcPanel) npcPanel.classList.remove('open');
+    npcPanelOpen = false;
+    if (wohoMenu) wohoMenu.classList.add('open');
+  });
+}
+
+if (holdHandsBtn) {
+  holdHandsBtn.addEventListener('pointerdown', stopUIEvent);
+  holdHandsBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    toggleHandHold();
+  });
+}
+
+if (followBtn) {
+  followBtn.addEventListener('pointerdown', stopUIEvent);
+  followBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    npcFollowing = !npcFollowing;
+    followBtn.textContent = npcFollowing ? 'Stay here' : 'Follow me';
+    if (npcDialogue) {
+      npcDialogue.textContent = npcFollowing
+        ? "Okay! I'll follow you around."
+        : "Okay, I'll wait right here.";
+    }
+    npcTalkAnim = 1.0;
+  });
+}
+
+// ============ CAMERA ORBIT + ZOOM STATE ============
+let camYaw = 0;
+let camPitch = Math.asin(0.8);
+const PITCH_MIN = 0.30;
+const PITCH_MAX = 1.35;
+
+const MIN_ZOOM = 0.45;
+const MAX_ZOOM = 1.8;
+let zoomFactor = 1;
+let baseDist = 8;
+let camDist = 8;
+
+function updateCamDistance() {
+  const aspect = window.innerWidth / window.innerHeight;
+  const tanHalfV = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  const tanHalfH = tanHalfV * aspect;
+  const needed = 3.2 / tanHalfH;
+  baseDist = THREE.MathUtils.clamp(needed, 7.5, 13);
+  camDist = baseDist * zoomFactor;
+}
+updateCamDistance();
+
+const camLook = new THREE.Vector3(0, 1.02, 0);
+const camLookTarget = new THREE.Vector3();
+
+function placeCamera() {
+  const cp = Math.cos(camPitch);
+  const sp = Math.sin(camPitch);
+  camera.position.set(
+    camLook.x + Math.sin(camYaw) * cp * camDist,
+    camLook.y + sp * camDist,
+    camLook.z + Math.cos(camYaw) * cp * camDist
+  );
+  camera.lookAt(camLook);
+}
+placeCamera();
+
+// ============ TOUCH INPUT ============
+const stick = { active: false, id: null, ox: 0, oy: 0, x: 0, y: 0 };
+const STICK_R = 62;
+const LOOK_SENS_YAW = 0.0055;
+const LOOK_SENS_PITCH = 0.0045;
+const el = renderer.domElement;
+const hint = document.getElementById('hint');
+
+const rightPointers = new Map();
+let lookId = null;
+let lookLastX = 0;
+let lookLastY = 0;
+let pinchPrev = 0;
+
+function rightPairDistance() {
+  const it = rightPointers.values();
+  const a = it.next().value;
+  const b = it.next().value;
+  return Math.hypot(a.x - b.x, a.y - b.y);
+}
+
+el.addEventListener('pointerdown', (e) => {
+  const isLeft = e.clientX < window.innerWidth * 0.5;
+
+  if (isLeft) {
+    if (stick.active) return;
+    stick.active = true;
+    stick.id = e.pointerId;
+    stick.ox = e.clientX;
+    stick.oy = e.clientY;
+    stick.x = 0;
+    stick.y = 0;
+  } else {
+    if (rightPointers.size >= 2) return;
+    rightPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (rightPointers.size === 1) {
+      lookId = e.pointerId;
+      lookLastX = e.clientX;
+      lookLastY = e.clientY;
+    } else if (rightPointers.size === 2) {
+      lookId = null;
+      pinchPrev = rightPairDistance();
+    }
+  }
+
+  el.setPointerCapture(e.pointerId);
+  if (hint) hint.style.opacity = '0';
+});
+
+el.addEventListener('pointermove', (e) => {
+  if (stick.active && e.pointerId === stick.id) {
+    let dx = e.clientX - stick.ox;
+    let dy = e.clientY - stick.oy;
+    const d = Math.hypot(dx, dy);
+    if (d > STICK_R) { dx = dx / d * STICK_R; dy = dy / d * STICK_R; }
+    stick.x = dx / STICK_R;
+    stick.y = dy / STICK_R;
+    return;
+  }
+
+  const rp = rightPointers.get(e.pointerId);
+  if (!rp) return;
+  rp.x = e.clientX;
+  rp.y = e.clientY;
+
+  if (rightPointers.size === 1) {
+    if (lookId === e.pointerId) {
+      const dx = e.clientX - lookLastX;
+      const dy = e.clientY - lookLastY;
+      lookLastX = e.clientX;
+      lookLastY = e.clientY;
+      camYaw -= dx * LOOK_SENS_YAW;
+      camPitch = THREE.MathUtils.clamp(
+        camPitch + dy * LOOK_SENS_PITCH,
+        PITCH_MIN,
+        PITCH_MAX
+      );
+    }
+  } else if (rightPointers.size === 2) {
+    const d = rightPairDistance();
+    if (pinchPrev > 0 && d > 1) {
+      zoomFactor = THREE.MathUtils.clamp(
+        zoomFactor * (pinchPrev / d),
+        MIN_ZOOM,
+        MAX_ZOOM
+      );
+      camDist = baseDist * zoomFactor;
+    }
+    pinchPrev = d;
+  }
+});
+
+function releasePointer(e) {
+  if (stick.active && e.pointerId === stick.id) {
+    stick.active = false;
+    stick.id = null;
+    stick.x = 0;
+    stick.y = 0;
+  }
+
+  if (rightPointers.has(e.pointerId)) {
+    rightPointers.delete(e.pointerId);
+    pinchPrev = 0;
+
+    if (rightPointers.size === 1) {
+      const entry = rightPointers.entries().next().value;
+      const id = entry[0];
+      const p = entry[1];
+      lookId = id;
+      lookLastX = p.x;
+      lookLastY = p.y;
+    } else if (rightPointers.size === 0) {
+      lookId = null;
+    }
+  }
+}
+el.addEventListener('pointerup', releasePointer);
+el.addEventListener('pointercancel', releasePointer);
+
+el.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  zoomFactor = THREE.MathUtils.clamp(
+    zoomFactor * (1 + e.deltaY * 0.0012),
+    MIN_ZOOM,
+    MAX_ZOOM
+  );
+  camDist = baseDist * zoomFactor;
+}, { passive: false });
+
+// ============ RESIZE + HINT TIMEOUT ============
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  updateCamDistance();
+});
+
+setTimeout(() => { if (hint) hint.style.opacity = '0'; }, 6000);

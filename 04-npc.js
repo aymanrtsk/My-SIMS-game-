@@ -1,0 +1,614 @@
+// ============ NPC FEMALE MATERIALS ============
+const npcBlushMat     = new THREE.MeshBasicMaterial({ color: 0xe86a7a, transparent: true, opacity: 0.30, depthWrite: false });
+const npcTopMat       = new THREE.MeshStandardMaterial({ color: 0xdd5872, roughness: 0.84 });
+const npcCollarMat    = new THREE.MeshStandardMaterial({ color: 0xf4ede2, roughness: 0.85 });
+const npcSkirtMat     = new THREE.MeshStandardMaterial({
+  color: 0x2b4078,
+  roughness: 0.86,
+  vertexColors: true,
+  side: THREE.DoubleSide
+});
+const npcWaistMat     = new THREE.MeshStandardMaterial({ color: 0x1e2f5c, roughness: 0.82 });
+const npcTightsMat    = new THREE.MeshStandardMaterial({ color: 0x191b22, roughness: 0.90 });
+const npcShoeMat      = new THREE.MeshStandardMaterial({ color: 0xf2eee6, roughness: 0.55 });
+const npcSoleMat      = new THREE.MeshStandardMaterial({ color: 0xdd5872, roughness: 0.65 });
+const npcLipMat       = new THREE.MeshStandardMaterial({ color: 0xd95d70, roughness: 0.40 });
+const npcMouthMat     = new THREE.MeshStandardMaterial({ color: 0x7d353c, roughness: 0.50 });
+const npcBrowMat      = new THREE.MeshStandardMaterial({ color: 0x4a2b19, roughness: 0.72 });
+const npcIrisMat      = new THREE.MeshStandardMaterial({ color: 0x3d7d68, roughness: 0.25 });
+const npcIrisRingMat  = new THREE.MeshStandardMaterial({ color: 0x1a2e26, roughness: 0.30 });
+const npcHairMat      = new THREE.MeshStandardMaterial({
+  color: 0x7a4226,
+  roughness: 0.58,
+  metalness: 0.0,
+  vertexColors: true,
+  side: THREE.DoubleSide
+});
+const clipMat         = new THREE.MeshStandardMaterial({ color: 0xf5cf6e, roughness: 0.32, metalness: 0.25 });
+const heartMat        = new THREE.MeshStandardMaterial({
+  color: 0xff5678,
+  emissive: 0x4a0e1c,
+  roughness: 0.35,
+  metalness: 0.1
+});
+
+// ============ NPC SKIRT GEOMETRY ============
+function createSkirtGeo() {
+  const azSegs = 84;
+  const vSegs = 22;
+  const positions = [];
+  const colors = [];
+  const indices = [];
+
+  const yWaist = 0.142;
+  const yHem   = -0.265;
+
+  for (let i = 0; i < azSegs; i++) {
+    const a = (i / azSegs) * Math.PI * 2;
+    const pleat = Math.cos(a * 12.0);
+    const pleatShade = 0.5 + 0.5 * pleat;
+    const hemScallop = 0.006 * pleat;
+
+    for (let j = 0; j <= vSegs; j++) {
+      const v = j / vSegs;
+      const y = (yHem + hemScallop) + (yWaist - (yHem + hemScallop)) * v;
+
+      let r;
+      if (v > 0.72) {
+        const wt = (v - 0.72) / 0.28;
+        const s = wt * wt * (3 - 2 * wt);
+        r = 0.168 + (0.123 - 0.168) * s;
+      } else {
+        const dt = 1 - v / 0.72;
+        r = 0.168 + 0.067 * Math.pow(dt, 0.86);
+      }
+
+      const pleatEnv = smoothstep(0.02, 0.65, 1 - v) * (0.35 + 0.65 * (1 - v));
+      r += 0.0095 * pleat * pleatEnv;
+      r -= 0.012 * smoothstep(0.92, 1.0, 1 - v);
+
+      const x = r * Math.sin(a);
+      const z = r * Math.cos(a) * 0.78;
+
+      positions.push(x, y, z);
+
+      const shade = 0.76 + 0.24 * pleatShade;
+      colors.push(shade, shade, shade);
+    }
+  }
+
+  const row = vSegs + 1;
+  for (let i = 0; i < azSegs; i++) {
+    const iNext = (i + 1) % azSegs;
+    for (let j = 0; j < vSegs; j++) {
+      const a0 = i * row + j;
+      const b0 = iNext * row + j;
+      const a1 = a0 + 1;
+      const b1 = b0 + 1;
+      indices.push(a0, b0, a1);
+      indices.push(b0, b1, a1);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+// ============ NPC FEMALE HAIR GEOMETRY (yCut = optional short hem clamp) ============
+function createFemaleHairGeo(yCut) {
+  const azSegs = 144;
+  const vSegs = 52;
+  const positions = [];
+  const colors = [];
+  const indices = [];
+
+  const RX_head = 0.180;
+  const RY_head = 0.196;
+  const RZ_head = 0.184;
+
+  for (let i = 0; i < azSegs; i++) {
+    const a = -Math.PI + (i / azSegs) * Math.PI * 2;
+    const absA = Math.abs(a);
+    const cosA = Math.cos(a);
+    const sinA = Math.sin(a);
+
+    let yBottom;
+    if (absA < 0.76) {
+      const partLift = 0.020 * Math.exp(-Math.pow((a + 0.34) / 0.17, 2));
+      const sweepDip = -0.008 * Math.exp(-Math.pow((a - 0.30) / 0.34, 2));
+      const scallop  =  0.0045 * Math.sin(a * 14.0 + 0.4) + 0.0020 * Math.sin(a * 23.0 - 0.7);
+      yBottom = 0.100 + partLift + sweepDip + scallop;
+    } else if (absA < 1.16) {
+      const t = smoothstep(0.76, 1.16, absA);
+      yBottom = 0.100 + (-0.180 - 0.100) * t;
+    } else if (absA < 1.85) {
+      const t = smoothstep(1.16, 1.85, absA);
+      yBottom = -0.180 + (-0.305 - (-0.180)) * t;
+    } else {
+      const t = smoothstep(1.85, Math.PI, absA);
+      const backHem = -0.325 + 0.008 * Math.cos(a * 8.0);
+      yBottom = -0.305 + (backHem - (-0.305)) * t;
+    }
+
+    // Optional shorter hem for inner static layer
+    if (yCut !== undefined) {
+      yBottom = Math.max(yBottom, yCut);
+    }
+
+    const yTop = RY_head * 0.985;
+
+    for (let j = 0; j <= vSegs; j++) {
+      const v = j / vSegs;
+      let y = yBottom + (yTop - yBottom) * v;
+
+      const normY = Math.max(-0.98, Math.min(0.98, y / RY_head));
+      const skullF = Math.sqrt(Math.max(0.02, 1 - normY * normY));
+
+      let rx = RX_head * skullF;
+      let rz = RZ_head * skullF;
+
+      const below = Math.max(0, 0.035 - y);
+      if (below > 0) {
+        const tDown = Math.min(1, below / 0.365);
+        const blend = smoothstep(0.0, 0.14, tDown);
+
+        const sidePuff = 0.016 * (sinA * sinA);
+        const hang = 0.026 * Math.pow(tDown, 0.9);
+        const tipTuck = -0.012 * smoothstep(0.84, 1.0, tDown);
+
+        const bobX = 0.190 + sidePuff + hang + tipTuck;
+        const bobZ = 0.186 + hang * 0.88 + tipTuck * 0.88;
+
+        rx = rx * (1 - blend) + bobX * blend;
+        rz = rz * (1 - blend) + bobZ * blend;
+
+        const sideBackShift = smoothstep(1.10, 1.55, absA) * (1 - smoothstep(2.3, Math.PI, absA));
+        if (sideBackShift > 0) {
+          rz *= 1 - 0.08 * sideBackShift * smoothstep(0.0, 0.8, tDown);
+        }
+      }
+
+      const crownBoost = 0.036 * smoothstep(0.05, 0.16, y);
+      const topFill    = 0.022 * smoothstep(0.08, 0.17, y);
+      const partGroove = -0.012 * Math.exp(-Math.pow((a + 0.34) / 0.12, 2)) * smoothstep(0.07, 0.17, y);
+      const backVol    = 0.026 * Math.max(0, -cosA) * smoothstep(-0.22, 0.12, y);
+      const sideVol    = 0.022 * (sinA * sinA) * smoothstep(-0.14, 0.10, y);
+
+      const partDip = 1 - 0.38 * Math.exp(-Math.pow((a + 0.34) / 0.18, 2));
+      const sweepCrest = 1 + 0.28 * Math.exp(-Math.pow((a - 0.32) / 0.36, 2));
+      const frontMask = smoothstep(0.05, 0.45, cosA) * (1 - smoothstep(0.68, 1.02, absA));
+      const bangAmp = 0.024 * frontMask * partDip * sweepCrest;
+      const bangHeight = Math.max(0.04, y - yBottom);
+      const bangBump = bangAmp * Math.sin(Math.min(1, bangHeight / 0.078) * Math.PI);
+
+      const bangClump = 0.0050 * Math.sin(a * 19.0 + 0.3) * frontMask * smoothstep(0.02, 0.10, bangHeight);
+
+      const backW = smoothstep(0.30, -0.25, cosA);
+      const phase = a * 12.0 + (1 - backW) * (y * 19.0) + 0.45 * Math.sin(y * 24.0);
+      const lockRaw = 0.5 + 0.5 * Math.cos(phase);
+      const lockWave = Math.pow(lockRaw, 0.66);
+
+      const bottomEnv = smoothstep(0.0, 0.10, v) * (1 - 0.30 * smoothstep(0.88, 1.0, v));
+      const lockAmp = 0.018 * (0.68 + 0.32 * below / 0.32);
+      const lockDisp = (lockWave - 0.5) * lockAmp * bottomEnv;
+
+      const bottomTuck = -0.009 * (1 - smoothstep(0.0, 0.08, v));
+      const frontEdgeTuck = -0.006 * (1 - smoothstep(0.0, 0.06, v)) * smoothstep(-0.2, 0.5, cosA);
+
+      const offset = crownBoost + topFill + partGroove + backVol + sideVol + bangBump + bangClump + lockDisp + bottomTuck + frontEdgeTuck;
+
+      rx += offset;
+      rz += offset;
+
+      const x = rx * sinA;
+      const zBackOffset = -0.008 * Math.max(0, -cosA) - 0.006 * smoothstep(1.0, 1.5, absA) * (1 - smoothstep(2.0, 2.6, absA));
+      const z = rz * cosA + zBackOffset;
+      const yFinal = y + 0.008 * smoothstep(0.3, 1.1, y / RY_head);
+
+      positions.push(x, yFinal, z);
+
+      const topHighlight = 1 + 0.12 * smoothstep(0.10, 0.19, y);
+      const tipLift = 1 + 0.08 * smoothstep(0.65, 0.0, v);
+      const grooveDark = 1 - 0.18 * Math.exp(-Math.pow((a + 0.34) / 0.10, 2)) * smoothstep(0.08, 0.18, y);
+      const shade = Math.min(1, (0.58 + 0.42 * lockWave) * tipLift * topHighlight * grooveDark);
+      colors.push(shade, shade * 0.97, shade * 0.93);
+    }
+  }
+
+  const row = vSegs + 1;
+  for (let i = 0; i < azSegs; i++) {
+    const iNext = (i + 1) % azSegs;
+    for (let j = 0; j < vSegs; j++) {
+      const a0 = i * row + j;
+      const b0 = iNext * row + j;
+      const a1 = a0 + 1;
+      const b1 = b0 + 1;
+      indices.push(a0, b0, a1);
+      indices.push(b0, b1, a1);
+    }
+  }
+
+  const apexIndex = azSegs * row;
+  positions.push(0, RY_head + 0.050, -0.008);
+  colors.push(0.95, 0.93, 0.90);
+
+  for (let i = 0; i < azSegs; i++) {
+    const iNext = (i + 1) % azSegs;
+    const topA = i * row + vSegs;
+    const topB = iNext * row + vSegs;
+    indices.push(topA, topB, apexIndex);
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+// ============ NATURAL TEARDROP CHEST GEOMETRY ============
+function createBoobGeo(side) {
+  const R = 0.088;
+  const geo = new THREE.SphereGeometry(R, 30, 24);
+  const pos = geo.attributes.position;
+
+  for (let i = 0; i < pos.count; i++) {
+    let x = pos.getX(i);
+    let y = pos.getY(i);
+    let z = pos.getZ(i);
+
+    const nx = x / R;
+    const ny = y / R;
+    const nz = z / R;
+
+    const topTaper = smoothstep(0.10, 0.95, ny);
+    x *= 0.94 * (1 - 0.35 * topTaper);
+    y *= 1.08;
+
+    if (nz < 0) {
+      z *= 1.35;
+    } else {
+      z *= 1.0;
+    }
+
+    if (nx * side < 0) {
+      x *= 0.90;
+    }
+
+    const lower = smoothstep(0.10, -0.85, ny);
+    z += 0.012 * lower;
+    y -= 0.004 * lower;
+
+    pos.setXYZ(i, x, y, z);
+  }
+
+  geo.computeVertexNormals();
+  return geo;
+}
+
+// ============ NPC RIG ============
+const npc = new THREE.Group();
+npc.position.set(-1.85, 0, -1.55);
+npc.rotation.y = 0.86;
+scene.add(npc);
+
+const npcRig = new THREE.Group();
+npcRig.scale.setScalar(0.92);
+npc.add(npcRig);
+
+const NPC_HIP_Y = 0.92;
+const npcHips = new THREE.Group();
+npcHips.position.set(0, NPC_HIP_Y, 0);
+npcRig.add(npcHips);
+
+const npcPelvisPts = [
+  [0.0001, -0.105],
+  [0.070, -0.100],
+  [0.112, -0.058],
+  [0.142, -0.010],
+  [0.150, 0.045],
+  [0.140, 0.095],
+  [0.118, 0.135],
+  [0.0001, 0.145]
+];
+const npcPelvis = addMesh(npcHips, makeProfileGeo(npcPelvisPts, 24), npcTightsMat);
+npcPelvis.scale.z = 0.74;
+
+const npcSkirt = addMesh(npcHips, createSkirtGeo(), npcSkirtMat);
+npcSkirt.receiveShadow = false;
+npcSkirt.frustumCulled = false;
+
+const npcWaistBand = addMesh(
+  npcHips,
+  new THREE.CylinderGeometry(0.108, 0.110, 0.034, 28),
+  npcWaistMat
+);
+npcWaistBand.position.set(0, 0.106, 0);
+npcWaistBand.scale.z = 0.78;
+
+function buildNpcLeg(side) {
+  const hip = new THREE.Group();
+  hip.position.set(side * 0.076, 0, 0);
+  hip.rotation.z = side * 0.02;
+  npcHips.add(hip);
+
+  addMesh(hip, makeLimbGeo(0.072, 0.056, 0.43), npcTightsMat);
+
+  const knee = new THREE.Group();
+  knee.position.y = -0.43;
+  hip.add(knee);
+
+  addMesh(knee, makeLimbGeo(0.054, 0.040, 0.39), npcTightsMat);
+
+  const ankle = new THREE.Group();
+  ankle.position.y = -0.39;
+  knee.add(ankle);
+
+  const shoe = addMesh(ankle, new THREE.SphereGeometry(0.064, 18, 14), npcShoeMat);
+  shoe.scale.set(0.92, 0.74, 1.78);
+  shoe.position.set(0, -0.018, 0.048);
+
+  const sole = addMesh(ankle, new THREE.SphereGeometry(0.064, 18, 10), npcSoleMat);
+  sole.scale.set(0.95, 0.24, 1.84);
+  sole.position.set(0, -0.056, 0.048);
+
+  return { hip, knee, ankle };
+}
+const npcLegL = buildNpcLeg(-1);
+const npcLegR = buildNpcLeg( 1);
+
+const npcSpine = new THREE.Group();
+npcSpine.position.set(0, 0.03, 0);
+npcHips.add(npcSpine);
+
+const npcTorsoPts = [
+  [0.0001, 0.00],
+  [0.104, 0.014],
+  [0.114, 0.055],
+  [0.104, 0.130],
+  [0.112, 0.195],
+  [0.128, 0.275],
+  [0.136, 0.340],
+  [0.130, 0.400],
+  [0.104, 0.442],
+  [0.070, 0.474],
+  [0.0001, 0.488]
+];
+const npcTorso = addMesh(npcSpine, makeProfileGeo(npcTorsoPts, 28), npcTopMat);
+npcTorso.scale.z = 0.76;
+
+// ---- Natural Big Chest (jiggle meshes) ----
+const npcBoobL = addMesh(npcSpine, createBoobGeo(-1), npcTopMat);
+const npcBoobR = addMesh(npcSpine, createBoobGeo( 1), npcTopMat);
+
+const npcBoobBaseL = new THREE.Vector3(-0.060, 0.352, 0.078);
+const npcBoobBaseR = new THREE.Vector3( 0.060, 0.352, 0.078);
+
+npcBoobL.position.copy(npcBoobBaseL);
+npcBoobR.position.copy(npcBoobBaseR);
+npcBoobL.rotation.set(-0.05,  0.14, -0.05);
+npcBoobR.rotation.set(-0.05, -0.14,  0.05);
+
+const npcCollar = addMesh(
+  npcSpine,
+  new THREE.TorusGeometry(0.056, 0.011, 10, 24),
+  npcCollarMat
+);
+npcCollar.rotation.x = Math.PI / 2;
+npcCollar.position.set(0, 0.482, 0.004);
+npcCollar.scale.set(1.0, 0.85, 1.0);
+
+const npcNeck = addMesh(
+  npcSpine,
+  new THREE.CylinderGeometry(0.041, 0.048, 0.09, 16),
+  skinMat
+);
+npcNeck.position.y = 0.498;
+
+const npcHeadGroup = new THREE.Group();
+npcHeadGroup.position.set(0, 0.700, 0);
+npcSpine.add(npcHeadGroup);
+
+const npcHead = addMesh(npcHeadGroup, createSculptedHeadGeometry(0.27), skinMat);
+npcHead.receiveShadow = false;
+
+for (const side of [-1, 1]) {
+  const blush = new THREE.Mesh(new THREE.SphereGeometry(0.025, 14, 10), npcBlushMat);
+  blush.position.set(side * 0.086, -0.022, 0.143);
+  blush.scale.set(1.18, 0.75, 0.22);
+  blush.rotation.y = side * 0.48;
+  npcHeadGroup.add(blush);
+}
+
+function buildNpcEye(side) {
+  const eyeGroup = new THREE.Group();
+  eyeGroup.position.set(side * 0.060, 0.018, 0.146);
+  eyeGroup.rotation.y = -side * 0.12;
+  eyeGroup.scale.setScalar(1.25);
+  npcHeadGroup.add(eyeGroup);
+
+  const eyeball = new THREE.Group();
+  eyeGroup.add(eyeball);
+
+  const sclera = addMesh(eyeball, new THREE.SphereGeometry(0.030, 22, 16), scleraMat, false);
+  sclera.scale.set(0.95, 1.08, 0.56);
+
+  const irisRing = addMesh(eyeball, new THREE.SphereGeometry(0.0184, 18, 12), npcIrisRingMat, false);
+  irisRing.position.set(0, 0, 0.0144);
+  irisRing.scale.set(1.0, 1.05, 0.28);
+
+  const iris = addMesh(eyeball, new THREE.SphereGeometry(0.0160, 18, 12), npcIrisMat, false);
+  iris.position.set(0, 0, 0.0156);
+  iris.scale.set(1.0, 1.05, 0.28);
+
+  const pupil = addMesh(eyeball, new THREE.SphereGeometry(0.0090, 14, 10), pupilMat, false);
+  pupil.position.set(0, 0, 0.0172);
+  pupil.scale.set(1.0, 1.05, 0.26);
+
+  const glint1 = new THREE.Mesh(new THREE.SphereGeometry(0.0044, 8, 6), glintMat);
+  glint1.position.set(-0.0058, 0.0076, 0.0190);
+  eyeball.add(glint1);
+
+  const glint2 = new THREE.Mesh(new THREE.SphereGeometry(0.0023, 8, 6), glintMat);
+  glint2.position.set(0.0062, -0.0050, 0.0186);
+  eyeball.add(glint2);
+
+  const lashPts = [
+    new THREE.Vector3(side * -0.029,  0.010, 0.011),
+    new THREE.Vector3(side * -0.015,  0.025, 0.019),
+    new THREE.Vector3( 0.000,         0.029, 0.022),
+    new THREE.Vector3(side *  0.016,  0.025, 0.018),
+    new THREE.Vector3(side *  0.030,  0.012, 0.009)
+  ];
+  const lash = new THREE.Mesh(
+    new THREE.TubeGeometry(new THREE.CatmullRomCurve3(lashPts), 14, 0.0032, 6, false),
+    npcBrowMat
+  );
+  eyeGroup.add(lash);
+
+  return { eyeGroup, eyeball, lash, glint1, glint2, baseLashY: lash.position.y };
+}
+
+const npcEyeL = buildNpcEye(-1);
+const npcEyeR = buildNpcEye( 1);
+
+function buildNpcEyebrow(side) {
+  const pts = [
+    new THREE.Vector3(side * 0.025, 0.066, 0.164),
+    new THREE.Vector3(side * 0.048, 0.075, 0.165),
+    new THREE.Vector3(side * 0.074, 0.072, 0.155),
+    new THREE.Vector3(side * 0.093, 0.062, 0.140)
+  ];
+  const curve = new THREE.CatmullRomCurve3(pts);
+  const geo = new THREE.TubeGeometry(curve, 14, 0.0038, 6, false);
+  const brow = new THREE.Mesh(geo, npcBrowMat);
+  brow.scale.set(1.15, 0.78, 0.72);
+  brow.castShadow = false;
+  npcHeadGroup.add(brow);
+}
+buildNpcEyebrow(-1);
+buildNpcEyebrow( 1);
+
+const npcNose = addMesh(npcHeadGroup, new THREE.SphereGeometry(0.0142, 16, 12), skinMat, false);
+npcNose.position.set(0, -0.014, 0.172);
+npcNose.scale.set(0.93, 0.84, 0.98);
+
+const npcNoseUnder = addMesh(npcHeadGroup, new THREE.SphereGeometry(0.0095, 12, 8), noseShadeMat, false);
+npcNoseUnder.position.set(0, -0.022, 0.168);
+npcNoseUnder.scale.set(0.92, 0.40, 0.68);
+
+const npcMouthGroup = new THREE.Group();
+npcMouthGroup.position.set(0, -0.056, 0.165);
+npcMouthGroup.scale.setScalar(1.30);
+npcHeadGroup.add(npcMouthGroup);
+
+const npcSmilePts = [
+  new THREE.Vector3(-0.025,  0.004, -0.004),
+  new THREE.Vector3(-0.012, -0.004,  0.004),
+  new THREE.Vector3( 0.000, -0.006,  0.006),
+  new THREE.Vector3( 0.012, -0.004,  0.004),
+  new THREE.Vector3( 0.025,  0.004, -0.004)
+];
+const npcSmile = new THREE.Mesh(
+  new THREE.TubeGeometry(new THREE.CatmullRomCurve3(npcSmilePts), 16, 0.0026, 6, false),
+  npcMouthMat
+);
+npcMouthGroup.add(npcSmile);
+
+const npcLowerLip = addMesh(npcMouthGroup, new THREE.SphereGeometry(0.0115, 12, 8), npcLipMat, false);
+npcLowerLip.position.set(0, -0.0085, 0.002);
+npcLowerLip.scale.set(1.65, 0.52, 0.52);
+
+const npcUpperLip = addMesh(npcMouthGroup, new THREE.SphereGeometry(0.0082, 10, 8), npcLipMat, false);
+npcUpperLip.position.set(0, 0.0005, 0.002);
+npcUpperLip.scale.set(1.36, 0.36, 0.45);
+
+const npcHairMesh = addMesh(npcHeadGroup, createFemaleHairGeo(), npcHairMat);
+npcHairMesh.receiveShadow = false;
+npcHairMesh.frustumCulled = false;
+
+const npcHairInnerMesh = addMesh(npcHeadGroup, createFemaleHairGeo(), npcHairMat);
+npcHairInnerMesh.receiveShadow = false;
+npcHairInnerMesh.frustumCulled = false;
+
+// Static inner hair base layer — SHORT (ends around ear/jaw level)
+const npcHairBaseMesh = addMesh(npcHeadGroup, createFemaleHairGeo(-0.02), npcHairMat);
+npcHairBaseMesh.scale.setScalar(0.945);
+npcHairBaseMesh.receiveShadow = false;
+npcHairBaseMesh.frustumCulled = false;
+
+function addHairClip(x, y, z, rotZ, rotY) {
+  const clip = addMesh(
+    npcHeadGroup,
+    new THREE.CapsuleGeometry(0.0055, 0.038, 6, 8),
+    clipMat
+  );
+  clip.position.set(x, y, z);
+  clip.rotation.set(0.12, rotY, rotZ);
+  clip.scale.set(0.75, 1.0, 1.5);
+}
+addHairClip(-0.072, 0.132, 0.160, 0.68, 0.26);
+addHairClip(-0.046, 0.140, 0.164, 0.62, 0.20);
+
+function buildNpcArm(side) {
+  const shoulder = new THREE.Group();
+  shoulder.position.set(side * 0.148, 0.392, 0);
+  shoulder.rotation.z = side * 0.08;
+  npcSpine.add(shoulder);
+
+  addMesh(shoulder, makeLimbGeo(0.048, 0.044, 0.068), npcTopMat);
+  addMesh(shoulder, makeLimbGeo(0.039, 0.034, 0.285), skinMat);
+
+  const elbow = new THREE.Group();
+  elbow.position.y = -0.285;
+  shoulder.add(elbow);
+
+  addMesh(elbow, makeLimbGeo(0.033, 0.026, 0.255), skinMat);
+
+  const wrist = new THREE.Group();
+  wrist.position.y = -0.255;
+  elbow.add(wrist);
+
+  const palm = addMesh(wrist, new THREE.SphereGeometry(0.048, 14, 12), skinMat);
+  palm.scale.set(0.75, 1.10, 0.55);
+  palm.position.y = -0.040;
+
+  const thumb = addMesh(wrist, new THREE.SphereGeometry(0.020, 10, 8), skinMat);
+  thumb.scale.set(0.76, 1.18, 0.86);
+  thumb.position.set(side * -0.028, -0.020, 0.022);
+
+  return { shoulder, elbow, wrist };
+}
+const npcArmL = buildNpcArm(-1);
+const npcArmR = buildNpcArm( 1 );
+
+// ============ CUTE 3D FLOATING HEARTS POOL ============
+const hearts = [];
+function createHeartMesh() {
+  const g = new THREE.Group();
+  const s1 = new THREE.Mesh(new THREE.SphereGeometry(0.052, 12, 10), heartMat);
+  s1.position.set(-0.040, 0.024, 0);
+  s1.scale.set(1, 1, 0.55);
+
+  const s2 = new THREE.Mesh(new THREE.SphereGeometry(0.052, 12, 10), heartMat);
+  s2.position.set(0.040, 0.024, 0);
+  s2.scale.set(1, 1, 0.55);
+
+  const c = new THREE.Mesh(new THREE.ConeGeometry(0.086, 0.105, 12), heartMat);
+  c.position.set(0, -0.048, 0);
+  c.rotation.x = Math.PI;
+  c.scale.set(1, 1, 0.55);
+
+  g.add(s1, s2, c);
+  g.visible = false;
+  scene.add(g);
+  return g;
+}
+for (let i = 0; i < 8; i++) {
+  hearts.push({ mesh: createHeartMesh(), life: 0, maxLife: 1, vx: 0, vy: 0, vz: 0, baseScale: 1 });
+}

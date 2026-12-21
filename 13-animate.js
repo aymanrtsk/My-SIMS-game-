@@ -1,0 +1,1409 @@
+// ============ MOVEMENT + ANIMATION ============
+let speedRatio = 0;
+let walkPhase = 0;
+let idlePhase = 0;
+let moveBlend = 0;
+let lastCos = 1;
+let blinkTimer = 2.5;
+let blinkT = 0;
+
+let npcSpeedRatio = 0;
+let npcMoveBlend = 0;
+let npcWalkPhase = 0;
+let npcIdlePhase = 0.7;
+let npcBlinkTimer = 1.8;
+let npcBlinkT = 0;
+let npcHeadYaw = 0;
+let npcHeadPitch = 0;
+let npcTurnRate = 0;
+
+let playerHeadYaw = 0;
+let playerHeadPitch = 0;
+
+let playerTurnActive = false;
+let playerTurnT = 0;
+let playerTurnDur = 0.6;
+let playerTurnStartYaw = 0;
+let playerTurnDelta = 0;
+let playerTurnSign = 1;
+
+let npcTurnActive = false;
+let npcTurnT = 0;
+let npcTurnDur = 0.6;
+let npcTurnStartYaw = 0;
+let npcTurnDelta = 0;
+let npcTurnSign = 1;
+
+let npcFollowMode = 'follow';
+let npcFollowTimer = 2.5;
+let npcTargetDist = 1.35;
+let npcTargetDistDesired = 1.35;
+let npcWanderAngle = 0;
+let npcWanderPhase = 0;
+
+let npcLookAroundYaw = 0;
+let npcLookAroundPitch = 0;
+let npcLookAroundYawTarget = 0;
+let npcLookAroundPitchTarget = 0;
+let npcLookAroundTimer = 2.0;
+
+// Sync Dance mini-game motion state
+let syncBodyShift = 0;
+let syncBodyVel = 0;
+const syncRebound = { x: 0, v: 0 };
+let syncWasInRange = false;
+let syncCooldown = 0;
+let syncAutoPhase = 0;
+const _syncFront = new THREE.Vector3();
+const _syncTarget = new THREE.Vector3();
+
+const _lookTarget = new THREE.Vector3();
+const _lookLocal = new THREE.Vector3();
+
+const squash = { x: 0, v: 0 };
+const lean   = { x: 0, v: 0 };
+const npcLean = { x: 0, v: 0 };
+const bank   = { x: 0, v: 0 };
+const headSX = { x: 0, v: 0 };
+const headSZ = { x: 0, v: 0 };
+const npcBank = { x: 0, v: 0 };
+const npcHeadSZ = { x: 0, v: 0 };
+
+function spring(st, target, k, c, dt) {
+  const steps = Math.min(8, Math.max(1, Math.ceil(dt / 0.01)));
+  const h = dt / steps;
+  for (let i = 0; i < steps; i++) {
+    st.v += (-k * (st.x - target) - c * st.v) * h;
+    st.x += st.v * h;
+  }
+  return st.x;
+}
+
+const clock = new THREE.Clock();
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+
+  // ===================== RAGDOLL MODE =====================
+  if (window.Ragdoll && window.Ragdoll.active) {
+    window.Ragdoll.update(dt);
+    if (window.Ragdoll.playerActive && window.Ragdoll.playerActive()) {
+      if (window.updateNpcSkirt) window.updateNpcSkirt(dt);
+      if (window.updatePlayerJacket) window.updatePlayerJacket(dt);
+      camLookTarget.set(player.position.x, 1.02, player.position.z);
+      camLook.lerp(camLookTarget, 1 - Math.exp(-dt * 7));
+      placeCamera();
+      renderer.render(scene, camera);
+      return;
+    }
+  }
+
+  const npcInRagdoll = !!(window.Ragdoll && window.Ragdoll.npcActive && window.Ragdoll.npcActive());
+  const anyHug = (typeof hugActive !== 'undefined' && hugActive)
+              || (typeof backHugActive !== 'undefined' && backHugActive)
+              || (typeof syncDanceActive !== 'undefined' && syncDanceActive);
+  const handHolding = (typeof handHoldActive !== 'undefined' && handHoldActive) && !npcInRagdoll;
+
+  if (typeof releaseHandBtn !== 'undefined' && releaseHandBtn) {
+    releaseHandBtn.classList.toggle('show', handHolding);
+  }
+
+  // ===================== PLAYER MOVEMENT =====================
+  let tvx = 0, tvz = 0;
+  if (!anyHug) {
+    const mag = Math.hypot(stick.x, stick.y);
+    const power = Math.min(mag, 1);
+    if (mag > 0.08) {
+      const nx = stick.x / mag;
+      const ny = stick.y / mag;
+      const cy = Math.cos(camYaw);
+      const sy = Math.sin(camYaw);
+      tvx = (cy * nx + sy * ny) * MAX_SPEED * power;
+      tvz = (-sy * nx + cy * ny) * MAX_SPEED * power;
+    }
+  }
+  const velLerp = 1 - Math.exp(-dt * 10);
+  velX += (tvx - velX) * velLerp;
+  velZ += (tvz - velZ) * velLerp;
+
+  if (!anyHug) {
+    player.position.x += velX * dt;
+    player.position.z += velZ * dt;
+    player.position.x = THREE.MathUtils.clamp(player.position.x, -LIMIT, LIMIT);
+    player.position.z = THREE.MathUtils.clamp(player.position.z, -LIMIT, LIMIT);
+  }
+
+  // Player-NPC collision
+  if (!anyHug && !handHolding && !npcInRagdoll) {
+    const cdx = player.position.x - npc.position.x;
+    const cdz = player.position.z - npc.position.z;
+    const cd = Math.hypot(cdx, cdz);
+    const minD = 0.38;
+    if (cd < minD && cd > 0.0001) {
+      const nx = cdx / cd, nz = cdz / cd;
+      const overlap = minD - cd;
+
+      player.position.x += nx * overlap * 0.35;
+      player.position.z += nz * overlap * 0.35;
+
+      const px = -nx * overlap * 0.65;
+      const pz = -nz * overlap * 0.65;
+      npc.position.x += px;
+      npc.position.z += pz;
+
+      npcPush.slideX += px * 14;
+      npcPush.slideZ += pz * 14;
+
+      const cy = Math.cos(npc.rotation.y), sy = Math.sin(npc.rotation.y);
+      const lx = px * cy - pz * sy;
+      const lz = px * sy + pz * cy;
+      npcPush.leanZ.v -= lx * 30;
+      npcPush.leanX.v += lz * 30;
+    }
+  }
+
+  const speed = Math.hypot(velX, velZ);
+  speedRatio = anyHug ? 0 : Math.min(speed / MAX_SPEED, 1);
+
+  // ===================== PLAYER STAGED PIVOT TURN =====================
+  let turnRate = 0;
+  let pTurnEnv = 0;
+  let pTurnLead = 0;
+  let pTurnSpineLead = 0;
+  let pTurnCrouch = 0;
+  let pStepEnv = 0;
+
+  if (!anyHug && !playerTurnActive && speed > 0.12) {
+    const targetAngle = Math.atan2(velX, velZ);
+    let diff = targetAngle - player.rotation.y;
+    diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+    const absDiff = Math.abs(diff);
+
+    if (absDiff > 1.10) {
+      playerTurnActive = true;
+      playerTurnT = 0;
+      playerTurnStartYaw = player.rotation.y;
+      playerTurnDelta = diff;
+      playerTurnSign = diff >= 0 ? 1 : -1;
+      playerTurnDur = 0.46 + 0.34 * Math.min(1, absDiff / Math.PI);
+    } else {
+      const step = diff * (1 - Math.exp(-dt * 12));
+      player.rotation.y += step;
+      turnRate = step / Math.max(dt, 0.0001);
+    }
+  }
+
+  if (playerTurnActive) {
+    playerTurnT += dt / playerTurnDur;
+    if (playerTurnT >= 1) {
+      player.rotation.y = playerTurnStartYaw + playerTurnDelta;
+      playerTurnActive = false;
+      playerTurnT = 0;
+    } else {
+      const t = playerTurnT;
+      const rootCurve = smoothstep(0.16, 1.0, t);
+      player.rotation.y = playerTurnStartYaw + playerTurnDelta * rootCurve;
+      turnRate = playerTurnDelta * 2.2;
+    }
+
+    const t = Math.min(1, playerTurnT);
+    pTurnEnv = Math.sin(Math.PI * t);
+
+    const headEnv = Math.sin(Math.PI * Math.min(1, t / 0.72));
+    pTurnLead = 0.80 * playerTurnSign * headEnv;
+
+    const spineStart = 0.10;
+    const spineEnv = (t > spineStart)
+      ? Math.sin(Math.PI * Math.min(1, (t - spineStart) / (1 - spineStart)))
+      : 0;
+    pTurnSpineLead = 0.45 * playerTurnSign * spineEnv;
+
+    pTurnCrouch = 0.040 * Math.sin(Math.PI * Math.min(1, Math.max(0, (t - 0.10) / 0.8)));
+
+    pStepEnv = (t > 0.14)
+      ? Math.sin(Math.PI * Math.min(1, (t - 0.14) / 0.72))
+      : 0;
+  }
+
+  moveBlend += (speedRatio - moveBlend) * (1 - Math.exp(-dt * 7));
+  const amp = moveBlend;
+  const idleW = 1 - amp;
+
+  const pStride = Math.pow(amp, 0.55);
+  walkPhase += dt * (1.0 + 8.5 * Math.pow(speedRatio, 0.8));
+  idlePhase += dt * 1.6;
+
+  const cPhase = Math.cos(walkPhase);
+  if (!anyHug && pStride > 0.20 && lastCos !== 0 && Math.sign(cPhase) !== Math.sign(lastCos)) {
+    squash.v += 0.62 * pStride;
+    headSX.v += 0.30 * pStride;
+  }
+  lastCos = cPhase;
+
+  spring(squash, 0, 300, 22, dt);
+  const sq = THREE.MathUtils.clamp(squash.x, -0.055, 0.06);
+
+  const fwdDirX = Math.sin(player.rotation.y);
+  const fwdDirZ = Math.cos(player.rotation.y);
+  const fwdRatio = Math.max(0, Math.min(1, (velX * fwdDirX + velZ * fwdDirZ) / MAX_SPEED));
+  spring(lean, 0.17 * fwdRatio + 0.02 * speedRatio, 85, 8.5, dt);
+  const ln = THREE.MathUtils.clamp(lean.x, -0.14, 0.28);
+
+  spring(bank, THREE.MathUtils.clamp(turnRate * 0.04 * (1 + 0.5 * pTurnEnv), -0.14, 0.14), 70, 7.5, dt);
+  const bk = THREE.MathUtils.clamp(bank.x, -0.2, 0.2);
+
+  spring(headSX, -ln * 0.45 - 0.015 * pStride, 130, 10, dt);
+  spring(headSZ, -bk * 0.55, 110, 9, dt);
+  const hsx = THREE.MathUtils.clamp(headSX.x, -0.2, 0.2);
+  const hsz = THREE.MathUtils.clamp(headSZ.x, -0.2, 0.2);
+
+  const sw = Math.sin(walkPhase);
+  const cw = Math.cos(walkPhase);
+  const swArm = Math.sin(walkPhase - 0.22);
+
+  // ---- Player base pose ----
+  const playerIdleBend = 0.20 * idleW;
+  hips.position.y = HIP_Y - 0.004 * idleW + 0.018 * pStride * Math.cos(2 * walkPhase) - pTurnCrouch;
+  hips.rotation.y = 0.10 * pStride * sw;
+  hips.rotation.z = 0.035 * pStride * cw + 0.012 * idleW * Math.sin(idlePhase * 0.6);
+
+  spine.rotation.x = ln + 0.015 * pStride * Math.cos(2 * walkPhase + 0.6) + 0.02 * idleW + pTurnCrouch * 1.4;
+  spine.rotation.y = -0.15 * pStride * sw + pTurnSpineLead;
+  spine.rotation.z = bk - 0.02 * pStride * cw + 0.02 * idleW * Math.sin(idlePhase * 0.5);
+  spine.scale.set(1 + sq * 0.5, 1 - sq, 1 + sq * 0.5);
+  spine.position.z = 0;
+
+  // ---- Player head look at NPC face ----
+  const pdx = npc.position.x - player.position.x;
+  const pdz = npc.position.z - player.position.z;
+  const pdist = Math.hypot(pdx, pdz);
+
+  const idlePYaw = 0.07 * pStride * sw + 0.075 * idleW * Math.sin(idlePhase * 0.43);
+  const idlePPitch = hsx + 0.018 * idleW * Math.sin(idlePhase * 0.7) - 0.02 * idleW;
+
+  let pTargetYaw = idlePYaw;
+  let pTargetPitch = idlePPitch;
+
+  if (!anyHug && !handHolding && !npcInRagdoll && pdist < 5.2 && pdist > 0.15) {
+    const pLookW = smoothstep(5.2, 2.8, pdist) * (1 - 0.35 * pStride) * (1 - 0.9 * pTurnEnv);
+
+    npcHeadGroup.localToWorld(_lookTarget.set(0, 0.018, 0.160));
+    spine.updateWorldMatrix(true, false);
+    spine.worldToLocal(_lookLocal.copy(_lookTarget));
+
+    const dx = _lookLocal.x - headGroup.position.x;
+    const dy = _lookLocal.y - headGroup.position.y;
+    const dz = _lookLocal.z - headGroup.position.z;
+
+    const yawToFace = Math.atan2(dx, dz);
+    const pitchToFace = -Math.atan2(dy, Math.hypot(dx, dz));
+
+    const clampedYaw = THREE.MathUtils.clamp(yawToFace, -0.88, 0.88);
+    const clampedPitch = THREE.MathUtils.clamp(pitchToFace, -0.45, 0.45);
+
+    pTargetYaw = THREE.MathUtils.lerp(idlePYaw, clampedYaw, pLookW);
+    pTargetPitch = THREE.MathUtils.lerp(idlePPitch, clampedPitch, pLookW);
+  }
+
+  const pHeadLerp = 1 - Math.exp(-dt * 6.0);
+  playerHeadYaw += (pTargetYaw - playerHeadYaw) * pHeadLerp;
+  playerHeadPitch += (pTargetPitch - playerHeadPitch) * pHeadLerp;
+
+  headGroup.position.x = 0;
+  headGroup.scale.set(1 / (1 + sq * 0.5), 1 / (1 - sq), 1 / (1 + sq * 0.5));
+  headGroup.rotation.x = playerHeadPitch + pTurnCrouch * 0.8;
+  headGroup.rotation.y = playerHeadYaw + (pTurnLead - pTurnSpineLead);
+  headGroup.rotation.z = hsz;
+
+  const breath = 0.5 + 0.5 * Math.sin(idlePhase);
+  const bs = 1 + 0.014 * breath * idleW;
+  torso.scale.set(bs, 1 + 0.007 * breath * idleW, 0.70 * bs);
+
+  legL.hip.rotation.z = -0.03;
+  legR.hip.rotation.z =  0.03;
+
+  const A = 0.55;
+  const legWalkP = pStride * (1 - 0.75 * pStepEnv);
+  legL.hip.rotation.x = -A * sw * legWalkP - playerIdleBend * 0.45;
+  legR.hip.rotation.x =  A * sw * legWalkP - playerIdleBend * 0.45;
+  const kneeB = 0.95;
+  legL.knee.rotation.x = Math.pow(Math.max(0, cw), 1.35) * kneeB * legWalkP + playerIdleBend;
+  legR.knee.rotation.x = Math.pow(Math.max(0, -cw), 1.35) * kneeB * legWalkP + playerIdleBend;
+  legL.ankle.rotation.x = -0.18 * sw * legWalkP - playerIdleBend * 0.55;
+  legR.ankle.rotation.x =  0.18 * sw * legWalkP - playerIdleBend * 0.55;
+
+  if (pStepEnv > 0.001) {
+    const leadL = playerTurnSign > 0;
+    const leadHip = leadL ? legL : legR;
+    const support = leadL ? legR : legL;
+    const lift = pStepEnv;
+
+    leadHip.hip.rotation.x -= 0.55 * lift;
+    leadHip.hip.rotation.z += (leadL ? 1 : -1) * 0.14 * lift;
+    leadHip.knee.rotation.x += 0.95 * lift;
+    leadHip.ankle.rotation.x -= 0.20 * lift;
+
+    support.knee.rotation.x += 0.20 * lift;
+    support.hip.rotation.z += (leadL ? -1 : 1) * 0.05 * lift;
+  }
+
+  const armA = 0.52;
+  const swElbow = Math.sin(walkPhase - 0.10);
+  const armWalkP = pStride * (1 - 0.6 * pStepEnv);
+
+  armL.shoulder.rotation.x =  armA * swArm * armWalkP + 0.035 * idleW * Math.sin(idlePhase * 0.8);
+  armR.shoulder.rotation.x = -armA * swArm * armWalkP + 0.035 * idleW * Math.sin(idlePhase * 0.8 + 1.7);
+  armL.shoulder.rotation.y = 0;
+  armR.shoulder.rotation.y = 0;
+  armL.shoulder.rotation.z = -(0.11 + 0.012 * idleW * Math.sin(idlePhase * 0.9)) - 0.12 * pStepEnv;
+  armR.shoulder.rotation.z =  (0.11 + 0.012 * idleW * Math.sin(idlePhase * 0.9 + 1.2)) + 0.12 * pStepEnv;
+
+  armL.elbow.rotation.x = -(0.16 + 0.55 * armWalkP * Math.max(0, -swElbow) + 0.05 * idleW + 0.14 * pStepEnv);
+  armR.elbow.rotation.x = -(0.16 + 0.55 * armWalkP * Math.max(0,  swElbow) + 0.05 * idleW + 0.14 * pStepEnv);
+  armL.elbow.rotation.y = 0;
+  armR.elbow.rotation.y = 0;
+  armL.elbow.rotation.z = 0;
+  armR.elbow.rotation.z = 0;
+
+  armL.wrist.rotation.x =  0.10 * armWalkP * Math.sin(walkPhase - 0.45);
+  armR.wrist.rotation.x = -0.10 * armWalkP * Math.sin(walkPhase - 0.45);
+  armL.wrist.rotation.z = 0;
+  armR.wrist.rotation.z = 0;
+
+  // ---- Punch overlay ----
+  if (typeof attackActive !== 'undefined' && attackActive && !anyHug && !handHolding) {
+    const t = attackTime;
+    const W_END = 0.32;
+    const S_END = 0.46;
+    const H_END = 0.54;
+    const R_END = (typeof ATTACK_DUR !== 'undefined') ? ATTACK_DUR : 0.75;
+
+    let w = 0, s = 0, r = 0;
+    if (t < W_END) {
+      w = t / W_END;
+    } else if (t < S_END) {
+      w = 1;
+      s = (t - W_END) / (S_END - W_END);
+    } else if (t < H_END) {
+      w = 1; s = 1;
+    } else {
+      w = 1; s = 1;
+      r = Math.min(1, (t - H_END) / (R_END - H_END));
+    }
+
+    const wS = w * w * (3 - 2 * w);
+    const sS = s * s * (3 - 2 * s);
+    const rS = r * r * (3 - 2 * r);
+
+    const infl = (t < W_END) ? wS : (1 - rS);
+    const swing = sS;
+
+    const wShX = 0.35,  wShZ = -0.65, wElX = -1.50, wWrX = -0.30;
+    const iShX = -1.30, iShZ = 0.20,  iElX = -1.15, iWrX = -0.10;
+
+    const rShX = THREE.MathUtils.lerp(wShX, iShX, swing);
+    const rShZ = THREE.MathUtils.lerp(wShZ, iShZ, swing);
+    const rElX = THREE.MathUtils.lerp(wElX, iElX, swing);
+    const rWrX = THREE.MathUtils.lerp(wWrX, iWrX, swing);
+
+    armL.shoulder.rotation.x = THREE.MathUtils.lerp(armL.shoulder.rotation.x, rShX, infl);
+    armL.shoulder.rotation.y = 0;
+    armL.shoulder.rotation.z = THREE.MathUtils.lerp(armL.shoulder.rotation.z, rShZ, infl);
+    armL.elbow.rotation.x = THREE.MathUtils.lerp(armL.elbow.rotation.x, rElX, infl);
+    armL.elbow.rotation.y = 0;
+    armL.elbow.rotation.z = 0;
+    armL.wrist.rotation.x = THREE.MathUtils.lerp(armL.wrist.rotation.x, rWrX, infl);
+    armL.wrist.rotation.z = 0;
+
+    const lShX = THREE.MathUtils.lerp(-0.55, 0.35, swing);
+    const lShZ = THREE.MathUtils.lerp(0.10, 0.28, swing);
+    const lElX = THREE.MathUtils.lerp(-1.20, -0.60, swing);
+
+    armR.shoulder.rotation.x = THREE.MathUtils.lerp(armR.shoulder.rotation.x, lShX, infl);
+    armR.shoulder.rotation.z = THREE.MathUtils.lerp(armR.shoulder.rotation.z, lShZ, infl);
+    armR.elbow.rotation.x = THREE.MathUtils.lerp(armR.elbow.rotation.x, lElX, infl);
+    armR.elbow.rotation.z = 0;
+
+    const wTwist = -0.50;
+    const iTwist = 0.55;
+    const twist = THREE.MathUtils.lerp(wTwist, iTwist, swing);
+
+    spine.rotation.y = THREE.MathUtils.lerp(spine.rotation.y, twist, infl);
+    spine.rotation.x = THREE.MathUtils.lerp(spine.rotation.x, 0.15 * swing, infl);
+    spine.rotation.z = THREE.MathUtils.lerp(spine.rotation.z, -0.05 * swing, infl);
+    hips.rotation.y = THREE.MathUtils.lerp(hips.rotation.y, twist * 0.40, infl);
+
+    headGroup.rotation.y = THREE.MathUtils.lerp(headGroup.rotation.y, -twist * 0.35, infl);
+
+    hips.position.z = THREE.MathUtils.lerp(0, 0.09 * swing, infl);
+    hips.position.y += -0.03 * wS * (1 - swing);
+  } else {
+    hips.position.z = 0;
+  }
+  if (typeof updateAttack === 'function') updateAttack(dt);
+
+  // ===================== FRONT HUG SEQUENCE UPDATE =====================
+  if (typeof hugActive !== 'undefined' && hugActive) {
+    hugTime += dt;
+
+    const alignT = smoothstep(0.0, 0.65, hugTime);
+    player.position.x = THREE.MathUtils.lerp(hugStartPX, hugTargetPX, alignT);
+    player.position.z = THREE.MathUtils.lerp(hugStartPZ, hugTargetPZ, alignT);
+    player.rotation.y = lerpAngle(hugStartPYaw, hugTargetPYaw, alignT);
+
+    npc.position.x = THREE.MathUtils.lerp(hugStartNX, hugTargetNX, alignT);
+    npc.position.z = THREE.MathUtils.lerp(hugStartNZ, hugTargetNZ, alignT);
+    npc.rotation.y = lerpAngle(hugStartNYaw, hugTargetNYaw, alignT);
+
+    const wrapIn  = smoothstep(0.45, 1.20, hugTime);
+    const wrapOut = 1 - smoothstep(3.85, 4.65, hugTime);
+    hugBlend = Math.min(wrapIn, wrapOut);
+
+    if (hugTime > 0.85 && hugTime < 3.85) {
+      heartTimer -= dt;
+      if (heartTimer <= 0) {
+        heartTimer = 0.38;
+        const free = hearts.find(h => h.life <= 0);
+        if (free) {
+          const mx = (player.position.x + npc.position.x) * 0.5;
+          const mz = (player.position.z + npc.position.z) * 0.5;
+          free.mesh.position.set(
+            mx + (Math.random() - 0.5) * 0.42,
+            1.48 + Math.random() * 0.18,
+            mz + (Math.random() - 0.5) * 0.42
+          );
+          free.vx = (Math.random() - 0.5) * 0.20;
+          free.vy = 0.40 + Math.random() * 0.18;
+          free.vz = (Math.random() - 0.5) * 0.20;
+          free.maxLife = 1.15 + Math.random() * 0.35;
+          free.life = free.maxLife;
+          free.baseScale = 0.65 + Math.random() * 0.40;
+          free.mesh.visible = true;
+        }
+      }
+    }
+
+    if (hugTime >= 4.85) {
+      hugActive = false;
+      hugBlend = 0;
+    }
+  }
+
+  // ===================== BACK HUG SEQUENCE UPDATE =====================
+  if (typeof backHugActive !== 'undefined' && backHugActive) {
+    const mgActive = !!(window.MiniGame && window.MiniGame.active);
+
+    if (mgActive && window._bhTimer) {
+      clearTimeout(window._bhTimer);
+      window._bhTimer = null;
+    }
+
+    backHugTime += dt;
+    if (mgActive && backHugTime > 3.5) backHugTime = 3.5;
+
+    const bhAlignT = smoothstep(0.0, 0.72, backHugTime);
+    const bDirX = Math.sin(bhTargetNYaw);
+    const bDirZ = Math.cos(bhTargetNYaw);
+    const closeLimit = LIMIT - 0.15;
+    const closePX = THREE.MathUtils.clamp(bhTargetNX - bDirX * 0.205, -closeLimit, closeLimit);
+    const closePZ = THREE.MathUtils.clamp(bhTargetNZ - bDirZ * 0.205, -closeLimit, closeLimit);
+
+    player.position.x = THREE.MathUtils.lerp(bhStartPX, closePX, bhAlignT);
+    player.position.z = THREE.MathUtils.lerp(bhStartPZ, closePZ, bhAlignT);
+    player.rotation.y = lerpAngle(bhStartPYaw, bhTargetPYaw, bhAlignT);
+
+    npc.position.x = THREE.MathUtils.lerp(bhStartNX, bhTargetNX, bhAlignT);
+    npc.position.z = THREE.MathUtils.lerp(bhStartNZ, bhTargetNZ, bhAlignT);
+    npc.rotation.y = lerpAngle(bhStartNYaw, bhTargetNYaw, bhAlignT);
+
+    const bhIn  = smoothstep(0.45, 1.15, backHugTime);
+    const bhOut = 1 - smoothstep(3.85, 4.65, backHugTime);
+    backHugBlend = Math.min(bhIn, bhOut);
+
+    if (backHugTime >= 4.85) {
+      backHugActive = false;
+      backHugBlend = 0;
+      backHugTime = 0;
+    }
+  }
+
+  // ===================== SYNC DANCE SEQUENCE UPDATE =====================
+  if (typeof syncDanceActive !== 'undefined' && syncDanceActive) {
+    syncDanceTime += dt;
+
+    const syncAlignT = smoothstep(0.0, 0.55, syncDanceTime);
+    npc.position.x = THREE.MathUtils.lerp(syncStartNX, syncTargetNX, syncAlignT);
+    npc.position.z = THREE.MathUtils.lerp(syncStartNZ, syncTargetNZ, syncAlignT);
+    npc.rotation.y = lerpAngle(syncStartNYaw, syncTargetNYaw, syncAlignT);
+
+    const sbIn = smoothstep(0.35, 1.1, syncDanceTime);
+    const closing = (typeof syncDanceClosing !== 'undefined' && syncDanceClosing);
+    const sbOut = closing ? Math.max(0, syncDanceBlend - dt * 2.6) : 1;
+    syncDanceBlend = Math.min(sbIn, sbOut);
+
+    if (closing && syncDanceBlend <= 0.001) {
+      syncDanceActive = false;
+      syncDanceBlend = 0;
+      syncDanceTime = 0;
+      syncDanceClosing = false;
+    }
+  }
+
+  // Reset sync dance motion when pose is off
+  if (typeof syncDanceBlend !== 'undefined' && syncDanceBlend <= 0.001) {
+    syncBodyShift = 0;
+    syncBodyVel = 0;
+    syncRebound.x = 0;
+    syncRebound.v = 0;
+    syncWasInRange = false;
+    syncCooldown = 0;
+    syncAutoPhase = 0;
+  }
+
+  for (const h of hearts) {
+    if (h.life <= 0) {
+      h.mesh.visible = false;
+      continue;
+    }
+    h.life -= dt;
+    if (h.life <= 0) {
+      h.mesh.visible = false;
+      continue;
+    }
+    const t = 1 - h.life / h.maxLife;
+    h.mesh.position.x += h.vx * dt;
+    h.mesh.position.y += h.vy * dt;
+    h.mesh.position.z += h.vz * dt;
+    h.mesh.rotation.y += dt * 1.5;
+    h.mesh.rotation.z = Math.sin(t * 6.0) * 0.18;
+    const s = h.baseScale * Math.sin(Math.min(1, t * 1.05) * Math.PI) * 0.9 + 0.08;
+    h.mesh.scale.setScalar(Math.max(0.001, s));
+  }
+
+  // ---- Apply Player Front Hug Pose Blend ----
+  const hbP = hugBlend;
+  if (hbP > 0.001) {
+    const hugSway = Math.sin(hugTime * 2.6) * 0.02 * hbP;
+    const sqz = (0.5 + 0.5 * Math.sin(hugTime * 3.4)) * hbP;
+
+    hips.position.y = THREE.MathUtils.lerp(hips.position.y, HIP_Y + 0.006 * Math.sin(hugTime * 2.6), hbP);
+    hips.rotation.y = THREE.MathUtils.lerp(hips.rotation.y, 0, hbP);
+    hips.rotation.z = THREE.MathUtils.lerp(hips.rotation.z, hugSway * 0.3, hbP);
+
+    spine.rotation.x = THREE.MathUtils.lerp(spine.rotation.x, 0.03, hbP);
+    spine.rotation.y = THREE.MathUtils.lerp(spine.rotation.y, 0, hbP);
+    spine.rotation.z = THREE.MathUtils.lerp(spine.rotation.z, hugSway, hbP);
+    spine.scale.set(1, 1, 1);
+
+    headGroup.position.x = THREE.MathUtils.lerp(0, 0.075, hbP);
+    headGroup.rotation.x = THREE.MathUtils.lerp(headGroup.rotation.x, 0.04, hbP);
+    headGroup.rotation.y = THREE.MathUtils.lerp(headGroup.rotation.y, 0.62, hbP);
+    headGroup.rotation.z = THREE.MathUtils.lerp(headGroup.rotation.z, -0.16, hbP);
+
+    legL.hip.rotation.x = THREE.MathUtils.lerp(legL.hip.rotation.x, -0.03, hbP);
+    legR.hip.rotation.x = THREE.MathUtils.lerp(legR.hip.rotation.x,  0.03, hbP);
+    legL.knee.rotation.x = THREE.MathUtils.lerp(legL.knee.rotation.x, 0.05, hbP);
+    legR.knee.rotation.x = THREE.MathUtils.lerp(legR.knee.rotation.x, 0.05, hbP);
+    legL.ankle.rotation.x = THREE.MathUtils.lerp(legL.ankle.rotation.x, 0, hbP);
+    legR.ankle.rotation.x = THREE.MathUtils.lerp(legR.ankle.rotation.x, 0, hbP);
+
+    const pShX = -0.98 - 0.02 * sqz;
+    const pShZOut = 0.30;
+    const pElZWrap = 1.05 + 0.04 * sqz;
+
+    armL.shoulder.rotation.x = THREE.MathUtils.lerp(armL.shoulder.rotation.x, pShX, hbP);
+    armR.shoulder.rotation.x = THREE.MathUtils.lerp(armR.shoulder.rotation.x, pShX, hbP);
+    armL.shoulder.rotation.y = 0;
+    armR.shoulder.rotation.y = 0;
+    armL.shoulder.rotation.z = THREE.MathUtils.lerp(armL.shoulder.rotation.z, -pShZOut, hbP);
+    armR.shoulder.rotation.z = THREE.MathUtils.lerp(armR.shoulder.rotation.z,  pShZOut, hbP);
+
+    armL.elbow.rotation.x = 0;
+    armR.elbow.rotation.x = 0;
+    armL.elbow.rotation.y = 0;
+    armR.elbow.rotation.y = 0;
+    armL.elbow.rotation.z = THREE.MathUtils.lerp(0,  pElZWrap, hbP);
+    armR.elbow.rotation.z = THREE.MathUtils.lerp(0, -pElZWrap, hbP);
+
+    armL.wrist.rotation.x = THREE.MathUtils.lerp(armL.wrist.rotation.x, -0.10, hbP);
+    armR.wrist.rotation.x = THREE.MathUtils.lerp(armR.wrist.rotation.x, -0.10, hbP);
+    armL.wrist.rotation.z = 0;
+    armR.wrist.rotation.z = 0;
+
+    blushMat.opacity = THREE.MathUtils.lerp(0.26, 0.48, hbP);
+  } else if (backHugBlend <= 0.001 && handHoldBlend <= 0.001) {
+    blushMat.opacity = 0.26;
+  }
+
+  // ---- Player head look-down during Sync Dance ----
+  if (typeof syncDanceBlend !== 'undefined' && syncDanceBlend > 0.001) {
+    headGroup.rotation.x = THREE.MathUtils.lerp(headGroup.rotation.x, 0.45, syncDanceBlend);
+  }
+
+  blinkTimer -= dt;
+  if (blinkTimer <= 0) {
+    blinkTimer = 2.4 + Math.random() * 3.0;
+    blinkT = 0.14;
+  }
+  let blink = 0;
+  if (blinkT > 0) {
+    blinkT -= dt;
+    const k = Math.max(0, blinkT) / 0.14;
+    blink = Math.sin(k * Math.PI);
+  }
+  const eyeSY = Math.max(0.10, 1 - blink * 0.90);
+  const hugEyeBlock = Math.max(hugBlend, backHugBlend);
+  const finalEyeSY = Math.max(0.10, eyeSY * (1 - hugEyeBlock) + 0.11 * hugEyeBlock);
+  for (const eye of [eyeL, eyeR]) {
+    eye.eyeball.scale.y = finalEyeSY;
+    eye.lash.position.y = eye.baseLashY - (blink * 0.012 * (1 - hugEyeBlock) + 0.010 * hugEyeBlock);
+    const gs = Math.max(0, (1 - blink * 1.5) * (1 - hugEyeBlock));
+    eye.glint1.scale.setScalar(gs);
+    eye.glint2.scale.setScalar(gs);
+  }
+
+  // ===================== FEMALE NPC MOVEMENT + IDLE =====================
+  if (npcInRagdoll) {
+    interactBtn.classList.remove('show');
+    if (npcPanelOpen) {
+      npcPanelOpen = false;
+      npcPanel.classList.remove('open');
+    }
+  } else {
+    if (window.Health && window.Health.updateNpcStagger) window.Health.updateNpcStagger(dt);
+
+    const dxP = player.position.x - npc.position.x;
+    const dzP = player.position.z - npc.position.z;
+    const distP = Math.hypot(dxP, dzP);
+
+    if (!npcPanelOpen && !anyHug && !handHolding) {
+      if (distP < 2.35) {
+        interactBtn.classList.add('show');
+      } else {
+        interactBtn.classList.remove('show');
+      }
+    } else {
+      interactBtn.classList.remove('show');
+    }
+    if (npcPanelOpen && distP > 3.3 && !anyHug && !handHolding) {
+      npcPanelOpen = false;
+      npcPanel.classList.remove('open');
+    }
+
+    // ---- Hand-hold: lock NPC beside player, trailing slightly while walking ----
+    if (handHolding) {
+      const cY = Math.cos(player.rotation.y);
+      const sY = Math.sin(player.rotation.y);
+
+      const trail = 0.22 * moveBlend;
+      let trX = 0, trZ = 0;
+      if (speed > 0.05) {
+        trX = -(velX / speed) * trail;
+        trZ = -(velZ / speed) * trail;
+      }
+
+      const targetNX = player.position.x + cY * 0.45 + trX;
+      const targetNZ = player.position.z - sY * 0.45 + trZ;
+      const npcLim = LIMIT - 0.05;
+      const clampedNX = THREE.MathUtils.clamp(targetNX, -npcLim, npcLim);
+      const clampedNZ = THREE.MathUtils.clamp(targetNZ, -npcLim, npcLim);
+
+      const posLerp = 1 - Math.exp(-dt * 12);
+      npc.position.x += (clampedNX - npc.position.x) * posLerp;
+      npc.position.z += (clampedNZ - npc.position.z) * posLerp;
+
+      let npcDiff = player.rotation.y - npc.rotation.y;
+      npcDiff = Math.atan2(Math.sin(npcDiff), Math.cos(npcDiff));
+      npc.rotation.y += npcDiff * (1 - Math.exp(-dt * 10));
+
+      npcVelX = 0; npcVelZ = 0;
+    }
+
+    // ---- Natural following AI ----
+    let npcTVX = 0, npcTVZ = 0;
+    if (!anyHug && !handHolding && npcFollowing) {
+      npcFollowTimer -= dt;
+      if (npcFollowTimer <= 0) {
+        const r = Math.random();
+        if (r < 0.30) {
+          npcFollowMode = 'close';
+          npcTargetDistDesired = 0.95 + Math.random() * 0.18;
+          npcFollowTimer = 3.0 + Math.random() * 2.5;
+        } else if (r < 0.62) {
+          npcFollowMode = 'follow';
+          npcTargetDistDesired = 1.35 + Math.random() * 0.35;
+          npcFollowTimer = 3.5 + Math.random() * 3.0;
+        } else if (r < 0.84) {
+          npcFollowMode = 'hang';
+          npcTargetDistDesired = 1.95 + Math.random() * 0.55;
+          npcFollowTimer = 4.0 + Math.random() * 2.5;
+        } else {
+          npcFollowMode = 'wander';
+          npcWanderAngle = Math.random() * Math.PI * 2;
+          npcWanderPhase = 0;
+          npcTargetDistDesired = 1.30;
+          npcFollowTimer = 2.8 + Math.random() * 2.2;
+        }
+      }
+
+      npcTargetDist += (npcTargetDistDesired - npcTargetDist) * (1 - Math.exp(-dt * 1.6));
+
+      if (npcFollowMode === 'wander') {
+        npcWanderPhase += dt * 0.9;
+        const ang = npcWanderAngle + Math.sin(npcWanderPhase * 0.6) * 0.35;
+        const wanderDist = 1.30 + Math.sin(npcWanderPhase * 0.8) * 0.40;
+        const tx = THREE.MathUtils.clamp(player.position.x + Math.cos(ang) * wanderDist, -LIMIT + 0.05, LIMIT - 0.05);
+        const tz = THREE.MathUtils.clamp(player.position.z + Math.sin(ang) * wanderDist, -LIMIT + 0.05, LIMIT - 0.05);
+        const wx = tx - npc.position.x;
+        const wz = tz - npc.position.z;
+        const wd = Math.hypot(wx, wz);
+        if (wd > 0.18) {
+          const sp = MAX_SPEED * 0.60 * Math.min(1, wd / 1.0);
+          npcTVX = (wx / wd) * sp;
+          npcTVZ = (wz / wd) * sp;
+        }
+      } else if (distP > npcTargetDist) {
+        const dirX = dxP / distP;
+        const dirZ = dzP / distP;
+        const overshoot = distP - npcTargetDist;
+        const followSpeed = MAX_SPEED * 0.95 * Math.min(1, 0.28 + overshoot * 0.55);
+        npcTVX = dirX * followSpeed;
+        npcTVZ = dirZ * followSpeed;
+      }
+    } else {
+      npcFollowTimer = Math.min(npcFollowTimer, 0.7);
+    }
+
+    const npcVelLerp = 1 - Math.exp(-dt * 9);
+    npcVelX += (npcTVX - npcVelX) * npcVelLerp;
+    npcVelZ += (npcTVZ - npcVelZ) * npcVelLerp;
+
+    if (!anyHug && !handHolding) {
+      npc.position.x += npcVelX * dt;
+      npc.position.z += npcVelZ * dt;
+
+      npc.position.x += npcPush.slideX * dt;
+      npc.position.z += npcPush.slideZ * dt;
+      const pushDamp = Math.exp(-dt * 6);
+      npcPush.slideX *= pushDamp;
+      npcPush.slideZ *= pushDamp;
+
+      const npcLimit = LIMIT - 0.05;
+      npc.position.x = THREE.MathUtils.clamp(npc.position.x, -npcLimit, npcLimit);
+      npc.position.z = THREE.MathUtils.clamp(npc.position.z, -npcLimit, npcLimit);
+    }
+
+    // ===================== NPC STAGED PIVOT TURN =====================
+    npcTurnRate = 0;
+    let nTurnEnv = 0;
+    let nTurnLead = 0;
+    let nTurnSpineLead = 0;
+    let nTurnCrouch = 0;
+    let nStepEnv = 0;
+
+    if (handHolding) {
+      npcSpeedRatio = speedRatio;
+      npcMoveBlend = moveBlend;
+      if (npcTurnActive) { npcTurnActive = false; npcTurnT = 0; }
+    } else {
+      const npcSpeed = Math.hypot(npcVelX, npcVelZ);
+      npcSpeedRatio = anyHug ? 0 : Math.min(npcSpeed / MAX_SPEED, 1);
+
+      if (!anyHug && !npcTurnActive && npcSpeed > 0.14) {
+        const targetAngle = Math.atan2(npcVelX, npcVelZ);
+        let diff = targetAngle - npc.rotation.y;
+        diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+        const absDiff = Math.abs(diff);
+
+        if (absDiff > 1.10) {
+          npcTurnActive = true;
+          npcTurnT = 0;
+          npcTurnStartYaw = npc.rotation.y;
+          npcTurnDelta = diff;
+          npcTurnSign = diff >= 0 ? 1 : -1;
+          npcTurnDur = 0.50 + 0.36 * Math.min(1, absDiff / Math.PI);
+        } else {
+          const step = diff * (1 - Math.exp(-dt * 10));
+          npc.rotation.y += step;
+          npcTurnRate = step / Math.max(dt, 0.0001);
+        }
+      }
+
+      if (npcTurnActive) {
+        npcTurnT += dt / npcTurnDur;
+        if (npcTurnT >= 1) {
+          npc.rotation.y = npcTurnStartYaw + npcTurnDelta;
+          npcTurnActive = false;
+          npcTurnT = 0;
+        } else {
+          const t = npcTurnT;
+          const rootCurve = smoothstep(0.16, 1.0, t);
+          npc.rotation.y = npcTurnStartYaw + npcTurnDelta * rootCurve;
+          npcTurnRate = npcTurnDelta * 2.0;
+        }
+
+        const t = Math.min(1, npcTurnT);
+        nTurnEnv = Math.sin(Math.PI * t);
+
+        const headEnv = Math.sin(Math.PI * Math.min(1, t / 0.72));
+        nTurnLead = 0.80 * npcTurnSign * headEnv;
+
+        const spineStart = 0.10;
+        const spineEnv = (t > spineStart)
+          ? Math.sin(Math.PI * Math.min(1, (t - spineStart) / (1 - spineStart)))
+          : 0;
+        nTurnSpineLead = 0.45 * npcTurnSign * spineEnv;
+
+        nTurnCrouch = 0.040 * Math.sin(Math.PI * Math.min(1, Math.max(0, (t - 0.10) / 0.8)));
+
+        nStepEnv = (t > 0.14)
+          ? Math.sin(Math.PI * Math.min(1, (t - 0.14) / 0.72))
+          : 0;
+      }
+
+      npcMoveBlend += (npcSpeedRatio - npcMoveBlend) * (1 - Math.exp(-dt * 8));
+    }
+
+    const nAmp = npcMoveBlend;
+    const nIdleW = 1 - nAmp;
+
+    if (handHolding) {
+      npcWalkPhase = walkPhase + 0.4;
+      npcIdlePhase = idlePhase + 0.5;
+    } else {
+      npcWalkPhase += dt * (1.0 + 8.3 * Math.pow(npcSpeedRatio, 0.8));
+      npcIdlePhase += dt * 1.45;
+    }
+
+    const nStride = Math.pow(nAmp, 0.55);
+
+    const nsw = Math.sin(npcWalkPhase);
+    const ncw = Math.cos(npcWalkPhase);
+    const nswArm = Math.sin(npcWalkPhase - 0.20);
+
+    const nBreath = 0.5 + 0.5 * Math.sin(npcIdlePhase);
+    const nSway   = Math.sin(npcIdlePhase * 0.62);
+    const nSway2  = Math.sin(npcIdlePhase * 0.45 + 1.1);
+
+    if (npcTalkAnim > 0) npcTalkAnim = Math.max(0, npcTalkAnim - dt * 1.6);
+    const talkBounce = Math.sin(npcTalkAnim * Math.PI * 2) * 0.06;
+
+    // ---- NPC base pose ----
+    const npcIdleBend = 0.18 * nIdleW;
+    npcHips.position.y = NPC_HIP_Y - 0.0033 * nIdleW + 0.016 * nStride * Math.cos(2 * npcWalkPhase) + 0.005 * nBreath * nIdleW - nTurnCrouch;
+    npcHips.position.z = 0;
+    npcHips.rotation.y = 0.09 * nStride * nsw + 0.015 * nSway2 * nIdleW;
+    npcHips.rotation.z = 0.028 * nStride * ncw + 0.018 * nSway * nIdleW;
+
+    const npcDirX = Math.sin(npc.rotation.y);
+    const npcDirZ = Math.cos(npc.rotation.y);
+    const effVelX = handHolding ? velX : npcVelX;
+    const effVelZ = handHolding ? velZ : npcVelZ;
+    const npcFwdRatio = Math.max(0, Math.min(1, (effVelX * npcDirX + effVelZ * npcDirZ) / MAX_SPEED));
+    spring(npcLean, 0.17 * npcFwdRatio + 0.02 * npcSpeedRatio, 85, 8.5, dt);
+    const nln = THREE.MathUtils.clamp(npcLean.x, -0.14, 0.28);
+
+    spring(npcBank, THREE.MathUtils.clamp(npcTurnRate * 0.04 * (1 + 0.5 * nTurnEnv), -0.14, 0.14), 70, 7.5, dt);
+    const nbk = THREE.MathUtils.clamp(npcBank.x, -0.2, 0.2);
+    spring(npcHeadSZ, -nbk * 0.55, 110, 9, dt);
+    const nhsz = THREE.MathUtils.clamp(npcHeadSZ.x, -0.2, 0.2);
+
+    npcSpine.rotation.x = nln + 0.035 * nStride + 0.010 * nBreath * nIdleW + talkBounce * 0.04 + 0.015 * nIdleW + nTurnCrouch * 1.4;
+    npcSpine.rotation.y = -0.12 * nStride * nsw + nTurnSpineLead;
+    npcSpine.rotation.z = nbk - 0.018 * nStride * ncw - 0.014 * nSway * nIdleW;
+
+    spring(npcPush.leanX, 0, 90, 8, dt);
+    spring(npcPush.leanZ, 0, 90, 8, dt);
+    npcSpine.rotation.x += THREE.MathUtils.clamp(npcPush.leanX.x, -0.25, 0.25);
+    npcSpine.rotation.z += THREE.MathUtils.clamp(npcPush.leanZ.x, -0.25, 0.25);
+
+    const nbs = 1 + 0.015 * nBreath * nIdleW;
+    npcTorso.scale.set(nbs, 1 + 0.007 * nBreath * nIdleW, 0.76 * nbs);
+
+    const balX = THREE.MathUtils.clamp(npcPush.leanX.x, -0.25, 0.25);
+    const balZ = THREE.MathUtils.clamp(npcPush.leanZ.x, -0.25, 0.25);
+    const pushMag = Math.hypot(npcPush.slideX, npcPush.slideZ);
+    const wobble = Math.sin(npcIdlePhase * 7.0) * Math.min(1, pushMag * 2.0);
+
+    npcHips.rotation.x = -balX * 0.30;
+    npcHips.rotation.z += -balZ * 0.25;
+
+    const npcWalkP = nStride * (1 - 0.75 * nStepEnv);
+    const npcLegAmp = 0.46;
+    npcLegL.hip.rotation.x = -npcLegAmp * nsw * npcWalkP - balX * 0.55 + wobble * 0.20 - npcIdleBend * 0.45;
+    npcLegR.hip.rotation.x =  npcLegAmp * nsw * npcWalkP - balX * 0.55 - wobble * 0.20 - npcIdleBend * 0.45;
+    npcLegL.hip.rotation.z = -0.02 + balZ * 0.50 + wobble * 0.12;
+    npcLegR.hip.rotation.z =  0.02 + balZ * 0.50 - wobble * 0.12;
+
+    const braceKnee = Math.abs(balX) * 0.85 + Math.abs(balZ) * 0.55;
+    npcLegL.knee.rotation.x = Math.pow(Math.max(0, ncw), 1.35) * 0.80 * npcWalkP + (npcIdleBend + 0.008 * nBreath * nIdleW) + braceKnee;
+    npcLegR.knee.rotation.x = Math.pow(Math.max(0, -ncw), 1.35) * 0.80 * npcWalkP + (npcIdleBend + 0.008 * nBreath * nIdleW) + braceKnee;
+
+    npcLegL.ankle.rotation.x = -0.14 * nsw * npcWalkP + balX * 0.45 - npcIdleBend * 0.55;
+    npcLegR.ankle.rotation.x =  0.14 * nsw * npcWalkP + balX * 0.45 - npcIdleBend * 0.55;
+
+    if (nStepEnv > 0.001) {
+      const leadL = npcTurnSign > 0;
+      const leadHip = leadL ? npcLegL : npcLegR;
+      const support = leadL ? npcLegR : npcLegL;
+      const lift = nStepEnv;
+
+      leadHip.hip.rotation.x -= 0.55 * lift;
+      leadHip.hip.rotation.z += (leadL ? 1 : -1) * 0.14 * lift;
+      leadHip.knee.rotation.x += 0.95 * lift;
+      leadHip.ankle.rotation.x -= 0.20 * lift;
+
+      support.knee.rotation.x += 0.20 * lift;
+      support.hip.rotation.z += (leadL ? -1 : 1) * 0.05 * lift;
+    }
+
+    const npcArmWalk = 0.42 * (1 - 0.6 * nStepEnv);
+    const nswElbow = Math.sin(npcWalkPhase - 0.10);
+    npcArmL.shoulder.rotation.x =  npcArmWalk * nswArm * nStride + (0.03 + 0.022 * Math.sin(npcIdlePhase * 0.75)) * nIdleW;
+    npcArmR.shoulder.rotation.x = -npcArmWalk * nswArm * nStride + (-0.03 + 0.022 * Math.sin(npcIdlePhase * 0.75 + 1.6)) * nIdleW;
+    npcArmL.shoulder.rotation.y = 0;
+    npcArmR.shoulder.rotation.y = 0;
+    npcArmL.shoulder.rotation.z = -0.09 - 0.010 * nSway * nIdleW - 0.12 * nStepEnv;
+    npcArmR.shoulder.rotation.z =  0.09 - 0.010 * nSway * nIdleW + 0.12 * nStepEnv;
+
+    npcArmL.elbow.rotation.x = -(0.15 + 0.45 * npcArmWalk * Math.max(0, -nswElbow) * nStride + 0.05 * nIdleW + 0.14 * nStepEnv);
+    npcArmR.elbow.rotation.x = -(0.15 + 0.45 * npcArmWalk * Math.max(0,  nswElbow) * nStride + 0.05 * nIdleW + 0.14 * nStepEnv);
+    npcArmL.elbow.rotation.y = 0;
+    npcArmR.elbow.rotation.y = 0;
+    npcArmL.elbow.rotation.z = 0;
+    npcArmR.elbow.rotation.z = 0;
+
+    npcArmL.wrist.rotation.x =  0.08 * npcArmWalk * Math.sin(npcWalkPhase - 0.45) * nStride + 0.04 * nIdleW * Math.sin(npcIdlePhase * 0.7);
+    npcArmR.wrist.rotation.x = -0.08 * npcArmWalk * Math.sin(npcWalkPhase - 0.45) * nStride + 0.04 * nIdleW * Math.sin(npcIdlePhase * 0.7 + 1.2);
+    npcArmL.wrist.rotation.z = 0;
+    npcArmR.wrist.rotation.z = 0;
+
+    // ---- Natural look-around when not focused on player ----
+    npcLookAroundTimer -= dt;
+    if (npcLookAroundTimer <= 0) {
+      npcLookAroundTimer = 1.4 + Math.random() * 2.6;
+      if (Math.random() < 0.60) {
+        npcLookAroundYawTarget = (Math.random() - 0.5) * 1.5;
+        npcLookAroundPitchTarget = (Math.random() - 0.5) * 0.30;
+      } else {
+        npcLookAroundYawTarget = 0;
+        npcLookAroundPitchTarget = 0;
+      }
+    }
+    const laLerp = 1 - Math.exp(-dt * 2.4);
+    npcLookAroundYaw += (npcLookAroundYawTarget - npcLookAroundYaw) * laLerp;
+    npcLookAroundPitch += (npcLookAroundPitchTarget - npcLookAroundPitch) * laLerp;
+
+    // ---- NPC head look at Player face ----
+    const idleNYaw = 0.05 * Math.sin(npcIdlePhase * 0.36) * nIdleW;
+    const idleNPitch = 0.012 * Math.sin(npcIdlePhase * 0.5) * nIdleW;
+
+    let targetHeadYaw = idleNYaw;
+    let targetHeadPitch = idleNPitch;
+    let nLookW = 0;
+
+    if (!anyHug && !handHolding && ((distP < 5.2 && distP > 0.15) || npcPanelOpen)) {
+      nLookW = npcPanelOpen ? 1 : (smoothstep(5.2, 2.8, distP) * (1 - 0.35 * nStride) * (1 - 0.9 * nTurnEnv));
+      if (!npcPanelOpen) {
+        if (npcFollowMode === 'hang') nLookW *= 0.45;
+        else if (npcFollowMode === 'wander') nLookW *= 0.35;
+      }
+
+      headGroup.localToWorld(_lookTarget.set(0, 0.016, 0.160));
+      npcSpine.updateWorldMatrix(true, false);
+      npcSpine.worldToLocal(_lookLocal.copy(_lookTarget));
+
+      const ndx = _lookLocal.x - npcHeadGroup.position.x;
+      const ndy = _lookLocal.y - npcHeadGroup.position.y;
+      const ndz = _lookLocal.z - npcHeadGroup.position.z;
+
+      const yawToFace = Math.atan2(ndx, ndz);
+      const pitchToFace = -Math.atan2(ndy, Math.hypot(ndx, ndz));
+
+      const clampedYaw = THREE.MathUtils.clamp(yawToFace, -0.88, 0.88);
+      const clampedPitch = THREE.MathUtils.clamp(pitchToFace, -0.45, 0.45);
+
+      targetHeadYaw = THREE.MathUtils.lerp(idleNYaw, clampedYaw, nLookW);
+      targetHeadPitch = THREE.MathUtils.lerp(idleNPitch, clampedPitch, nLookW);
+    }
+
+    const lookAroundW = 1 - smoothstep(0.35, 0.85, nLookW);
+    targetHeadYaw += npcLookAroundYaw * lookAroundW;
+    targetHeadPitch += npcLookAroundPitch * lookAroundW;
+
+    const npcHeadLerp = 1 - Math.exp(-dt * 6.0);
+    npcHeadYaw += (targetHeadYaw - npcHeadYaw) * npcHeadLerp;
+    npcHeadPitch += (targetHeadPitch - npcHeadPitch) * npcHeadLerp;
+
+    npcHeadGroup.position.x = 0;
+    npcHeadGroup.rotation.y = npcHeadYaw + (nTurnLead - nTurnSpineLead);
+    npcHeadGroup.rotation.x = npcHeadPitch + 0.008 * Math.sin(npcIdlePhase * 0.6) * nIdleW * (1 - nLookW) + talkBounce * 0.12 - 0.015 * nIdleW * (1 - nLookW) - nln * 0.45 + nTurnCrouch * 0.8;
+    npcHeadGroup.rotation.z = nhsz - 0.015 * nSway * nIdleW + 0.015 * Math.sin(npcIdlePhase * 0.4) * nIdleW;
+
+    // ---- NPC Hit Reaction Overlay ----
+    if (typeof npcHitTime !== 'undefined' && npcHitTime > 0) {
+      npcHitTime -= dt;
+      const k = Math.max(0, npcHitTime / NPC_HIT_DUR);
+      const s = Math.sin(k * Math.PI);
+
+      const cy = Math.cos(npc.rotation.y), sy = Math.sin(npc.rotation.y);
+      const lx = npcHitDirX * cy - npcHitDirZ * sy;
+      const lz = npcHitDirX * sy + npcHitDirZ * cy;
+
+      npcSpine.rotation.x += s * lz * 0.38;
+      npcSpine.rotation.z += s * lx * 0.28;
+
+      npcHeadGroup.rotation.x += s * lz * 0.30;
+      npcHeadGroup.rotation.z += s * lx * 0.22;
+
+      npcArmL.shoulder.rotation.x -= s * 0.32;
+      npcArmR.shoulder.rotation.x -= s * 0.32;
+      npcArmL.shoulder.rotation.z -= s * 0.22;
+      npcArmR.shoulder.rotation.z += s * 0.22;
+      npcArmL.elbow.rotation.x -= s * 0.50;
+      npcArmR.elbow.rotation.x -= s * 0.50;
+
+      npcLegL.knee.rotation.x += s * 0.22;
+      npcLegR.knee.rotation.x += s * 0.22;
+
+      npcHips.position.y -= s * 0.02;
+    }
+
+    // ---- Apply NPC Front Hug Pose Blend ----
+    const hbN = hugBlend;
+    if (hbN > 0.001) {
+      const hugSway = -Math.sin(hugTime * 2.6) * 0.02 * hbN;
+      const sqz = (0.5 + 0.5 * Math.sin(hugTime * 3.4)) * hbN;
+
+      npcHips.position.y = THREE.MathUtils.lerp(npcHips.position.y, NPC_HIP_Y + 0.006 * Math.sin(hugTime * 2.6 + 0.5), hbN);
+      npcHips.rotation.y = THREE.MathUtils.lerp(npcHips.rotation.y, 0, hbN);
+      npcHips.rotation.z = THREE.MathUtils.lerp(npcHips.rotation.z, hugSway * 0.3, hbN);
+
+      npcSpine.rotation.x = THREE.MathUtils.lerp(npcSpine.rotation.x, 0.03, hbN);
+      npcSpine.rotation.y = THREE.MathUtils.lerp(npcSpine.rotation.y, 0, hbN);
+      npcSpine.rotation.z = THREE.MathUtils.lerp(npcSpine.rotation.z, hugSway, hbN);
+
+      npcHeadGroup.position.x = THREE.MathUtils.lerp(0, 0.075, hbN);
+      npcHeadGroup.rotation.x = THREE.MathUtils.lerp(npcHeadGroup.rotation.x, 0.02, hbN);
+      npcHeadGroup.rotation.y = THREE.MathUtils.lerp(npcHeadGroup.rotation.y, 0.62, hbN);
+      npcHeadGroup.rotation.z = THREE.MathUtils.lerp(npcHeadGroup.rotation.z, -0.16, hbN);
+
+      npcLegL.hip.rotation.x = THREE.MathUtils.lerp(npcLegL.hip.rotation.x, -0.02, hbN);
+      npcLegR.hip.rotation.x = THREE.MathUtils.lerp(npcLegR.hip.rotation.x,  0.02, hbN);
+      npcLegL.knee.rotation.x = THREE.MathUtils.lerp(npcLegL.knee.rotation.x, 0.05, hbN);
+      npcLegR.knee.rotation.x = THREE.MathUtils.lerp(npcLegR.knee.rotation.x, 0.05, hbN);
+      npcLegL.ankle.rotation.x = THREE.MathUtils.lerp(npcLegL.ankle.rotation.x, 0, hbN);
+      npcLegR.ankle.rotation.x = THREE.MathUtils.lerp(npcLegR.ankle.rotation.x, 0, hbN);
+
+      const nShX = -1.05 - 0.02 * sqz;
+      const nShZOut = 0.44;
+      const nElZWrap = 1.02 + 0.04 * sqz;
+
+      npcArmL.shoulder.rotation.x = THREE.MathUtils.lerp(npcArmL.shoulder.rotation.x, nShX, hbN);
+      npcArmR.shoulder.rotation.x = THREE.MathUtils.lerp(npcArmR.shoulder.rotation.x, nShX, hbN);
+      npcArmL.shoulder.rotation.y = 0;
+      npcArmR.shoulder.rotation.y = 0;
+      npcArmL.shoulder.rotation.z = THREE.MathUtils.lerp(npcArmL.shoulder.rotation.z, -nShZOut, hbN);
+      npcArmR.shoulder.rotation.z = THREE.MathUtils.lerp(npcArmR.shoulder.rotation.z,  nShZOut, hbN);
+
+      npcArmL.elbow.rotation.x = 0;
+      npcArmR.elbow.rotation.x = 0;
+      npcArmL.elbow.rotation.y = 0;
+      npcArmR.elbow.rotation.y = 0;
+      npcArmL.elbow.rotation.z = THREE.MathUtils.lerp(0,  nElZWrap, hbN);
+      npcArmR.elbow.rotation.z = THREE.MathUtils.lerp(0, -nElZWrap, hbN);
+
+      npcArmL.wrist.rotation.x = THREE.MathUtils.lerp(npcArmL.wrist.rotation.x, -0.10, hbN);
+      npcArmR.wrist.rotation.x = THREE.MathUtils.lerp(npcArmR.wrist.rotation.x, -0.10, hbN);
+      npcArmL.wrist.rotation.z = 0;
+      npcArmR.wrist.rotation.z = 0;
+
+      npcBlushMat.opacity = THREE.MathUtils.lerp(0.30, 0.52, hbN);
+    } else if (backHugBlend <= 0.001 && handHoldBlend <= 0.001) {
+      npcBlushMat.opacity = 0.30;
+    }
+
+    // ---- Back Hug pose is now applied by the mini-game module ----
+    if (window.MiniGame && window.MiniGame.applyPose) {
+      window.MiniGame.applyPose(dt);
+    }
+
+    // ---- Apply Sync Dance Pose Blend ----
+    if (typeof syncDanceBlend !== 'undefined' && syncDanceBlend > 0.001) {
+      const syncP = syncDanceBlend;
+      const syncSway = Math.sin(syncDanceTime * 1.8) * 0.006 * syncP;
+      const syncBreath = Math.sin(syncDanceTime * 2.2) * 0.01 * syncP;
+
+      // ---- Player body motion driven by mini-game slider ----
+      const syncMGActive = !!(window.MiniGame && window.MiniGame.active);
+      const syncMGVal = syncMGActive ? window.MiniGame.value : 0;
+      const syncTargetShift = syncMGVal * 0.22 * syncP;
+      const prevSyncShift = syncBodyShift;
+      syncBodyShift += (syncTargetShift - syncBodyShift) * (1 - Math.exp(-dt * 22));
+      syncBodyVel = (syncBodyShift - prevSyncShift) / Math.max(dt, 0.0001);
+
+      const SYNC_LEG_LEN = 0.84;
+      const syncLegAngle = Math.asin(THREE.MathUtils.clamp(syncBodyShift / SYNC_LEG_LEN, -0.45, 0.45));
+      const syncLiftComp = SYNC_LEG_LEN * (1 - Math.cos(syncLegAngle));
+
+      hips.position.z = syncBodyShift;
+      spine.position.z = -syncBodyShift * 0.80;
+      hips.position.y = THREE.MathUtils.lerp(hips.position.y, HIP_Y - 0.004 - syncLiftComp, syncP);
+
+      legL.hip.rotation.x = THREE.MathUtils.lerp(legL.hip.rotation.x, -0.02 + syncLegAngle, syncP);
+      legR.hip.rotation.x = THREE.MathUtils.lerp(legR.hip.rotation.x, -0.02 + syncLegAngle, syncP);
+      legL.knee.rotation.x = THREE.MathUtils.lerp(legL.knee.rotation.x, 0.04, syncP);
+      legR.knee.rotation.x = THREE.MathUtils.lerp(legR.knee.rotation.x, 0.04, syncP);
+      legL.ankle.rotation.x = THREE.MathUtils.lerp(legL.ankle.rotation.x, -0.02 - syncLegAngle, syncP);
+      legR.ankle.rotation.x = THREE.MathUtils.lerp(legR.ankle.rotation.x, -0.02 - syncLegAngle, syncP);
+
+      // Sit back on heels — hips low, bottom resting on heels/ankles
+      const kneeHipY = 0.26;
+      npcHips.position.y = THREE.MathUtils.lerp(npcHips.position.y, kneeHipY, syncP);
+      npcHips.position.z = THREE.MathUtils.lerp(npcHips.position.z, -0.15, syncP);
+      npcHips.rotation.x = THREE.MathUtils.lerp(npcHips.rotation.x, -0.06, syncP);
+      npcHips.rotation.y = THREE.MathUtils.lerp(npcHips.rotation.y, 0, syncP);
+      npcHips.rotation.z = THREE.MathUtils.lerp(npcHips.rotation.z, syncSway * 0.3, syncP);
+
+      npcLegL.hip.rotation.x = THREE.MathUtils.lerp(npcLegL.hip.rotation.x, -1.05, syncP);
+      npcLegR.hip.rotation.x = THREE.MathUtils.lerp(npcLegR.hip.rotation.x, -1.05, syncP);
+      npcLegL.hip.rotation.z = THREE.MathUtils.lerp(npcLegL.hip.rotation.z, -0.06, syncP);
+      npcLegR.hip.rotation.z = THREE.MathUtils.lerp(npcLegR.hip.rotation.z, 0.06, syncP);
+
+      npcLegL.knee.rotation.x = THREE.MathUtils.lerp(npcLegL.knee.rotation.x, 2.62, syncP);
+      npcLegR.knee.rotation.x = THREE.MathUtils.lerp(npcLegR.knee.rotation.x, 2.62, syncP);
+
+      npcLegL.ankle.rotation.x = THREE.MathUtils.lerp(npcLegL.ankle.rotation.x, 1.55, syncP);
+      npcLegR.ankle.rotation.x = THREE.MathUtils.lerp(npcLegR.ankle.rotation.x, 1.55, syncP);
+
+      // Torso slightly forward to keep hands on player's hips
+      npcSpine.rotation.x = THREE.MathUtils.lerp(npcSpine.rotation.x, 0.45 + syncBreath, syncP);
+      npcSpine.rotation.y = THREE.MathUtils.lerp(npcSpine.rotation.y, 0, syncP);
+      npcSpine.rotation.z = THREE.MathUtils.lerp(npcSpine.rotation.z, syncSway, syncP);
+
+      // Head looks up toward player
+      npcHeadGroup.position.x = 0;
+      npcHeadGroup.rotation.x = THREE.MathUtils.lerp(npcHeadGroup.rotation.x, -0.62 + syncBreath * 2.0, syncP);
+      npcHeadGroup.rotation.y = THREE.MathUtils.lerp(npcHeadGroup.rotation.y, 0.05 * Math.sin(syncDanceTime * 1.2), syncP);
+      npcHeadGroup.rotation.z = THREE.MathUtils.lerp(npcHeadGroup.rotation.z, 0.06, syncP);
+
+      // ---- Auto beat bob (mini-game button) ----
+      const syncAutoOn = !!(window.MiniGame && window.MiniGame.autoBeat);
+      if (syncAutoOn) {
+        syncAutoPhase += dt * 7.0;
+        const spineBob = Math.sin(syncAutoPhase) * 0.20;
+        npcSpine.rotation.x += spineBob * syncP;
+        npcHeadGroup.rotation.x -= spineBob * 0.92 * syncP;
+      }
+
+      // ---- Physical rebound: player body hits NPC head (stable against recoil) ----
+      player.updateMatrixWorld(true);
+      npc.updateMatrixWorld(true);
+
+      const pFwdX2 = Math.sin(player.rotation.y);
+      const pFwdZ2 = Math.cos(player.rotation.y);
+
+      const toNpcX = npc.position.x - player.position.x;
+      const toNpcZ = npc.position.z - player.position.z;
+      const distToNpc = toNpcX * pFwdX2 + toNpcZ * pFwdZ2;
+
+      const syncFront = syncBodyShift + 0.14;
+      const faceFwd = distToNpc - 0.15;
+      const pen = syncFront - faceFwd;
+      const syncInRange = (pen > 0);
+
+      const syncTargetRebound = syncInRange ? Math.min(0.45, pen * 3.8) : 0;
+      syncWasInRange = syncInRange;
+
+      const SYNC_REBOUND_K = 90;
+      const SYNC_REBOUND_C = 9;
+      syncRebound.v += (-SYNC_REBOUND_K * (syncRebound.x - syncTargetRebound) - SYNC_REBOUND_C * syncRebound.v) * dt;
+      syncRebound.x += syncRebound.v * dt;
+      if (syncRebound.x > 0.48) { syncRebound.x = 0.48; if (syncRebound.v > 0) syncRebound.v = 0; }
+      if (syncRebound.x < -0.25) { syncRebound.x = -0.25; if (syncRebound.v < 0) syncRebound.v = 0; }
+
+      const syncReboundAmt = syncRebound.x * syncP;
+      npcSpine.rotation.x -= syncReboundAmt * 0.55;
+      npcSpine.rotation.z += syncReboundAmt * 0.12;
+      npcHeadGroup.rotation.x -= syncReboundAmt * 0.50;
+      npcHeadGroup.rotation.y += syncReboundAmt * 0.25;
+      npcHeadGroup.rotation.z += syncReboundAmt * 0.20;
+
+      // Hands on player's hips (NPC)
+      player.updateMatrixWorld(true);
+      npc.updateMatrixWorld(true);
+
+      const syncGrabX = 0.16;
+      const syncGrabY = -0.03;
+      const syncGrabZ = 0.02;
+
+      hips.localToWorld(_hhTargetP.set( syncGrabX, syncGrabY, syncGrabZ));
+      hips.localToWorld(_hhTargetN.set(-syncGrabX, syncGrabY, syncGrabZ));
+
+      npc.getWorldQuaternion(_hhNpcQ);
+      _hhPoleP.set(-1, -0.55, -0.35).applyQuaternion(_hhNpcQ).normalize();
+      _hhPoleN.set( 1, -0.55, -0.35).applyQuaternion(_hhNpcQ).normalize();
+
+      solveArmIK(npcArmL.shoulder, npcArmL.elbow, _hhTargetP, syncP, _hhPoleP, NPC_HAND_L1, NPC_HAND_L2);
+      solveArmIK(npcArmR.shoulder, npcArmR.elbow, _hhTargetN, syncP, _hhPoleN, NPC_HAND_L1, NPC_HAND_L2);
+
+      npcArmL.wrist.rotation.x = THREE.MathUtils.lerp(npcArmL.wrist.rotation.x, 0.10, syncP);
+      npcArmR.wrist.rotation.x = THREE.MathUtils.lerp(npcArmR.wrist.rotation.x, 0.10, syncP);
+
+      // ---- Player hands on NPC head (stays locked while she bobs/rebounds) ----
+      npc.updateMatrixWorld(true);
+      player.getWorldQuaternion(_hhCharQ);
+
+      // NPC faces the player (180°), so her +x is the player's left.
+      npcHeadGroup.localToWorld(_hhTargetP.set( 0.095, 0.170, 0.015));
+      npcHeadGroup.localToWorld(_hhTargetN.set(-0.095, 0.170, 0.015));
+
+      _hhPoleP.set(-1, -0.65, -0.15).applyQuaternion(_hhCharQ).normalize();
+      _hhPoleN.set( 1, -0.65, -0.15).applyQuaternion(_hhCharQ).normalize();
+
+      solveArmIK(armL.shoulder, armL.elbow, _hhTargetP, syncP, _hhPoleP, PLAYER_HAND_L1, PLAYER_HAND_L2);
+      solveArmIK(armR.shoulder, armR.elbow, _hhTargetN, syncP, _hhPoleN, PLAYER_HAND_L1, PLAYER_HAND_L2);
+
+      armL.wrist.rotation.x = THREE.MathUtils.lerp(armL.wrist.rotation.x, 0.30, syncP);
+      armR.wrist.rotation.x = THREE.MathUtils.lerp(armR.wrist.rotation.x, 0.30, syncP);
+      armL.wrist.rotation.z = THREE.MathUtils.lerp(armL.wrist.rotation.z,  0.16, syncP);
+      armR.wrist.rotation.z = THREE.MathUtils.lerp(armR.wrist.rotation.z, -0.16, syncP);
+
+      npcBlushMat.opacity = Math.max(npcBlushMat.opacity, THREE.MathUtils.lerp(0.30, 0.45, syncP));
+    }
+
+    npcBlinkTimer -= dt;
+    if (npcBlinkTimer <= 0) {
+      npcBlinkTimer = 2.2 + Math.random() * 2.8;
+      npcBlinkT = 0.14;
+    }
+    let npcBlink = 0;
+    if (npcBlinkT > 0) {
+      npcBlinkT -= dt;
+      const k = Math.max(0, npcBlinkT) / 0.14;
+      npcBlink = Math.sin(k * Math.PI);
+    }
+    const npcEyeSY = Math.max(0.10, 1 - npcBlink * 0.90);
+    const npcHugBlock = Math.max(hugBlend, backHugBlend, (typeof syncDanceBlend !== 'undefined' ? syncDanceBlend : 0));
+    const npcFinalEyeSY = Math.max(0.10, npcEyeSY * (1 - npcHugBlock) + 0.11 * npcHugBlock);
+    for (const eye of [npcEyeL, npcEyeR]) {
+      eye.eyeball.scale.y = npcFinalEyeSY;
+      eye.lash.position.y = eye.baseLashY - (npcBlink * 0.012 * (1 - npcHugBlock) + 0.010 * npcHugBlock);
+      const gs = Math.max(0, (1 - npcBlink * 1.5) * (1 - npcHugBlock));
+      eye.glint1.scale.setScalar(gs);
+      eye.glint2.scale.setScalar(gs);
+    }
+  }
+
+  // ===================== HAND HOLD PHYSICS + IK =====================
+  const hhTarget = (typeof handHoldActive !== 'undefined' && handHoldActive && !npcInRagdoll && !anyHug) ? 1 : 0;
+  if (typeof handHoldBlend !== 'undefined') {
+    handHoldBlend += (hhTarget - handHoldBlend) * (1 - Math.exp(-dt * 6));
+    if (handHoldBlend < 0.001) handHoldBlend = 0;
+
+    const activeNow = (hhTarget > 0.5);
+
+    if (activeNow && !wasHandHolding) {
+      player.updateMatrixWorld(true);
+      npc.updateMatrixWorld(true);
+      armR.wrist.getWorldPosition(_hhTmpA);
+      npcArmL.wrist.getWorldPosition(_hhTmpB);
+      handGripPos.copy(_hhTmpA).add(_hhTmpB).multiplyScalar(0.5);
+      handGripVel.set(0, 0, 0);
+      handGripInit = true;
+    }
+    wasHandHolding = activeNow;
+
+    if ((activeNow || handHoldBlend > 0.001) && !npcInRagdoll && !anyHug) {
+      player.updateMatrixWorld(true);
+      npc.updateMatrixWorld(true);
+
+      armR.shoulder.getWorldPosition(_hhPSh);
+      npcArmL.shoulder.getWorldPosition(_hhNSh);
+
+      if (!handGripInit) {
+        handGripPos.copy(_hhPSh).add(_hhNSh).multiplyScalar(0.5);
+        handGripPos.y -= 0.44;
+        handGripVel.set(0, 0, 0);
+        handGripInit = true;
+      }
+
+      player.getWorldQuaternion(_hhCharQ);
+      npc.getWorldQuaternion(_hhNpcQ);
+
+      _hhAnchor.copy(_hhPSh).multiplyScalar(0.60).addScaledVector(_hhNSh, 0.40);
+      _hhAnchor.y -= 0.44;
+      _hhFwd.set(0, 0, 1).applyQuaternion(_hhCharQ);
+      _hhAnchor.addScaledVector(_hhFwd, 0.012);
+
+      const stepDt = Math.min(dt, 0.033);
+      const sub = 3;
+      const h = stepDt / sub;
+      const kSpring = 180;
+      const cDamp = 14;
+      for (let i = 0; i < sub; i++) {
+        _hhForce.subVectors(_hhAnchor, handGripPos).multiplyScalar(kSpring);
+        handGripVel.addScaledVector(_hhForce, h);
+        handGripVel.multiplyScalar(Math.max(0, 1 - cDamp * h));
+        handGripPos.addScaledVector(handGripVel, h);
+
+        _hhTmpA.subVectors(handGripPos, _hhAnchor);
+        const maxLeash = 0.10;
+        if (_hhTmpA.lengthSq() > maxLeash * maxLeash) {
+          _hhTmpA.setLength(maxLeash);
+          handGripPos.copy(_hhAnchor).add(_hhTmpA);
+        }
+      }
+      if (handGripVel.lengthSq() > 64) handGripVel.setLength(8);
+
+      _hhSep.subVectors(_hhNSh, _hhPSh);
+      _hhSep.y = 0;
+      if (_hhSep.lengthSq() < 1e-6) {
+        _hhSep.set(1, 0, 0).applyQuaternion(_hhCharQ);
+      } else {
+        _hhSep.normalize();
+      }
+
+      _hhTargetP.copy(handGripPos).addScaledVector(_hhSep, 0.025);
+      _hhTargetN.copy(handGripPos).addScaledVector(_hhSep, -0.025);
+
+      _hhPoleP.set(1, 0, 0).applyQuaternion(_hhCharQ);
+      _hhBack.set(0, 0, -1).applyQuaternion(_hhCharQ);
+      _hhPoleP.multiplyScalar(0.20).add(_hhBack).normalize();
+
+      _hhPoleN.set(-1, 0, 0).applyQuaternion(_hhNpcQ);
+      _hhBack.set(0, 0, -1).applyQuaternion(_hhNpcQ);
+      _hhPoleN.multiplyScalar(0.20).add(_hhBack).normalize();
+
+      solveArmIK(armR.shoulder, armR.elbow, _hhTargetP, handHoldBlend, _hhPoleP, PLAYER_HAND_L1, PLAYER_HAND_L2);
+      solveArmIK(npcArmL.shoulder, npcArmL.elbow, _hhTargetN, handHoldBlend, _hhPoleN, NPC_HAND_L1, NPC_HAND_L2);
+
+      armR.wrist.rotation.x = THREE.MathUtils.lerp(armR.wrist.rotation.x, 0.06, handHoldBlend);
+      armR.wrist.rotation.z = THREE.MathUtils.lerp(armR.wrist.rotation.z, -0.15, handHoldBlend);
+      npcArmL.wrist.rotation.x = THREE.MathUtils.lerp(npcArmL.wrist.rotation.x, 0.06, handHoldBlend);
+      npcArmL.wrist.rotation.z = THREE.MathUtils.lerp(npcArmL.wrist.rotation.z, 0.15, handHoldBlend);
+
+      blushMat.opacity = Math.max(blushMat.opacity, THREE.MathUtils.lerp(0.26, 0.42, handHoldBlend));
+      npcBlushMat.opacity = Math.max(npcBlushMat.opacity, THREE.MathUtils.lerp(0.30, 0.45, handHoldBlend));
+    } else {
+      handGripInit = false;
+    }
+  }
+
+  // ===================== SOFT SKIRT + JACKET UPDATE =====================
+  if (window.updateNpcSkirt) window.updateNpcSkirt(dt);
+  if (window.updatePlayerJacket) window.updatePlayerJacket(dt);
+
+  // ===================== CAMERA FOLLOW =====================
+  camLookTarget.set(
+    player.position.x + velX * 0.06,
+    1.02,
+    player.position.z + velZ * 0.06
+  );
+  camLook.lerp(camLookTarget, 1 - Math.exp(-dt * 7));
+  placeCamera();
+
+  renderer.render(scene, camera);
+}
+animate();

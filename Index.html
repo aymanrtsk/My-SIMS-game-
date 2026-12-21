@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>My Room</title>
+<link rel="stylesheet" href="Style.css">
+</head>
+<body>
+<div id="hint">Left: move · Right: look · Pinch right: zoom</div>
+
+<div id="healthUI">
+  <div class="hp-box">
+    <div class="hp-label">You</div>
+    <div class="hp-bar"><div id="playerHpFill" class="hp-fill"></div></div>
+  </div>
+  <div class="hp-box">
+    <div class="hp-label">Chloe</div>
+    <div class="hp-bar"><div id="npcHpFill" class="hp-fill"></div></div>
+  </div>
+</div>
+
+<button id="interactBtn">Talk to Chloe</button>
+<button id="releaseHandBtn">Let Go</button>
+<button id="attackBtn">Punch</button>
+
+<div id="npcPanel">
+  <div class="npc-header">
+    <span class="npc-name">Chloe</span>
+    <button id="closeNpcBtn" aria-label="Close">✕</button>
+  </div>
+  <div id="npcDialogue">Hi! Do you want me to follow you?</div>
+  <div class="npc-actions">
+    <button id="talkBtn">Talk</button>
+    <button id="hugBtn">Hug</button>
+    <button id="backHugBtn">Sync</button>
+    <button id="holdHandsBtn">Hold Hands</button>
+    <button id="followBtn">Follow me</button>
+    <button id="dropBtn">Ragdoll</button>
+  </div>
+</div>
+
+<div id="wohoMenu">
+  <div class="npc-header">
+    <span class="npc-name">Sync</span>
+    <button id="closeWohoBtn" aria-label="Close">✕</button>
+  </div>
+  <div class="npc-actions">
+    <button id="backSyncStartBtn">Back Sync</button>
+    <button id="syncDanceStartBtn">Sync Dance</button>
+  </div>
+</div>
+
+<div id="miniGamePanel">
+  <div class="mg-title">Motion Sync</div>
+  <div id="mgSliderWrap">
+    <div id="mgSliderTrackFill"></div>
+    <div id="mgSliderKnob"></div>
+  </div>
+  <div class="mg-btn-row">
+    <button id="mgAutoBeatBtn">Auto Beat</button>
+    <button id="closeMiniGameBtn">Close</button>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/cannon.js/0.6.2/cannon.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+
+<script src="01-room.js"></script>
+<script src="02-utils.js"></script>
+<script src="03-player.js"></script>
+<script src="04-npc.js"></script>
+<script src="05-sims.js"></script>
+<script src="06-state.js"></script>
+<script src="07-controls.js"></script>
+<script src="08-attack.js"></script>
+<script src="09-health.js"></script>
+<script src="10-interactions.js"></script>
+<script src="11-minigame.js"></script>
+<script src="12-ragdoll.js"></script>
+<script src="13-animate.js"></script>
+</body>
+</html>
