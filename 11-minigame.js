@@ -19,7 +19,7 @@
   let snapVel = 0;
   let lastT = 0;
 
-  // Auto beat toggle (Sync Dance only)
+  // Auto beat toggle (Sync Dance) / Auto Move toggle (Back Sync)
   let autoBeatActive = false;
   // Auto beat mode: false = normal, true = fast and hard
   let autoBeatFast = false;
@@ -29,20 +29,40 @@
   // ---- Back-sync pose state ----
   let bhLeanShift = 0;
   let bhLeanVel = 0;
+  let bhNpcShift = 0;
+  let bhNpcVel = 0;
+  let bhAutoPhase = 0;
+  let bhPrevShift = 0;
+  let bhPrevNpcShift = 0;
   const npcRebound = { x: 0, v: 0 };
+  const bhPlayerJelly = { x: 0, v: 0 };
+  const bhNpcJelly = { x: 0, v: 0 };
+  const bhHandA = { pos: new THREE.Vector3(), vel: new THREE.Vector3(), init: false };
+  const bhHandB = { pos: new THREE.Vector3(), vel: new THREE.Vector3(), init: false };
+  const _bhTmpT = new THREE.Vector3();
+  const _bhTmpS = new THREE.Vector3();
+  const _bhTmpQ = new THREE.Quaternion();
+  const _bhHipP = new THREE.Vector3();
+  const _bhHipN = new THREE.Vector3();
+  const _bhFwd = new THREE.Vector3();
 
   function refreshAutoBeatBtn() {
+    const isBack = (mode === 'backhug');
     if (autoBeatBtn) {
-      autoBeatBtn.textContent = autoBeatActive ? 'Stop Auto Beat' : 'Auto Beat';
+      autoBeatBtn.textContent = autoBeatActive
+        ? (isBack ? 'Stop Auto' : 'Stop Auto Beat')
+        : (isBack ? 'Auto Move' : 'Auto Beat');
       autoBeatBtn.classList.toggle('active', autoBeatActive);
     }
     if (beatModeBtn) {
       beatModeBtn.textContent = autoBeatFast ? 'Mode: Fast' : 'Mode: Normal';
       beatModeBtn.classList.toggle('fast', autoBeatFast);
+      beatModeBtn.disabled = isBack;
     }
     if (deepModeBtn) {
       deepModeBtn.textContent = autoBeatDeep ? 'Deep: On' : 'Deep';
       deepModeBtn.classList.toggle('deep', autoBeatDeep);
+      deepModeBtn.disabled = isBack;
     }
   }
 
@@ -137,7 +157,7 @@
     autoBeatBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
     autoBeatBtn.addEventListener('click', (e) => {
       e.stopPropagation();
-      if (mode !== 'syncdance') return;
+      if (mode !== 'syncdance' && mode !== 'backhug') return;
       autoBeatActive = !autoBeatActive;
       refreshAutoBeatBtn();
     });
@@ -209,38 +229,104 @@
   refreshAutoBeatBtn();
 
   // ---- Back-sync pose application ----
+  function stepGripHand(h, target, dt) {
+    if (!h.init) {
+      h.pos.copy(target);
+      h.vel.set(0, 0, 0);
+      h.init = true;
+      return;
+    }
+    const steps = 3;
+    const sh = dt / steps;
+    for (let i = 0; i < steps; i++) {
+      _bhTmpS.subVectors(target, h.pos).multiplyScalar(260);
+      h.vel.addScaledVector(_bhTmpS, sh);
+      h.vel.multiplyScalar(Math.max(0, 1 - 24 * sh));
+      h.pos.addScaledVector(h.vel, sh);
+    }
+    if (h.vel.lengthSq() > 100) h.vel.setLength(10);
+    _bhTmpS.subVectors(h.pos, target);
+    const maxLeash = 0.07;
+    if (_bhTmpS.lengthSq() > maxLeash * maxLeash) {
+      _bhTmpS.setLength(maxLeash);
+      h.pos.copy(target).add(_bhTmpS);
+    }
+  }
+
   function applyPose(dt) {
     const bhP = (typeof backHugBlend !== 'undefined') ? backHugBlend : 0;
 
     if (bhP > 0.001) {
       const bhSway = Math.sin(backHugTime * 2.4) * 0.015 * bhP;
       const mgVal = active ? sliderValue : 0;
-      const targetShift = mgVal * 0.24 * bhP;
-      const prevShift = bhLeanShift;
-      bhLeanShift += (targetShift - bhLeanShift) * (1 - Math.exp(-dt * 22));
-      bhLeanVel = (bhLeanShift - prevShift) / Math.max(dt, 0.0001);
+      const targetShift = mgVal * 0.20 * bhP;
 
+      // ---- NPC auto back-and-forth (Auto Move button) ----
+      const autoOn = (mode === 'backhug' && autoBeatActive);
+      let autoTarget = 0;
+      if (autoOn) {
+        bhAutoPhase += dt * 5.4;
+        autoTarget = -0.025 + Math.sin(bhAutoPhase) * 0.080;
+      } else {
+        bhAutoPhase = 0;
+      }
+      autoTarget *= bhP;
+
+      // ---- Hip springs: his hips follow the slider, her hips follow auto ----
+      const BH_HIP_K = 240;
+      const BH_HIP_C = 26;
+      const BH_NPC_K = 110;
+      const BH_NPC_C = 11;
+      const hipSteps = Math.min(8, Math.max(1, Math.ceil(dt / 0.01)));
+      const hh = dt / hipSteps;
+      for (let i = 0; i < hipSteps; i++) {
+        bhLeanVel += (-BH_HIP_K * (bhLeanShift - targetShift) - BH_HIP_C * bhLeanVel) * hh;
+        bhLeanShift += bhLeanVel * hh;
+        bhNpcVel += (-BH_NPC_K * (bhNpcShift - autoTarget) - BH_NPC_C * bhNpcVel) * hh;
+        bhNpcShift += bhNpcVel * hh;
+      }
+      bhLeanShift = THREE.MathUtils.clamp(bhLeanShift, -0.28, 0.30);
+      bhNpcShift = THREE.MathUtils.clamp(bhNpcShift, -0.30, 0.34);
+
+      // ---- Soft whole-body jiggle for both, driven by the motion ----
+      const shiftDelta = bhLeanShift - bhPrevShift;
+      const npcDelta = bhNpcShift - bhPrevNpcShift;
+      bhPrevShift = bhLeanShift;
+      bhPrevNpcShift = bhNpcShift;
+
+      bhPlayerJelly.v += (shiftDelta * 2.2) * 60;
+      spring(bhPlayerJelly, 0, 70, 4.5, dt);
+      bhPlayerJelly.x = THREE.MathUtils.clamp(bhPlayerJelly.x, -0.40, 0.40);
+      bhNpcJelly.v += (npcDelta * 2.2 + shiftDelta * 0.9) * 60;
+      spring(bhNpcJelly, 0, 70, 4.5, dt);
+      bhNpcJelly.x = THREE.MathUtils.clamp(bhNpcJelly.x, -0.40, 0.40);
+      const pj = bhPlayerJelly.x * bhP;
+      const nj = bhNpcJelly.x * bhP;
+
+      // ---- Player pose ----
       const PLAYER_LEG_LEN = 0.84;
       const legAngle = Math.asin(THREE.MathUtils.clamp(bhLeanShift / PLAYER_LEG_LEN, -0.45, 0.45));
       const liftComp = PLAYER_LEG_LEN * (1 - Math.cos(legAngle));
 
       hips.position.z = bhLeanShift;
-      const UPPER_FOLLOW = 0.20;
-      spine.position.z = -bhLeanShift * (1 - UPPER_FOLLOW);
+      // Lower torso stays on the hips. Bend at the waist so there is no gap.
+      spine.position.z = 0;
+      const BH_SPINE_LEN = 0.44;
+      const bhBend = -Math.asin(THREE.MathUtils.clamp(bhLeanShift / BH_SPINE_LEN, -0.62, 0.62));
 
-      hips.position.y = THREE.MathUtils.lerp(hips.position.y, HIP_Y - 0.01 - liftComp, bhP);
+      hips.position.y = THREE.MathUtils.lerp(hips.position.y, HIP_Y - 0.01 - liftComp + pj * 0.006, bhP);
       hips.rotation.y = THREE.MathUtils.lerp(hips.rotation.y, 0, bhP);
-      hips.rotation.z = THREE.MathUtils.lerp(hips.rotation.z, bhSway * 0.3, bhP);
+      hips.rotation.z = THREE.MathUtils.lerp(hips.rotation.z, bhSway * 0.3 + pj * 0.02, bhP);
 
-      spine.rotation.x = THREE.MathUtils.lerp(spine.rotation.x, 0.10, bhP);
+      spine.rotation.x = THREE.MathUtils.lerp(spine.rotation.x, 0.10 + bhBend + pj * 0.035, bhP);
       spine.rotation.y = THREE.MathUtils.lerp(spine.rotation.y, 0, bhP);
-      spine.rotation.z = THREE.MathUtils.lerp(spine.rotation.z, bhSway, bhP);
+      spine.rotation.z = THREE.MathUtils.lerp(spine.rotation.z, bhSway + pj * 0.03, bhP);
       spine.scale.set(1, 1, 1);
 
       headGroup.position.x = 0;
-      headGroup.rotation.x = THREE.MathUtils.lerp(headGroup.rotation.x, 0.16, bhP);
+      headGroup.rotation.x = THREE.MathUtils.lerp(headGroup.rotation.x, 0.16 - bhBend * 0.25 + pj * 0.03, bhP);
       headGroup.rotation.y = THREE.MathUtils.lerp(headGroup.rotation.y, 0, bhP);
-      headGroup.rotation.z = THREE.MathUtils.lerp(headGroup.rotation.z, -bhSway * 0.5, bhP);
+      headGroup.rotation.z = THREE.MathUtils.lerp(headGroup.rotation.z, -bhSway * 0.5 + pj * 0.03, bhP);
 
       legL.hip.rotation.x = THREE.MathUtils.lerp(legL.hip.rotation.x, -0.02 + legAngle, bhP);
       legR.hip.rotation.x = THREE.MathUtils.lerp(legR.hip.rotation.x, -0.02 + legAngle, bhP);
@@ -249,19 +335,99 @@
       legL.ankle.rotation.x = THREE.MathUtils.lerp(legL.ankle.rotation.x, -0.02 - legAngle, bhP);
       legR.ankle.rotation.x = THREE.MathUtils.lerp(legR.ankle.rotation.x, -0.02 - legAngle, bhP);
 
+      // ---- NPC pose ----
+      const bhSwayN = Math.sin(backHugTime * 2.4 + 0.6) * 0.02 * bhP;
+      const bendBreath = Math.sin(backHugTime * 3.1) * 0.025 * bhP;
+
+      const NPC_LEG_LEN = 0.82;
+      const npcLegAngle = Math.asin(THREE.MathUtils.clamp(bhNpcShift / NPC_LEG_LEN, -0.45, 0.45));
+      const npcLift = NPC_LEG_LEN * (1 - Math.cos(npcLegAngle));
+
+      const pushIn = smoothstep(0.012, 0.06, bhLeanShift) * bhP;
+      const tremble = Math.sin(backHugTime * 13.0) * 0.006 * pushIn;
+
+      npcHips.position.y = THREE.MathUtils.lerp(npcHips.position.y, NPC_HIP_Y - 0.008 - npcLift + nj * 0.008, bhP);
+      npcHips.position.z = bhNpcShift;
+      npcHips.rotation.x = THREE.MathUtils.lerp(npcHips.rotation.x, 0, bhP);
+      npcHips.rotation.y = THREE.MathUtils.lerp(npcHips.rotation.y, 0, bhP);
+      npcHips.rotation.z = THREE.MathUtils.lerp(npcHips.rotation.z, bhSwayN * 0.25 + nj * 0.03, bhP);
+
+      npcSpine.rotation.x = THREE.MathUtils.lerp(npcSpine.rotation.x, 0.34 + bendBreath + nj * 0.06, bhP);
+      npcSpine.rotation.y = THREE.MathUtils.lerp(npcSpine.rotation.y, 0, bhP);
+      npcSpine.rotation.z = THREE.MathUtils.lerp(npcSpine.rotation.z, bhSwayN + tremble + nj * 0.05, bhP);
+
+      npcHeadGroup.position.x = 0;
+      npcHeadGroup.rotation.x = THREE.MathUtils.lerp(npcHeadGroup.rotation.x, -0.12 + nj * 0.05, bhP);
+      npcHeadGroup.rotation.y = THREE.MathUtils.lerp(npcHeadGroup.rotation.y, -0.55, bhP);
+      npcHeadGroup.rotation.z = THREE.MathUtils.lerp(npcHeadGroup.rotation.z, -0.08 - nj * 0.04, bhP);
+
+      npcLegL.hip.rotation.x = THREE.MathUtils.lerp(npcLegL.hip.rotation.x, npcLegAngle, bhP);
+      npcLegR.hip.rotation.x = THREE.MathUtils.lerp(npcLegR.hip.rotation.x, npcLegAngle, bhP);
+      npcLegL.hip.rotation.z = THREE.MathUtils.lerp(npcLegL.hip.rotation.z, -0.02, bhP);
+      npcLegR.hip.rotation.z = THREE.MathUtils.lerp(npcLegR.hip.rotation.z,  0.02, bhP);
+      npcLegL.knee.rotation.x = THREE.MathUtils.lerp(npcLegL.knee.rotation.x, 0.02, bhP);
+      npcLegR.knee.rotation.x = THREE.MathUtils.lerp(npcLegR.knee.rotation.x, 0.02, bhP);
+      npcLegL.ankle.rotation.x = THREE.MathUtils.lerp(npcLegL.ankle.rotation.x, -npcLegAngle, bhP);
+      npcLegR.ankle.rotation.x = THREE.MathUtils.lerp(npcLegR.ankle.rotation.x, -npcLegAngle, bhP);
+
+      npcArmL.shoulder.rotation.x = THREE.MathUtils.lerp(npcArmL.shoulder.rotation.x, -0.18 + nj * 0.05, bhP);
+      npcArmR.shoulder.rotation.x = THREE.MathUtils.lerp(npcArmR.shoulder.rotation.x, -0.18 + nj * 0.05, bhP);
+      npcArmL.shoulder.rotation.z = THREE.MathUtils.lerp(npcArmL.shoulder.rotation.z, -0.08 - nj * 0.04, bhP);
+      npcArmR.shoulder.rotation.z = THREE.MathUtils.lerp(npcArmR.shoulder.rotation.z,  0.08 + nj * 0.04, bhP);
+      npcArmL.elbow.rotation.x = THREE.MathUtils.lerp(npcArmL.elbow.rotation.x, -0.25 + nj * 0.04, bhP);
+      npcArmR.elbow.rotation.x = THREE.MathUtils.lerp(npcArmR.elbow.rotation.x, -0.25 + nj * 0.04, bhP);
+      npcArmL.elbow.rotation.z = 0;
+      npcArmR.elbow.rotation.z = 0;
+
       player.updateMatrixWorld(true);
       npc.updateMatrixWorld(true);
 
+      // ---- Two-way contact: his hips and her hips push each other ----
+      hips.getWorldPosition(_bhHipP);
+      npcHips.getWorldPosition(_bhHipN);
+      player.getWorldQuaternion(_bhTmpQ);
+      _bhFwd.set(0, 0, 1).applyQuaternion(_bhTmpQ);
+      const hipGap = (_bhHipN.x - _bhHipP.x) * _bhFwd.x + (_bhHipN.z - _bhHipP.z) * _bhFwd.z;
+      const BH_HIP_SUM = 0.20;
+      const pen = Math.max(0, BH_HIP_SUM - hipGap);
+
+      if (pen > 0 && bhP > 0.5) {
+        // She pushes him back, he pushes her forward.
+        bhLeanVel -= pen * 220 * dt;
+        bhNpcVel += pen * 150 * dt;
+      }
+
+      // ---- Reactions: she bends forward, he rocks back ----
+      const bumpTarget = Math.min(0.45, (pen * 2.4 + Math.max(0, -bhNpcVel) * 0.35)) * bhP;
+      spring(npcRebound, bumpTarget, 140, 14, dt);
+      const nb = npcRebound.x;
+
+      npcSpine.rotation.x += nb * 1.15;
+      npcSpine.rotation.z += nb * 0.10;
+      npcHeadGroup.rotation.x -= nb * 0.55;
+      npcHeadGroup.rotation.y += nb * 0.20;
+
+      const pReact = Math.min(0.35, pen * 1.6 + Math.max(0, -bhNpcVel) * 0.30) * bhP;
+      spine.rotation.x -= pReact * 0.28;
+      headGroup.rotation.x += pReact * 0.22;
+      hips.rotation.z += pReact * 0.06;
+
+      // ---- His hands stay on her hips with soft physics tracking ----
+      npc.updateMatrixWorld(true);
       const hipGrabX = 0.185;
       const hipGrabY = 0.030;
       const hipGrabZ = 0.015;
-      npcHips.localToWorld(_hhTargetP.set(-hipGrabX, hipGrabY, hipGrabZ));
-      npcHips.localToWorld(_hhTargetN.set( hipGrabX, hipGrabY, hipGrabZ));
+
+      npcHips.localToWorld(_bhTmpT.set(-hipGrabX, hipGrabY, hipGrabZ));
+      stepGripHand(bhHandA, _bhTmpT, dt);
+      npcHips.localToWorld(_bhTmpT.set(hipGrabX, hipGrabY, hipGrabZ));
+      stepGripHand(bhHandB, _bhTmpT, dt);
+
       player.getWorldQuaternion(_hhCharQ);
       _hhPoleP.set(-0.85, -0.15, -0.45).applyQuaternion(_hhCharQ).normalize();
       _hhPoleN.set( 0.85, -0.15, -0.45).applyQuaternion(_hhCharQ).normalize();
-      solveArmIK(armL.shoulder, armL.elbow, _hhTargetP, bhP, _hhPoleP, PLAYER_HAND_L1, PLAYER_HAND_L2);
-      solveArmIK(armR.shoulder, armR.elbow, _hhTargetN, bhP, _hhPoleN, PLAYER_HAND_L1, PLAYER_HAND_L2);
+      solveArmIK(armL.shoulder, armL.elbow, bhHandA.pos, bhP, _hhPoleP, PLAYER_HAND_L1, PLAYER_HAND_L2);
+      solveArmIK(armR.shoulder, armR.elbow, bhHandB.pos, bhP, _hhPoleN, PLAYER_HAND_L1, PLAYER_HAND_L2);
 
       armL.wrist.rotation.x = THREE.MathUtils.lerp(armL.wrist.rotation.x, 0.12, bhP);
       armR.wrist.rotation.x = THREE.MathUtils.lerp(armR.wrist.rotation.x, 0.12, bhP);
@@ -270,58 +436,13 @@
 
       blushMat.opacity = Math.max(blushMat.opacity, THREE.MathUtils.lerp(0.26, 0.45, bhP));
 
-      const bhSwayN = Math.sin(backHugTime * 2.4 + 0.6) * 0.02 * bhP;
-      const bendBreath = Math.sin(backHugTime * 3.1) * 0.025 * bhP;
-
-      const bumpTarget = Math.max(0, bhLeanShift - 0.012) * 0.42 * bhP;
-      spring(npcRebound, bumpTarget, 140, 14, dt);
-      const nb = npcRebound.x;
-
-      const NPC_LEG_LEN = 0.82;
-      const nbLegAngle = Math.asin(THREE.MathUtils.clamp(nb / NPC_LEG_LEN, -0.45, 0.45));
-      const nbLift = NPC_LEG_LEN * (1 - Math.cos(nbLegAngle));
-
-      const pushIn = smoothstep(0.012, 0.06, bhLeanShift);
-      const tremble = Math.sin(backHugTime * 13.0) * 0.006 * pushIn * bhP;
-
-      npcHips.position.y = THREE.MathUtils.lerp(npcHips.position.y, NPC_HIP_Y - 0.008 - nbLift, bhP);
-      npcHips.position.z = nb;
-      npcHips.rotation.x = THREE.MathUtils.lerp(npcHips.rotation.x, 0, bhP);
-      npcHips.rotation.y = THREE.MathUtils.lerp(npcHips.rotation.y, 0, bhP);
-      npcHips.rotation.z = THREE.MathUtils.lerp(npcHips.rotation.z, bhSwayN * 0.25, bhP);
-
-      npcSpine.rotation.x = THREE.MathUtils.lerp(npcSpine.rotation.x, 0.34 + bendBreath + nb * 2.2, bhP);
-      npcSpine.rotation.y = THREE.MathUtils.lerp(npcSpine.rotation.y, 0, bhP);
-      npcSpine.rotation.z = THREE.MathUtils.lerp(npcSpine.rotation.z, bhSwayN + tremble, bhP);
-
-      npcHeadGroup.position.x = 0;
-      npcHeadGroup.rotation.x = THREE.MathUtils.lerp(npcHeadGroup.rotation.x, -0.12 - nb * 1.4, bhP);
-      npcHeadGroup.rotation.y = THREE.MathUtils.lerp(npcHeadGroup.rotation.y, -0.55, bhP);
-      npcHeadGroup.rotation.z = THREE.MathUtils.lerp(npcHeadGroup.rotation.z, -0.08, bhP);
-
-      npcLegL.hip.rotation.x = THREE.MathUtils.lerp(npcLegL.hip.rotation.x, nbLegAngle, bhP);
-      npcLegR.hip.rotation.x = THREE.MathUtils.lerp(npcLegR.hip.rotation.x, nbLegAngle, bhP);
-      npcLegL.hip.rotation.z = THREE.MathUtils.lerp(npcLegL.hip.rotation.z, -0.02, bhP);
-      npcLegR.hip.rotation.z = THREE.MathUtils.lerp(npcLegR.hip.rotation.z,  0.02, bhP);
-      npcLegL.knee.rotation.x = THREE.MathUtils.lerp(npcLegL.knee.rotation.x, 0.02, bhP);
-      npcLegR.knee.rotation.x = THREE.MathUtils.lerp(npcLegR.knee.rotation.x, 0.02, bhP);
-      npcLegL.ankle.rotation.x = THREE.MathUtils.lerp(npcLegL.ankle.rotation.x, -nbLegAngle, bhP);
-      npcLegR.ankle.rotation.x = THREE.MathUtils.lerp(npcLegR.ankle.rotation.x, -nbLegAngle, bhP);
-
-      npcArmL.shoulder.rotation.x = THREE.MathUtils.lerp(npcArmL.shoulder.rotation.x, -0.18 - nb * 1.2, bhP);
-      npcArmR.shoulder.rotation.x = THREE.MathUtils.lerp(npcArmR.shoulder.rotation.x, -0.18 - nb * 1.2, bhP);
-      npcArmL.shoulder.rotation.z = THREE.MathUtils.lerp(npcArmL.shoulder.rotation.z, -0.08, bhP);
-      npcArmR.shoulder.rotation.z = THREE.MathUtils.lerp(npcArmR.shoulder.rotation.z,  0.08, bhP);
-      npcArmL.elbow.rotation.x = THREE.MathUtils.lerp(npcArmL.elbow.rotation.x, -0.25, bhP);
-      npcArmR.elbow.rotation.x = THREE.MathUtils.lerp(npcArmR.elbow.rotation.x, -0.25, bhP);
-      npcArmL.elbow.rotation.z = 0;
-      npcArmR.elbow.rotation.z = 0;
-
+      // ---- Extra soft chest jiggle from the push and closing speed ----
       if (pushIn > 0 && typeof boobStates !== 'undefined') {
-        const fwdAcc = Math.max(0, bhLeanVel) * 18 + pushIn * 6;
+        const approach = Math.max(0, bhLeanVel) + Math.max(0, -bhNpcVel);
+        const fwdAcc = approach * 10 + pen * 12 + pushIn * 5;
         for (const b of boobStates) {
-          b.vel.z -= fwdAcc * dt * 0.45 * pushIn * bhP;
-          b.vel.y += Math.abs(bhLeanVel) * 4.0 * dt * pushIn * bhP;
+          b.vel.z -= fwdAcc * dt * 0.45 * bhP;
+          b.vel.y += approach * 3.0 * dt * bhP;
         }
       }
 
@@ -329,9 +450,23 @@
       npcBlushMat.opacity = Math.max(npcBlushMat.opacity, THREE.MathUtils.lerp(0.30, bumpBlush, bhP));
     } else {
       npcHips.position.z = 0;
+      hips.position.z = 0;
+      spine.position.z = 0;
       npcRebound.x = 0;
       npcRebound.v = 0;
+      bhLeanShift = 0;
       bhLeanVel = 0;
+      bhNpcShift = 0;
+      bhNpcVel = 0;
+      bhPrevShift = 0;
+      bhPrevNpcShift = 0;
+      bhAutoPhase = 0;
+      bhPlayerJelly.x = 0;
+      bhPlayerJelly.v = 0;
+      bhNpcJelly.x = 0;
+      bhNpcJelly.v = 0;
+      bhHandA.init = false;
+      bhHandB.init = false;
     }
   }
 
