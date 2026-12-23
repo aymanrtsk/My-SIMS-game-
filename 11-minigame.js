@@ -6,6 +6,8 @@
   const fill         = document.getElementById('mgSliderTrackFill');
   const closeBtn     = document.getElementById('closeMiniGameBtn');
   const autoBeatBtn  = document.getElementById('mgAutoBeatBtn');
+  const beatModeBtn  = document.getElementById('mgBeatModeBtn');
+  const deepModeBtn  = document.getElementById('mgDeepModeBtn');
 
   const TRAVEL = 40; // % travel from center — leaves ~10% margin at ends
 
@@ -19,6 +21,10 @@
 
   // Auto beat toggle (Sync Dance only)
   let autoBeatActive = false;
+  // Auto beat mode: false = normal, true = fast and hard
+  let autoBeatFast = false;
+  // Deep mode: head stays on his hips and moves fast but not far
+  let autoBeatDeep = false;
 
   // ---- Back-sync pose state ----
   let bhLeanShift = 0;
@@ -26,9 +32,18 @@
   const npcRebound = { x: 0, v: 0 };
 
   function refreshAutoBeatBtn() {
-    if (!autoBeatBtn) return;
-    autoBeatBtn.textContent = autoBeatActive ? 'Stop Auto Beat' : 'Auto Beat';
-    autoBeatBtn.classList.toggle('active', autoBeatActive);
+    if (autoBeatBtn) {
+      autoBeatBtn.textContent = autoBeatActive ? 'Stop Auto Beat' : 'Auto Beat';
+      autoBeatBtn.classList.toggle('active', autoBeatActive);
+    }
+    if (beatModeBtn) {
+      beatModeBtn.textContent = autoBeatFast ? 'Mode: Fast' : 'Mode: Normal';
+      beatModeBtn.classList.toggle('fast', autoBeatFast);
+    }
+    if (deepModeBtn) {
+      deepModeBtn.textContent = autoBeatDeep ? 'Deep: On' : 'Deep';
+      deepModeBtn.classList.toggle('deep', autoBeatDeep);
+    }
   }
 
   function applyKnob() {
@@ -85,6 +100,8 @@
     snapVel = 0;
     sliderValue = 0;
     autoBeatActive = false;
+    autoBeatFast = false;
+    autoBeatDeep = false;
     refreshAutoBeatBtn();
     applyKnob();
     if (panel) panel.classList.add('open');
@@ -98,6 +115,8 @@
     snapVel = 0;
     sliderValue = 0;
     autoBeatActive = false;
+    autoBeatFast = false;
+    autoBeatDeep = false;
     refreshAutoBeatBtn();
     applyKnob();
     if (panel) panel.classList.remove('open');
@@ -120,6 +139,26 @@
       e.stopPropagation();
       if (mode !== 'syncdance') return;
       autoBeatActive = !autoBeatActive;
+      refreshAutoBeatBtn();
+    });
+  }
+
+  if (beatModeBtn) {
+    beatModeBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+    beatModeBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (mode !== 'syncdance') return;
+      autoBeatFast = !autoBeatFast;
+      refreshAutoBeatBtn();
+    });
+  }
+
+  if (deepModeBtn) {
+    deepModeBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+    deepModeBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (mode !== 'syncdance') return;
+      autoBeatDeep = !autoBeatDeep;
       refreshAutoBeatBtn();
     });
   }
@@ -300,6 +339,8 @@
     get active() { return active; },
     get value() { return sliderValue; },
     get autoBeat() { return autoBeatActive; },
+    get autoBeatFast() { return autoBeatFast; },
+    get autoBeatDeep() { return autoBeatDeep; },
     open,
     close,
     applyPose

@@ -59,8 +59,30 @@
   </div>
   <div class="mg-btn-row">
     <button id="mgAutoBeatBtn">Auto Beat</button>
+    <button id="mgBeatModeBtn">Mode: Normal</button>
+    <button id="mgDeepModeBtn">Deep</button>
     <button id="closeMiniGameBtn">Close</button>
   </div>
+</div>
+
+<button id="customBtn">Style</button>
+
+<div id="customPanel">
+  <div class="npc-header">
+    <span class="npc-name">Character Style</span>
+    <button id="closeCustomBtn" aria-label="Close">✕</button>
+  </div>
+  <div id="customParts" class="custom-parts"></div>
+  <div class="custom-row" id="customItemRow">
+    <span class="custom-label">Clothes</span>
+    <div id="customItems" class="custom-items"></div>
+  </div>
+  <div class="custom-row" id="customColorRow">
+    <span class="custom-label">Color</span>
+    <div id="customColors" class="custom-swatches"></div>
+  </div>
+  <div id="customEmpty" class="custom-empty">No items yet.</div>
+  <button id="customRemoveBtn">Remove Top</button>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/cannon.js/0.6.2/cannon.min.js"></script>
@@ -79,5 +101,6 @@
 <script src="11-minigame.js"></script>
 <script src="12-ragdoll.js"></script>
 <script src="13-animate.js"></script>
+<script src="14-customize.js"></script>
 </body>
 </html>

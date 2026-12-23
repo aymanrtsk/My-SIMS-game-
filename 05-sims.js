@@ -143,6 +143,8 @@ function createJacketGeo() {
 const jacketMesh = addMesh(spine, createJacketGeo(), jacketMat);
 jacketMesh.receiveShadow = true;
 jacketMesh.frustumCulled = false;
+// All jacket meshes, so the customization menu can hide them.
+const jacketParts = [jacketMesh];
 
 // ---- Pushed-up / bunched folded jacket sleeves with closed joint ends ----
 function createUpperSleeveGeo() {
@@ -241,11 +243,12 @@ const elbowFillGeo = new THREE.SphereGeometry(0.064, 16, 12);
 
 function addJacketSleeve(side) {
   const arm = side < 0 ? armL : armR;
-  addMesh(arm.shoulder, upperSleeveGeo, jacketSleeveMat);
+  jacketParts.push(addMesh(arm.shoulder, upperSleeveGeo, jacketSleeveMat));
   const shFill = addMesh(arm.shoulder, shoulderFillGeo, jacketSleeveMat);
   shFill.position.set(0, -0.005, 0);
-  addMesh(arm.elbow, foldedForearmSleeveGeo, jacketSleeveMat);
-  addMesh(arm.elbow, elbowFillGeo, jacketSleeveMat);
+  jacketParts.push(shFill);
+  jacketParts.push(addMesh(arm.elbow, foldedForearmSleeveGeo, jacketSleeveMat));
+  jacketParts.push(addMesh(arm.elbow, elbowFillGeo, jacketSleeveMat));
 }
 addJacketSleeve(-1);
 addJacketSleeve( 1);

@@ -249,7 +249,9 @@ canvas { display: block; }
   gap: 4px;
   margin-top: 2px;
 }
-#mgAutoHeadBtn {
+#mgAutoBeatBtn,
+#mgBeatModeBtn,
+#mgDeepModeBtn {
   flex: none;
   padding: 6px 3px;
   border-radius: 8px;
@@ -262,11 +264,126 @@ canvas { display: block; }
   transition: background .18s ease, transform .12s ease;
   white-space: normal;
 }
-#mgAutoHeadBtn.active {
+#mgAutoBeatBtn.active {
   background: linear-gradient(135deg, #dd5872, #8f4ec9);
   border-color: rgba(255,255,255,0.35);
 }
-#mgAutoHeadBtn:active { transform: scale(0.97); }
+#mgBeatModeBtn.fast {
+  background: linear-gradient(135deg, #e0553f, #b03a2a);
+  border-color: rgba(255,255,255,0.35);
+}
+#mgDeepModeBtn.deep {
+  background: linear-gradient(135deg, #8f4ec9, #5a2ea6);
+  border-color: rgba(255,255,255,0.35);
+}
+#mgAutoBeatBtn:active,
+#mgBeatModeBtn:active,
+#mgDeepModeBtn:active { transform: scale(0.97); }
+/* ===== CHARACTER CUSTOMIZATION ===== */
+#customBtn {
+  position: fixed; top: 14px; right: 14px;
+  padding: 10px 16px; border-radius: 999px;
+  border: 1px solid rgba(255,255,255,0.28);
+  background: linear-gradient(135deg, #2a9d8f, #1f7a6f);
+  color: #fff;
+  font: 600 13px/1 system-ui, -apple-system, sans-serif;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.35);
+  cursor: pointer; touch-action: manipulation; z-index: 16;
+}
+#customBtn.active {
+  background: linear-gradient(135deg, #dd5872, #b83d5c);
+}
+#customPanel {
+  position: fixed; left: 50%; bottom: 26px;
+  transform: translate(-50%, 22px);
+  width: min(370px, 92vw);
+  padding: 14px 16px 16px;
+  border-radius: 20px;
+  background: rgba(18, 22, 32, 0.90);
+  border: 1px solid rgba(255,255,255,0.16);
+  color: #fff;
+  box-shadow: 0 12px 32px rgba(0,0,0,0.45);
+  opacity: 0; pointer-events: none;
+  transition: opacity .22s ease, transform .22s ease;
+  z-index: 17; backdrop-filter: blur(8px);
+}
+#customPanel.open {
+  opacity: 1; pointer-events: auto;
+  transform: translate(-50%, 0);
+}
+#closeCustomBtn {
+  width: 30px; height: 30px; border-radius: 50%; border: none;
+  background: rgba(255,255,255,0.12); color: #fff;
+  font-size: 15px; cursor: pointer; touch-action: manipulation;
+}
+.custom-parts {
+  display: flex; flex-wrap: wrap; gap: 6px;
+  margin-bottom: 12px;
+}
+.custom-tab {
+  flex: 1 1 auto;
+  padding: 9px 8px; border-radius: 10px;
+  border: 1px solid rgba(255,255,255,0.18);
+  background: rgba(255,255,255,0.08); color: #fff;
+  font: 600 12px/1 system-ui, -apple-system, sans-serif;
+  cursor: pointer; touch-action: manipulation;
+  white-space: nowrap;
+}
+.custom-tab.sel {
+  background: linear-gradient(135deg, #dd5872, #8f4ec9);
+  border-color: rgba(255,255,255,0.4);
+}
+.custom-row {
+  display: flex; align-items: center; gap: 10px;
+  margin-bottom: 10px;
+}
+.custom-label {
+  width: 52px; flex: none;
+  font: 600 13px/1 system-ui, -apple-system, sans-serif;
+  color: #eef1f8;
+}
+.custom-items {
+  display: flex; flex-wrap: wrap; gap: 6px;
+}
+.custom-item {
+  padding: 9px 12px; border-radius: 10px;
+  border: 1px solid rgba(255,255,255,0.18);
+  background: rgba(255,255,255,0.08); color: #fff;
+  font: 600 12px/1 system-ui, -apple-system, sans-serif;
+  cursor: pointer; touch-action: manipulation;
+}
+.custom-item.sel {
+  background: linear-gradient(135deg, #2a9d8f, #1f7a6f);
+  border-color: rgba(255,255,255,0.4);
+}
+.custom-swatches {
+  display: flex; flex-wrap: wrap; gap: 6px;
+}
+.custom-swatches button {
+  width: 28px; height: 28px; border-radius: 50%;
+  border: 2px solid rgba(255,255,255,0.25);
+  cursor: pointer; touch-action: manipulation;
+}
+.custom-swatches button.sel {
+  border-color: #ffb8c8;
+  box-shadow: 0 0 0 2px rgba(255,184,200,0.45);
+}
+.custom-empty {
+  padding: 10px 0 4px;
+  font: 500 13px/1.3 system-ui, -apple-system, sans-serif;
+  color: rgba(238,241,248,0.7);
+  text-align: center;
+}
+#customRemoveBtn {
+  width: 100%; margin-top: 4px;
+  padding: 11px 8px; border-radius: 12px; border: none;
+  background: #8f4ec9; color: #fff;
+  font: 600 13px/1 system-ui, -apple-system, sans-serif;
+  cursor: pointer; touch-action: manipulation;
+}
+#customRemoveBtn.on {
+  background: linear-gradient(135deg, #dd5872, #b83d5c);
+}
 #closeMiniGameBtn {
   flex: none;
   padding: 6px 3px;

@@ -54,6 +54,9 @@ const syncRebound = { x: 0, v: 0 };
 let syncWasInRange = false;
 let syncCooldown = 0;
 let syncAutoPhase = 0;
+const syncJelly = { x: 0, v: 0 };
+let syncPrevBob = 0;
+let syncPrevShift = 0;
 const _syncFront = new THREE.Vector3();
 const _syncTarget = new THREE.Vector3();
 
@@ -110,8 +113,9 @@ function animate() {
   }
 
   // ===================== PLAYER MOVEMENT =====================
+  const custOpen = !!(window.PlayerCustomize && window.PlayerCustomize.active);
   let tvx = 0, tvz = 0;
-  if (!anyHug) {
+  if (!anyHug && !custOpen) {
     const mag = Math.hypot(stick.x, stick.y);
     const power = Math.min(mag, 1);
     if (mag > 0.08) {
@@ -127,7 +131,7 @@ function animate() {
   velX += (tvx - velX) * velLerp;
   velZ += (tvz - velZ) * velLerp;
 
-  if (!anyHug) {
+  if (!anyHug && !custOpen) {
     player.position.x += velX * dt;
     player.position.z += velZ * dt;
     player.position.x = THREE.MathUtils.clamp(player.position.x, -LIMIT, LIMIT);
@@ -559,6 +563,10 @@ function animate() {
     syncWasInRange = false;
     syncCooldown = 0;
     syncAutoPhase = 0;
+    syncJelly.x = 0;
+    syncJelly.v = 0;
+    syncPrevBob = 0;
+    syncPrevShift = 0;
   }
 
   for (const h of hearts) {
@@ -1136,12 +1144,19 @@ function animate() {
       const syncBreath = Math.sin(syncDanceTime * 2.2) * 0.01 * syncP;
 
       // ---- Player body motion driven by mini-game slider ----
+      // His hips are a spring body: the slider pulls them, and her head can push them back.
       const syncMGActive = !!(window.MiniGame && window.MiniGame.active);
       const syncMGVal = syncMGActive ? window.MiniGame.value : 0;
       const syncTargetShift = syncMGVal * 0.22 * syncP;
-      const prevSyncShift = syncBodyShift;
-      syncBodyShift += (syncTargetShift - syncBodyShift) * (1 - Math.exp(-dt * 22));
-      syncBodyVel = (syncBodyShift - prevSyncShift) / Math.max(dt, 0.0001);
+      const SYNC_HIP_K = 240;
+      const SYNC_HIP_C = 26;
+      const syncHipSteps = Math.min(8, Math.max(1, Math.ceil(dt / 0.01)));
+      const syncHipDt = dt / syncHipSteps;
+      for (let si = 0; si < syncHipSteps; si++) {
+        syncBodyVel += (-SYNC_HIP_K * (syncBodyShift - syncTargetShift) - SYNC_HIP_C * syncBodyVel) * syncHipDt;
+        syncBodyShift += syncBodyVel * syncHipDt;
+      }
+      syncBodyShift = THREE.MathUtils.clamp(syncBodyShift, -0.32, 0.34);
 
       const SYNC_LEG_LEN = 0.84;
       const syncLegAngle = Math.asin(THREE.MathUtils.clamp(syncBodyShift / SYNC_LEG_LEN, -0.45, 0.45));
@@ -1158,63 +1173,94 @@ function animate() {
       legL.ankle.rotation.x = THREE.MathUtils.lerp(legL.ankle.rotation.x, -0.02 - syncLegAngle, syncP);
       legR.ankle.rotation.x = THREE.MathUtils.lerp(legR.ankle.rotation.x, -0.02 - syncLegAngle, syncP);
 
+      // ---- Auto beat bob (mini-game button) ----
+      const syncAutoOn = !!(window.MiniGame && window.MiniGame.autoBeat);
+      const syncAutoMode = !!(window.MiniGame && window.MiniGame.autoBeatFast);
+      const syncDeepMode = !!(window.MiniGame && window.MiniGame.autoBeatDeep);
+      let spineBob = 0;
+      if (syncAutoOn) {
+        // Modes: normal, fast and hard, and deep
+        if (syncDeepMode) {
+          // Deep: face stays on his hips, fast small move back and forth
+          syncAutoPhase += dt * 12.0;
+          const syncBobRaw = Math.sin(syncAutoPhase);
+          spineBob = syncBobRaw * 0.06 + 0.34;
+        } else {
+          syncAutoPhase += dt * (syncAutoMode ? 9.5 : 7.0);
+          const syncBobRaw = Math.sin(syncAutoPhase);
+          // Fast mode: bigger reach forward (toward his hips), small pull back
+          spineBob = syncAutoMode
+            ? syncBobRaw * 0.28 + 0.12
+            : syncBobRaw * 0.20;
+        }
+      }
+
+      // ---- Soft whole-body jiggle on her for every movement ----
+      const syncJigBoost = syncDeepMode ? 2.0 : 1.0;
+      syncJelly.v += ((spineBob - syncPrevBob) + (syncBodyShift - syncPrevShift) * 2.2) * 60 * syncJigBoost;
+      spring(syncJelly, 0, 70, 4.5, dt);
+      syncJelly.x = THREE.MathUtils.clamp(syncJelly.x, -0.40, 0.40);
+      syncPrevBob = spineBob;
+      syncPrevShift = syncBodyShift;
+      const sj = syncJelly.x * syncP;
+
       // Sit back on heels — hips low, bottom resting on heels/ankles
       const kneeHipY = 0.26;
-      npcHips.position.y = THREE.MathUtils.lerp(npcHips.position.y, kneeHipY, syncP);
-      npcHips.position.z = THREE.MathUtils.lerp(npcHips.position.z, -0.15, syncP);
-      npcHips.rotation.x = THREE.MathUtils.lerp(npcHips.rotation.x, -0.06, syncP);
+      npcHips.position.y = THREE.MathUtils.lerp(npcHips.position.y, kneeHipY + sj * 0.018, syncP);
+      npcHips.position.z = THREE.MathUtils.lerp(npcHips.position.z, -0.15 + sj * 0.04, syncP);
+      npcHips.rotation.x = THREE.MathUtils.lerp(npcHips.rotation.x, -0.06 + sj * 0.09, syncP);
       npcHips.rotation.y = THREE.MathUtils.lerp(npcHips.rotation.y, 0, syncP);
       npcHips.rotation.z = THREE.MathUtils.lerp(npcHips.rotation.z, syncSway * 0.3, syncP);
 
-      npcLegL.hip.rotation.x = THREE.MathUtils.lerp(npcLegL.hip.rotation.x, -1.05, syncP);
-      npcLegR.hip.rotation.x = THREE.MathUtils.lerp(npcLegR.hip.rotation.x, -1.05, syncP);
+      npcLegL.hip.rotation.x = THREE.MathUtils.lerp(npcLegL.hip.rotation.x, -1.05 + sj * 0.07, syncP);
+      npcLegR.hip.rotation.x = THREE.MathUtils.lerp(npcLegR.hip.rotation.x, -1.05 + sj * 0.07, syncP);
       npcLegL.hip.rotation.z = THREE.MathUtils.lerp(npcLegL.hip.rotation.z, -0.06, syncP);
       npcLegR.hip.rotation.z = THREE.MathUtils.lerp(npcLegR.hip.rotation.z, 0.06, syncP);
 
-      npcLegL.knee.rotation.x = THREE.MathUtils.lerp(npcLegL.knee.rotation.x, 2.62, syncP);
-      npcLegR.knee.rotation.x = THREE.MathUtils.lerp(npcLegR.knee.rotation.x, 2.62, syncP);
+      npcLegL.knee.rotation.x = THREE.MathUtils.lerp(npcLegL.knee.rotation.x, 2.62 - sj * 0.14, syncP);
+      npcLegR.knee.rotation.x = THREE.MathUtils.lerp(npcLegR.knee.rotation.x, 2.62 - sj * 0.14, syncP);
 
-      npcLegL.ankle.rotation.x = THREE.MathUtils.lerp(npcLegL.ankle.rotation.x, 1.55, syncP);
-      npcLegR.ankle.rotation.x = THREE.MathUtils.lerp(npcLegR.ankle.rotation.x, 1.55, syncP);
+      npcLegL.ankle.rotation.x = THREE.MathUtils.lerp(npcLegL.ankle.rotation.x, 1.55 + sj * 0.06, syncP);
+      npcLegR.ankle.rotation.x = THREE.MathUtils.lerp(npcLegR.ankle.rotation.x, 1.55 + sj * 0.06, syncP);
 
       // Torso slightly forward to keep hands on player's hips
-      npcSpine.rotation.x = THREE.MathUtils.lerp(npcSpine.rotation.x, 0.45 + syncBreath, syncP);
+      npcSpine.rotation.x = THREE.MathUtils.lerp(npcSpine.rotation.x, 0.45 + syncBreath + sj * 0.05, syncP);
       npcSpine.rotation.y = THREE.MathUtils.lerp(npcSpine.rotation.y, 0, syncP);
-      npcSpine.rotation.z = THREE.MathUtils.lerp(npcSpine.rotation.z, syncSway, syncP);
+      npcSpine.rotation.z = THREE.MathUtils.lerp(npcSpine.rotation.z, syncSway + sj * 0.03, syncP);
 
       // Head looks up toward player
       npcHeadGroup.position.x = 0;
       npcHeadGroup.rotation.x = THREE.MathUtils.lerp(npcHeadGroup.rotation.x, -0.62 + syncBreath * 2.0, syncP);
       npcHeadGroup.rotation.y = THREE.MathUtils.lerp(npcHeadGroup.rotation.y, 0.05 * Math.sin(syncDanceTime * 1.2), syncP);
-      npcHeadGroup.rotation.z = THREE.MathUtils.lerp(npcHeadGroup.rotation.z, 0.06, syncP);
+      npcHeadGroup.rotation.z = THREE.MathUtils.lerp(npcHeadGroup.rotation.z, 0.06 + sj * 0.04, syncP);
 
-      // ---- Auto beat bob (mini-game button) ----
-      const syncAutoOn = !!(window.MiniGame && window.MiniGame.autoBeat);
+      // Apply the auto beat bob to her spine and head
       if (syncAutoOn) {
-        syncAutoPhase += dt * 7.0;
-        const spineBob = Math.sin(syncAutoPhase) * 0.20;
         npcSpine.rotation.x += spineBob * syncP;
         npcHeadGroup.rotation.x -= spineBob * 0.92 * syncP;
       }
 
-      // ---- Physical rebound: player body hits NPC head (stable against recoil) ----
+      // ---- Two-way physics: her head and his hips push each other ----
       player.updateMatrixWorld(true);
       npc.updateMatrixWorld(true);
 
       const pFwdX2 = Math.sin(player.rotation.y);
       const pFwdZ2 = Math.cos(player.rotation.y);
 
-      const toNpcX = npc.position.x - player.position.x;
-      const toNpcZ = npc.position.z - player.position.z;
-      const distToNpc = toNpcX * pFwdX2 + toNpcZ * pFwdZ2;
+      // Her head center (includes her head bob) and his hip center (includes the slider)
+      npcHeadGroup.getWorldPosition(_syncFront);
+      hips.getWorldPosition(_syncTarget);
 
-      const syncFront = syncBodyShift + 0.14;
-      const faceFwd = distToNpc - 0.15;
-      const pen = syncFront - faceFwd;
+      // Distance along his forward axis between his hip center and her head center
+      const hipToHead = (_syncFront.x - _syncTarget.x) * pFwdX2 + (_syncFront.z - _syncTarget.z) * pFwdZ2;
+
+      const SYNC_HIP_HALF = 0.10;   // his hips half thickness
+      const SYNC_HEAD_RAD = 0.13;   // her head radius
+      const pen = Math.max(0, SYNC_HIP_HALF + SYNC_HEAD_RAD - hipToHead);
       const syncInRange = (pen > 0);
+      syncWasInRange = syncInRange;
 
       const syncTargetRebound = syncInRange ? Math.min(0.45, pen * 3.8) : 0;
-      syncWasInRange = syncInRange;
 
       const SYNC_REBOUND_K = 90;
       const SYNC_REBOUND_C = 9;
@@ -1222,6 +1268,12 @@ function animate() {
       syncRebound.x += syncRebound.v * dt;
       if (syncRebound.x > 0.48) { syncRebound.x = 0.48; if (syncRebound.v > 0) syncRebound.v = 0; }
       if (syncRebound.x < -0.25) { syncRebound.x = -0.25; if (syncRebound.v < 0) syncRebound.v = 0; }
+
+      // Her head pushes his hips back (opposite force on his hips spring)
+      // Her head pushes his hips back in all modes (normal, fast and deep)
+      if (syncInRange) {
+        syncBodyVel -= pen * 220 * dt;
+      }
 
       const syncReboundAmt = syncRebound.x * syncP;
       npcSpine.rotation.x -= syncReboundAmt * 0.55;
