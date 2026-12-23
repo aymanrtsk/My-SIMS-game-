@@ -906,6 +906,13 @@ const hairPrev = [];
 const hairVertLen = [];
 const hairHorizLen = [];
 const hairPinned = [];
+const hairRootW = [];
+
+// Scalp lock: rows above PIN_Y move fully with the head tilt.
+// Rows below LOOSE_Y hang in the yaw-only frame. In between, the rest frame
+// blends smoothly so the top of the hair cannot fight the tilt and shake.
+const HAIR_PIN_Y = 0.04;
+const HAIR_LOOSE_Y = -0.09;
 
 let hairInit = false;
 let hairWasRagdoll = false;
@@ -927,6 +934,7 @@ const _hairInvHead = new THREE.Matrix4();
 const _hairQ = new THREE.Quaternion();
 const _hairGravVec = new THREE.Vector3();
 const _hairRestM = new THREE.Matrix4();
+const _hairHeadRestM = new THREE.Matrix4();
 const _hairYawQ = new THREE.Quaternion();
 const _hairFwdTmp = new THREE.Vector3();
 const _hairUpAxis = new THREE.Vector3(0, 1, 0);
@@ -958,6 +966,7 @@ function initHairSim() {
   hairVertLen.length = 0;
   hairHorizLen.length = 0;
   hairPinned.length = 0;
+  hairRootW.length = 0;
 
   for (let si = 0; si < HAIR_AZ; si++) {
     const gi = Math.round((si / HAIR_AZ) * HAIR_GEO_AZ) % HAIR_GEO_AZ;
@@ -968,6 +977,7 @@ function initHairSim() {
     hairPos[si] = [];
     hairPrev[si] = [];
     hairPinned[si] = [];
+    hairRootW[si] = [];
 
     for (let k = 0; k < HAIR_K; k++) {
       const v = k / (HAIR_K - 1);
@@ -986,7 +996,9 @@ function initHairSim() {
       hairRestWorld[si][k] = rw.clone();
       hairPos[si][k] = rw.clone();
       hairPrev[si][k] = rw.clone();
-      hairPinned[si][k] = rl.y >= 0.04;
+      hairPinned[si][k] = rl.y >= HAIR_PIN_Y;
+      const w = (rl.y - HAIR_LOOSE_Y) / (HAIR_PIN_Y - HAIR_LOOSE_Y);
+      hairRootW[si][k] = w < 0 ? 0 : (w > 1 ? 1 : w);
     }
   }
 
@@ -1006,18 +1018,29 @@ function initHairSim() {
   hairInit = true;
 }
 
+// Rest positions: blend from the hanging (yaw-only) frame at the tips to the
+// full head frame at the scalp. The blend is smooth over several rows.
+function buildHairRestPositions() {
+  _hairHeadRestM.copy(npcHeadGroup.matrixWorld);
+  for (let si = 0; si < HAIR_AZ; si++) {
+    for (let k = 0; k < HAIR_K; k++) {
+      _hairWorldTmp1.copy(hairRingRestLocal[si][k]).applyMatrix4(_hairRestM);
+      _hairWorldTmp2.copy(hairRingRestLocal[si][k]).applyMatrix4(_hairHeadRestM);
+      hairRestWorld[si][k].copy(_hairWorldTmp1).lerp(_hairWorldTmp2, hairRootW[si][k]);
+    }
+  }
+}
+
 function resetHairToRest() {
   npc.updateMatrixWorld(true);
   npcHeadGroup.getWorldPosition(_hairHeadPos);
   const isRagdoll = !!(window.Ragdoll && window.Ragdoll.npcActive && window.Ragdoll.npcActive());
   getHairRestMatrix(_hairRestM, isRagdoll);
+  buildHairRestPositions();
   for (let si = 0; si < HAIR_AZ; si++) {
     for (let k = 0; k < HAIR_K; k++) {
-      // Pinned roots stay on the scalp; loose hair hangs down behind her.
-      const m = hairPinned[si][k] ? npcHeadGroup.matrixWorld : _hairRestM;
-      _hairWorldTmp.copy(hairRingRestLocal[si][k]).applyMatrix4(m);
-      hairPos[si][k].copy(_hairWorldTmp);
-      hairPrev[si][k].copy(_hairWorldTmp);
+      hairPos[si][k].copy(hairRestWorld[si][k]);
+      hairPrev[si][k].copy(hairRestWorld[si][k]);
     }
   }
 }
@@ -1073,13 +1096,7 @@ function updateNpcHair(dt) {
   hairWasRagdoll = isRagdoll;
 
   getHairRestMatrix(_hairRestM, isRagdoll);
-  for (let si = 0; si < HAIR_AZ; si++) {
-    for (let k = 0; k < HAIR_K; k++) {
-      // Pinned roots follow the scalp; loose hair rests straight down in her facing direction.
-      const m = hairPinned[si][k] ? npcHeadGroup.matrixWorld : _hairRestM;
-      hairRestWorld[si][k].copy(hairRingRestLocal[si][k]).applyMatrix4(m);
-    }
-  }
+  buildHairRestPositions();
 
   const stepDt = Math.min(dt, 0.033);
   const dt2 = stepDt * stepDt;
@@ -1160,9 +1177,11 @@ function updateNpcHair(dt) {
         if (distV > 1e-5) {
           const diffV = (distV - restV) / distV;
           if (pinB) {
-            pA.addScaledVector(_hairV1, diffV * 2);
+            // Move only the free point by the full error. Adding 2x overshoots
+            // and makes the top hair rows shake.
+            pA.addScaledVector(_hairV1, diffV);
           } else if (pinA) {
-            pB.addScaledVector(_hairV1, -diffV * 2);
+            pB.addScaledVector(_hairV1, -diffV);
           } else {
             pA.addScaledVector(_hairV1, diffV * 0.5);
             pB.addScaledVector(_hairV1, -diffV * 0.5);
