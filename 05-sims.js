@@ -926,6 +926,26 @@ const _hairLocalTmp = new THREE.Vector3();
 const _hairInvHead = new THREE.Matrix4();
 const _hairQ = new THREE.Quaternion();
 const _hairGravVec = new THREE.Vector3();
+const _hairRestM = new THREE.Matrix4();
+const _hairYawQ = new THREE.Quaternion();
+const _hairFwdTmp = new THREE.Vector3();
+const _hairUpAxis = new THREE.Vector3(0, 1, 0);
+
+// Hair rest frame: head position and facing (yaw) only, no head tilt.
+// This keeps the hair hanging down her back when her head tilts up or forward.
+function getHairRestMatrix(out, isRagdoll) {
+  if (isRagdoll) {
+    out.copy(npcHeadGroup.matrixWorld);
+    return out;
+  }
+  npcHeadGroup.getWorldQuaternion(_hairQ);
+  _hairFwdTmp.set(0, 0, 1).applyQuaternion(_hairQ);
+  const yaw = Math.atan2(_hairFwdTmp.x, _hairFwdTmp.z);
+  _hairYawQ.setFromAxisAngle(_hairUpAxis, yaw);
+  out.makeRotationFromQuaternion(_hairYawQ);
+  out.setPosition(_hairHeadPos);
+  return out;
+}
 
 function initHairSim() {
   npc.updateMatrixWorld(true);
@@ -988,9 +1008,14 @@ function initHairSim() {
 
 function resetHairToRest() {
   npc.updateMatrixWorld(true);
+  npcHeadGroup.getWorldPosition(_hairHeadPos);
+  const isRagdoll = !!(window.Ragdoll && window.Ragdoll.npcActive && window.Ragdoll.npcActive());
+  getHairRestMatrix(_hairRestM, isRagdoll);
   for (let si = 0; si < HAIR_AZ; si++) {
     for (let k = 0; k < HAIR_K; k++) {
-      _hairWorldTmp.copy(hairRingRestLocal[si][k]).applyMatrix4(npcHeadGroup.matrixWorld);
+      // Pinned roots stay on the scalp; loose hair hangs down behind her.
+      const m = hairPinned[si][k] ? npcHeadGroup.matrixWorld : _hairRestM;
+      _hairWorldTmp.copy(hairRingRestLocal[si][k]).applyMatrix4(m);
       hairPos[si][k].copy(_hairWorldTmp);
       hairPrev[si][k].copy(_hairWorldTmp);
     }
@@ -1047,9 +1072,12 @@ function updateNpcHair(dt) {
   }
   hairWasRagdoll = isRagdoll;
 
+  getHairRestMatrix(_hairRestM, isRagdoll);
   for (let si = 0; si < HAIR_AZ; si++) {
     for (let k = 0; k < HAIR_K; k++) {
-      hairRestWorld[si][k].copy(hairRingRestLocal[si][k]).applyMatrix4(npcHeadGroup.matrixWorld);
+      // Pinned roots follow the scalp; loose hair rests straight down in her facing direction.
+      const m = hairPinned[si][k] ? npcHeadGroup.matrixWorld : _hairRestM;
+      hairRestWorld[si][k].copy(hairRingRestLocal[si][k]).applyMatrix4(m);
     }
   }
 
