@@ -47,6 +47,10 @@ let npcLookAroundYawTarget = 0;
 let npcLookAroundPitchTarget = 0;
 let npcLookAroundTimer = 2.0;
 
+// Walking slow-stop state
+let moveBrake = 0;
+let prevMoveSpeed = 0;
+
 // Sync Dance mini-game motion state
 let syncBodyShift = 0;
 let syncBodyVel = 0;
@@ -115,6 +119,7 @@ function animate() {
   // ===================== PLAYER MOVEMENT =====================
   const custOpen = !!(window.PlayerCustomize && window.PlayerCustomize.active);
   let tvx = 0, tvz = 0;
+  let inputPower = 0;
   if (!anyHug && !custOpen) {
     const mag = Math.hypot(stick.x, stick.y);
     const power = Math.min(mag, 1);
@@ -123,13 +128,32 @@ function animate() {
       const ny = stick.y / mag;
       const cy = Math.cos(camYaw);
       const sy = Math.sin(camYaw);
-      tvx = (cy * nx + sy * ny) * MAX_SPEED * power;
-      tvz = (-sy * nx + cy * ny) * MAX_SPEED * power;
+      // Soft start: small stick tilt = slow walk, full stick = fast run.
+      const speedCurve = Math.pow(power, 1.6);
+      inputPower = power;
+      tvx = (cy * nx + sy * ny) * MAX_SPEED * speedCurve;
+      tvz = (-sy * nx + cy * ny) * MAX_SPEED * speedCurve;
     }
   }
-  const velLerp = 1 - Math.exp(-dt * 10);
-  velX += (tvx - velX) * velLerp;
-  velZ += (tvz - velZ) * velLerp;
+  const hasInput = inputPower > 0.001;
+  {
+    // Ramp speed up slowly and brake gently when the stick is released.
+    const dvx = tvx - velX;
+    const dvz = tvz - velZ;
+    const dvLen = Math.hypot(dvx, dvz);
+    if (dvLen > 1e-6) {
+      const accelRate = hasInput ? (1.8 + 5.2 * inputPower) : 4.6;
+      const maxDelta = accelRate * dt;
+      if (dvLen <= maxDelta) {
+        velX = tvx;
+        velZ = tvz;
+      } else {
+        const k = maxDelta / dvLen;
+        velX += dvx * k;
+        velZ += dvz * k;
+      }
+    }
+  }
 
   if (!anyHug && !custOpen) {
     player.position.x += velX * dt;
@@ -169,6 +193,18 @@ function animate() {
 
   const speed = Math.hypot(velX, velZ);
   speedRatio = anyHug ? 0 : Math.min(speed / MAX_SPEED, 1);
+
+  // ---- Slow stop: brake pose blend + small settle bounce ----
+  const braking = (!hasInput && !anyHug && speed > 0.12)
+    ? Math.min(1, speed / (MAX_SPEED * 0.65))
+    : 0;
+  moveBrake += (braking - moveBrake) * (1 - Math.exp(-dt * 7));
+  if (!anyHug && prevMoveSpeed > 0.35 && speed <= 0.35 && !hasInput) {
+    squash.v += 0.26 * Math.min(1, 0.35 + prevMoveSpeed / MAX_SPEED);
+    headSX.v += 0.14;
+  }
+  prevMoveSpeed = speed;
+  const brk = THREE.MathUtils.clamp(moveBrake, 0, 1);
 
   // ===================== PLAYER STAGED PIVOT TURN =====================
   let turnRate = 0;
@@ -268,13 +304,17 @@ function animate() {
 
   // ---- Player base pose ----
   const playerIdleBend = 0.20 * idleW;
-  hips.position.y = HIP_Y - 0.004 * idleW + 0.018 * pStride * Math.cos(2 * walkPhase) - pTurnCrouch;
-  hips.rotation.y = 0.10 * pStride * sw;
-  hips.rotation.z = 0.035 * pStride * cw + 0.012 * idleW * Math.sin(idlePhase * 0.6);
+  const stepBob = Math.cos(2 * walkPhase);
+  const stepBobLag = Math.cos(2 * walkPhase + 0.5);
+  hips.position.x = 0.022 * pStride * sw;
+  hips.position.y = HIP_Y - 0.004 * idleW + 0.022 * pStride * stepBob - pTurnCrouch - 0.030 * brk;
+  hips.rotation.x = -0.035 * brk;
+  hips.rotation.y = 0.14 * pStride * sw;
+  hips.rotation.z = 0.045 * pStride * cw + 0.012 * idleW * Math.sin(idlePhase * 0.6);
 
-  spine.rotation.x = ln + 0.015 * pStride * Math.cos(2 * walkPhase + 0.6) + 0.02 * idleW + pTurnCrouch * 1.4;
-  spine.rotation.y = -0.15 * pStride * sw + pTurnSpineLead;
-  spine.rotation.z = bk - 0.02 * pStride * cw + 0.02 * idleW * Math.sin(idlePhase * 0.5);
+  spine.rotation.x = ln - 0.10 * brk + 0.018 * pStride * Math.cos(2 * walkPhase + 0.6) + 0.02 * idleW + pTurnCrouch * 1.4;
+  spine.rotation.y = -0.20 * pStride * sw + pTurnSpineLead;
+  spine.rotation.z = bk - 0.03 * pStride * cw - 0.03 * brk * sw + 0.02 * idleW * Math.sin(idlePhase * 0.5);
   spine.scale.set(1 + sq * 0.5, 1 - sq, 1 + sq * 0.5);
   spine.position.z = 0;
 
@@ -315,27 +355,28 @@ function animate() {
   playerHeadPitch += (pTargetPitch - playerHeadPitch) * pHeadLerp;
 
   headGroup.position.x = 0;
+  headGroup.position.y = 0.011 * pStride * stepBobLag;
   headGroup.scale.set(1 / (1 + sq * 0.5), 1 / (1 - sq), 1 / (1 + sq * 0.5));
-  headGroup.rotation.x = playerHeadPitch + pTurnCrouch * 0.8;
-  headGroup.rotation.y = playerHeadYaw + (pTurnLead - pTurnSpineLead);
-  headGroup.rotation.z = hsz;
+  headGroup.rotation.x = playerHeadPitch + pTurnCrouch * 0.8 + 0.022 * pStride * stepBobLag + 0.09 * brk;
+  headGroup.rotation.y = playerHeadYaw + (pTurnLead - pTurnSpineLead) - 0.05 * pStride * sw;
+  headGroup.rotation.z = hsz + 0.020 * pStride * sw;
 
   const breath = 0.5 + 0.5 * Math.sin(idlePhase);
   const bs = 1 + 0.014 * breath * idleW;
   torso.scale.set(bs, 1 + 0.007 * breath * idleW, 0.70 * bs);
 
-  legL.hip.rotation.z = -0.03;
-  legR.hip.rotation.z =  0.03;
+  legL.hip.rotation.z = -0.03 - 0.03 * brk;
+  legR.hip.rotation.z =  0.03 + 0.03 * brk;
 
-  const A = 0.55;
+  const A = 0.52;
   const legWalkP = pStride * (1 - 0.75 * pStepEnv);
   legL.hip.rotation.x = -A * sw * legWalkP - playerIdleBend * 0.45;
   legR.hip.rotation.x =  A * sw * legWalkP - playerIdleBend * 0.45;
-  const kneeB = 0.95;
-  legL.knee.rotation.x = Math.pow(Math.max(0, cw), 1.35) * kneeB * legWalkP + playerIdleBend;
-  legR.knee.rotation.x = Math.pow(Math.max(0, -cw), 1.35) * kneeB * legWalkP + playerIdleBend;
-  legL.ankle.rotation.x = -0.18 * sw * legWalkP - playerIdleBend * 0.55;
-  legR.ankle.rotation.x =  0.18 * sw * legWalkP - playerIdleBend * 0.55;
+  const kneeB = 0.98;
+  legL.knee.rotation.x = Math.pow(Math.max(0, cw), 1.35) * kneeB * legWalkP + playerIdleBend + 0.16 * brk;
+  legR.knee.rotation.x = Math.pow(Math.max(0, -cw), 1.35) * kneeB * legWalkP + playerIdleBend + 0.16 * brk;
+  legL.ankle.rotation.x = -0.18 * sw * legWalkP - playerIdleBend * 0.55 - 0.06 * brk;
+  legR.ankle.rotation.x =  0.18 * sw * legWalkP - playerIdleBend * 0.55 - 0.06 * brk;
 
   if (pStepEnv > 0.001) {
     const leadL = playerTurnSign > 0;
@@ -352,26 +393,26 @@ function animate() {
     support.hip.rotation.z += (leadL ? -1 : 1) * 0.05 * lift;
   }
 
-  const armA = 0.52;
+  const armA = 0.50;
   const swElbow = Math.sin(walkPhase - 0.10);
   const armWalkP = pStride * (1 - 0.6 * pStepEnv);
 
-  armL.shoulder.rotation.x =  armA * swArm * armWalkP + 0.035 * idleW * Math.sin(idlePhase * 0.8);
-  armR.shoulder.rotation.x = -armA * swArm * armWalkP + 0.035 * idleW * Math.sin(idlePhase * 0.8 + 1.7);
+  armL.shoulder.rotation.x =  armA * swArm * armWalkP + 0.035 * idleW * Math.sin(idlePhase * 0.8) - 0.05 * brk;
+  armR.shoulder.rotation.x = -armA * swArm * armWalkP + 0.035 * idleW * Math.sin(idlePhase * 0.8 + 1.7) - 0.05 * brk;
   armL.shoulder.rotation.y = 0;
   armR.shoulder.rotation.y = 0;
-  armL.shoulder.rotation.z = -(0.11 + 0.012 * idleW * Math.sin(idlePhase * 0.9)) - 0.12 * pStepEnv;
-  armR.shoulder.rotation.z =  (0.11 + 0.012 * idleW * Math.sin(idlePhase * 0.9 + 1.2)) + 0.12 * pStepEnv;
+  armL.shoulder.rotation.z = -(0.11 + 0.012 * idleW * Math.sin(idlePhase * 0.9)) - 0.12 * pStepEnv - 0.16 * brk;
+  armR.shoulder.rotation.z =  (0.11 + 0.012 * idleW * Math.sin(idlePhase * 0.9 + 1.2)) + 0.12 * pStepEnv + 0.16 * brk;
 
-  armL.elbow.rotation.x = -(0.16 + 0.55 * armWalkP * Math.max(0, -swElbow) + 0.05 * idleW + 0.14 * pStepEnv);
-  armR.elbow.rotation.x = -(0.16 + 0.55 * armWalkP * Math.max(0,  swElbow) + 0.05 * idleW + 0.14 * pStepEnv);
+  armL.elbow.rotation.x = -(0.16 + 0.58 * armWalkP * Math.max(0, -swElbow) + 0.05 * idleW + 0.14 * pStepEnv + 0.18 * brk);
+  armR.elbow.rotation.x = -(0.16 + 0.58 * armWalkP * Math.max(0,  swElbow) + 0.05 * idleW + 0.14 * pStepEnv + 0.18 * brk);
   armL.elbow.rotation.y = 0;
   armR.elbow.rotation.y = 0;
   armL.elbow.rotation.z = 0;
   armR.elbow.rotation.z = 0;
 
-  armL.wrist.rotation.x =  0.10 * armWalkP * Math.sin(walkPhase - 0.45);
-  armR.wrist.rotation.x = -0.10 * armWalkP * Math.sin(walkPhase - 0.45);
+  armL.wrist.rotation.x =  0.10 * armWalkP * Math.sin(walkPhase - 0.45) + 0.04 * brk;
+  armR.wrist.rotation.x = -0.10 * armWalkP * Math.sin(walkPhase - 0.45) + 0.04 * brk;
   armL.wrist.rotation.z = 0;
   armR.wrist.rotation.z = 0;
 
