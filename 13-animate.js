@@ -1163,7 +1163,11 @@ function animate() {
       const syncLiftComp = SYNC_LEG_LEN * (1 - Math.cos(syncLegAngle));
 
       hips.position.z = syncBodyShift;
-      spine.position.z = -syncBodyShift * 0.80;
+      // Lower torso stays on the hips. Bend at the waist so the upper body stays in place.
+      spine.position.z = 0;
+      const SYNC_SPINE_LEN = 0.44;
+      const syncBend = -Math.asin(THREE.MathUtils.clamp(syncBodyShift / SYNC_SPINE_LEN, -0.62, 0.62));
+      spine.rotation.x = THREE.MathUtils.lerp(spine.rotation.x, syncBend, syncP);
       hips.position.y = THREE.MathUtils.lerp(hips.position.y, HIP_Y - 0.004 - syncLiftComp, syncP);
 
       legL.hip.rotation.x = THREE.MathUtils.lerp(legL.hip.rotation.x, -0.02 + syncLegAngle, syncP);
