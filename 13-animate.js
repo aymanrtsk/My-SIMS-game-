@@ -88,6 +88,41 @@ function spring(st, target, k, c, dt) {
 
 const clock = new THREE.Clock();
 
+// ---- Ground-planted leg IK for the player ----
+const HEAD_Y = 0.695;
+const LEG_L1 = 0.44, LEG_L2 = 0.40, ANKLE_GROUND_Y = 0.08;
+function poseLegIK(leg, footZ, lift, footPitch, hipsY) {
+  const dy = hipsY - (ANKLE_GROUND_Y + lift);
+  const d = THREE.MathUtils.clamp(Math.hypot(footZ, dy), 0.12, LEG_L1 + LEG_L2 - 0.004);
+  const phi = Math.atan2(footZ, dy);
+  const alpha = Math.acos(THREE.MathUtils.clamp((LEG_L1 * LEG_L1 + d * d - LEG_L2 * LEG_L2) / (2 * LEG_L1 * d), -1, 1));
+  const beta = Math.acos(THREE.MathUtils.clamp((LEG_L1 * LEG_L1 + LEG_L2 * LEG_L2 - d * d) / (2 * LEG_L1 * LEG_L2), -1, 1));
+  const hipRot = -(phi + alpha);
+  const kneeRot = Math.PI - beta;
+  leg.hip.rotation.x = hipRot;
+  leg.knee.rotation.x = kneeRot;
+  leg.ankle.rotation.x = footPitch - hipRot - kneeRot;
+}
+function gaitTarget(phase, duty, reach, liftH, stride) {
+  let u = phase / (Math.PI * 2);
+  u -= Math.floor(u);
+  if (u < duty) {
+    // Stance: foot stays on the ground and travels back at body speed.
+    const s = u / duty;
+    const z = reach * (1 - 2 * s);
+    const toeOff = smoothstep(0.70, 1.0, s);
+    const heel = 1 - smoothstep(0.0, 0.22, s);
+    return { z, lift: 0.050 * toeOff * stride, pitch: (-0.16 * heel + 0.28 * toeOff) * stride };
+  }
+  // Swing: foot lifts and swings forward to the next contact.
+  const t = (u - duty) / (1 - duty);
+  const ts = t * t * (3 - 2 * t);
+  const z = -reach + 2 * reach * ts;
+  const lift = liftH * Math.sin(Math.PI * t);
+  const pitch = (0.28 * (1 - ts) - 0.16 * ts) * stride;
+  return { z, lift, pitch };
+}
+
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.05);
@@ -271,15 +306,21 @@ function animate() {
   const idleW = 1 - amp;
 
   const pStride = Math.pow(amp, 0.55);
-  walkPhase += dt * (1.0 + 8.5 * Math.pow(speedRatio, 0.8));
+
+  // Gait timing matched to real ground speed so planted feet do not slide.
+  const gaitDuty = THREE.MathUtils.lerp(0.62, 0.42, speedRatio);
+  const gaitReach = 0.16 * Math.sqrt(Math.max(0, speed));
+  let gaitCadence = 1.0;
+  if (gaitReach > 0.001) gaitCadence = Math.max(1.0, speed * gaitDuty * Math.PI / gaitReach);
+  walkPhase += dt * Math.min(gaitCadence, 26);
   idlePhase += dt * 1.6;
 
-  const cPhase = Math.cos(walkPhase);
-  if (!anyHug && pStride > 0.20 && lastCos !== 0 && Math.sign(cPhase) !== Math.sign(lastCos)) {
-    squash.v += 0.62 * pStride;
-    headSX.v += 0.30 * pStride;
+  const landPhase = Math.sin(walkPhase);
+  if (!anyHug && pStride > 0.20 && lastCos !== 0 && Math.sign(landPhase) !== Math.sign(lastCos)) {
+    squash.v += 0.50 * pStride;
+    headSX.v += 0.24 * pStride;
   }
-  lastCos = cPhase;
+  lastCos = landPhase;
 
   spring(squash, 0, 300, 22, dt);
   const sq = THREE.MathUtils.clamp(squash.x, -0.055, 0.06);
@@ -306,11 +347,11 @@ function animate() {
   const playerIdleBend = 0.20 * idleW;
   const stepBob = Math.cos(2 * walkPhase);
   const stepBobLag = Math.cos(2 * walkPhase + 0.5);
-  hips.position.x = 0.022 * pStride * sw;
-  hips.position.y = HIP_Y - 0.004 * idleW + 0.022 * pStride * stepBob - pTurnCrouch - 0.030 * brk;
-  hips.rotation.x = -0.035 * brk;
-  hips.rotation.y = 0.14 * pStride * sw;
-  hips.rotation.z = 0.045 * pStride * cw + 0.012 * idleW * Math.sin(idlePhase * 0.6);
+  hips.position.x = 0.016 * pStride * sw;
+  hips.position.y = HIP_Y - 0.004 * idleW - 0.065 * pStride - 0.014 * pStride * stepBob - pTurnCrouch - 0.030 * brk;
+  hips.rotation.x = 0;
+  hips.rotation.y = 0.09 * pStride * sw;
+  hips.rotation.z = 0.012 * pStride * cw + 0.012 * idleW * Math.sin(idlePhase * 0.6);
 
   spine.rotation.x = ln - 0.10 * brk + 0.018 * pStride * Math.cos(2 * walkPhase + 0.6) + 0.02 * idleW + pTurnCrouch * 1.4;
   spine.rotation.y = -0.20 * pStride * sw + pTurnSpineLead;
@@ -355,7 +396,7 @@ function animate() {
   playerHeadPitch += (pTargetPitch - playerHeadPitch) * pHeadLerp;
 
   headGroup.position.x = 0;
-  headGroup.position.y = 0.011 * pStride * stepBobLag;
+  headGroup.position.y = HEAD_Y + 0.011 * pStride * stepBobLag;
   headGroup.scale.set(1 / (1 + sq * 0.5), 1 / (1 - sq), 1 / (1 + sq * 0.5));
   headGroup.rotation.x = playerHeadPitch + pTurnCrouch * 0.8 + 0.022 * pStride * stepBobLag + 0.09 * brk;
   headGroup.rotation.y = playerHeadYaw + (pTurnLead - pTurnSpineLead) - 0.05 * pStride * sw;
@@ -365,18 +406,15 @@ function animate() {
   const bs = 1 + 0.014 * breath * idleW;
   torso.scale.set(bs, 1 + 0.007 * breath * idleW, 0.70 * bs);
 
+  // ---- Player legs: feet planted on the ground, no sliding ----
+  const legHipsY = hips.position.y;
+  const gaitLiftH = (0.06 + 0.10 * speedRatio) * pStride;
+  const gaitR = gaitTarget(walkPhase, gaitDuty, gaitReach, gaitLiftH, pStride);
+  const gaitL = gaitTarget(walkPhase + Math.PI, gaitDuty, gaitReach, gaitLiftH, pStride);
+  poseLegIK(legR, gaitR.z, gaitR.lift, gaitR.pitch, legHipsY);
+  poseLegIK(legL, gaitL.z, gaitL.lift, gaitL.pitch, legHipsY);
   legL.hip.rotation.z = -0.03 - 0.03 * brk;
   legR.hip.rotation.z =  0.03 + 0.03 * brk;
-
-  const A = 0.52;
-  const legWalkP = pStride * (1 - 0.75 * pStepEnv);
-  legL.hip.rotation.x = -A * sw * legWalkP - playerIdleBend * 0.45;
-  legR.hip.rotation.x =  A * sw * legWalkP - playerIdleBend * 0.45;
-  const kneeB = 0.98;
-  legL.knee.rotation.x = Math.pow(Math.max(0, cw), 1.35) * kneeB * legWalkP + playerIdleBend + 0.16 * brk;
-  legR.knee.rotation.x = Math.pow(Math.max(0, -cw), 1.35) * kneeB * legWalkP + playerIdleBend + 0.16 * brk;
-  legL.ankle.rotation.x = -0.18 * sw * legWalkP - playerIdleBend * 0.55 - 0.06 * brk;
-  legR.ankle.rotation.x =  0.18 * sw * legWalkP - playerIdleBend * 0.55 - 0.06 * brk;
 
   if (pStepEnv > 0.001) {
     const leadL = playerTurnSign > 0;
