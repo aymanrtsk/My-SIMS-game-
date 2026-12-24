@@ -14,6 +14,7 @@ if (attackBtn) {
     e.stopPropagation();
     if (hugActive) return;
     if (typeof backHugActive !== 'undefined' && backHugActive) return;
+    if (typeof doggyActive !== 'undefined' && doggyActive) return;
     if (typeof handHoldActive !== 'undefined' && handHoldActive) return;
     if (window.Ragdoll && window.Ragdoll.playerActive && window.Ragdoll.playerActive()) return;
     if (attackActive) return;

@@ -177,6 +177,7 @@ canvas { display: block; }
 }
 #backHugStartBtn { background: #8f4ec9; }
 #standingBJStartBtn { background: #c94c8a; }
+#doggyStartBtn { background: #c96a4e; }
 
 /* ===== MINI-GAME UI (COMPACT, BOTTOM-RIGHT OVER PUNCH) ===== */
 #miniGamePanel {

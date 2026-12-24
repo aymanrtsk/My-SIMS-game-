@@ -23,12 +23,18 @@ function cancelAnyMiniGame() {
   syncDanceBlend = 0;
   syncDanceTime = 0;
   syncDanceClosing = false;
+  if (typeof doggyActive !== 'undefined') {
+    doggyActive = false;
+    doggyBlend = 0;
+    doggyTime = 0;
+    doggyClosing = false;
+  }
   clearTimeout(window._bhTimer);
   clearTimeout(window._syncTimer);
 }
 
 function startHug() {
-  if (hugActive || backHugActive || syncDanceActive) return;
+  if (hugActive || backHugActive || syncDanceActive || doggyActive) return;
   cancelHandHold();
   cancelAnyMiniGame();
   closeWoho();
@@ -76,7 +82,7 @@ function startHug() {
 }
 
 function startBackHug() {
-  if (backHugActive || hugActive || syncDanceActive) return;
+  if (backHugActive || hugActive || syncDanceActive || doggyActive) return;
   cancelHandHold();
   cancelAnyMiniGame();
   closeWoho();
@@ -131,7 +137,7 @@ function startBackHug() {
 }
 
 function startSyncDance() {
-  if (syncDanceActive || hugActive || backHugActive) return;
+  if (syncDanceActive || hugActive || backHugActive || doggyActive) return;
   cancelHandHold();
   cancelAnyMiniGame();
   closeWoho();
@@ -172,8 +178,65 @@ function endSyncDance() {
 }
 window.endSyncDance = endSyncDance;
 
+function startDoggy() {
+  if (doggyActive || hugActive || backHugActive || syncDanceActive) return;
+  cancelHandHold();
+  cancelAnyMiniGame();
+  closeWoho();
+  npcPanelOpen = false;
+  if (npcPanel) npcPanel.classList.remove('open');
+  if (interactBtn) interactBtn.classList.remove('show');
+
+  let dx = npc.position.x - player.position.x;
+  let dz = npc.position.z - player.position.z;
+  let dist = Math.hypot(dx, dz);
+  if (dist < 0.05) {
+    dx = Math.sin(npc.rotation.y);
+    dz = Math.cos(npc.rotation.y);
+    dist = 1;
+  }
+  const dirX = dx / dist;
+  const dirZ = dz / dist;
+  const pairLimit = LIMIT - 0.15;
+  const gap = 0.60;
+
+  doggyTargetNX = THREE.MathUtils.clamp(npc.position.x, -pairLimit, pairLimit);
+  doggyTargetNZ = THREE.MathUtils.clamp(npc.position.z, -pairLimit, pairLimit);
+  doggyTargetNYaw = Math.atan2(dirX, dirZ);
+
+  doggyTargetPX = THREE.MathUtils.clamp(doggyTargetNX - dirX * gap, -pairLimit, pairLimit);
+  doggyTargetPZ = THREE.MathUtils.clamp(doggyTargetNZ - dirZ * gap, -pairLimit, pairLimit);
+  doggyTargetPYaw = doggyTargetNYaw;
+
+  doggyStartPX = player.position.x;
+  doggyStartPZ = player.position.z;
+  doggyStartPYaw = player.rotation.y;
+  doggyStartNX = npc.position.x;
+  doggyStartNZ = npc.position.z;
+  doggyStartNYaw = npc.rotation.y;
+
+  velX = 0; velZ = 0;
+  npcVelX = 0; npcVelZ = 0;
+  stick.x = 0; stick.y = 0;
+
+  doggyActive = true;
+  doggyTime = 0;
+  doggyBlend = 0;
+  doggyClosing = false;
+
+  if (npcDialogue) npcDialogue.textContent = "Okay... I'm ready~";
+  npcTalkAnim = 1.0;
+}
+
+function endDoggy() {
+  if (!doggyActive) return;
+  doggyClosing = true;
+}
+window.endDoggy = endDoggy;
+
 window.startBackHug = startBackHug;
 window.startSyncDance = startSyncDance;
+window.startDoggy = startDoggy;
 
 function toggleHandHold() {
   if (handHoldActive) {
@@ -184,7 +247,7 @@ function toggleHandHold() {
     npcTalkAnim = 1.0;
     return;
   }
-  if (hugActive || backHugActive || syncDanceActive) return;
+  if (hugActive || backHugActive || syncDanceActive || doggyActive) return;
 
   handHoldActive = true;
   if (typeof attackActive !== 'undefined') {
@@ -252,6 +315,15 @@ if (syncDanceStartBtn) {
     e.stopPropagation();
     closeWoho();
     startSyncDance();
+  });
+}
+
+if (doggyStartBtn) {
+  doggyStartBtn.addEventListener('pointerdown', stopUIEvent);
+  doggyStartBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    closeWoho();
+    startDoggy();
   });
 }
 

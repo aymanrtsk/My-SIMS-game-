@@ -13,6 +13,7 @@ const wohoMenu = document.getElementById('wohoMenu');
 const closeWohoBtn = document.getElementById('closeWohoBtn');
 const backSyncStartBtn = document.getElementById('backSyncStartBtn');
 const syncDanceStartBtn = document.getElementById('syncDanceStartBtn');
+const doggyStartBtn = document.getElementById('doggyStartBtn');
 
 let npcFollowing = false;
 let npcPanelOpen = false;
@@ -44,6 +45,16 @@ let syncDanceBlend = 0;
 let syncDanceClosing = false;
 let syncStartNX = 0, syncStartNZ = 0, syncStartNYaw = 0;
 let syncTargetNX = 0, syncTargetNZ = 0, syncTargetNYaw = 0;
+
+// Doggy Style state
+let doggyActive = false;
+let doggyTime = 0;
+let doggyBlend = 0;
+let doggyClosing = false;
+let doggyStartPX = 0, doggyStartPZ = 0, doggyStartPYaw = 0;
+let doggyStartNX = 0, doggyStartNZ = 0, doggyStartNYaw = 0;
+let doggyTargetPX = 0, doggyTargetPZ = 0, doggyTargetPYaw = 0;
+let doggyTargetNX = 0, doggyTargetNZ = 0, doggyTargetNYaw = 0;
 
 // Hand Hold state
 let handHoldActive = false;

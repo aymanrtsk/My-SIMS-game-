@@ -343,6 +343,12 @@
       backHugBlend = 0;
       backHugTime = 0;
     }
+    if (typeof doggyActive !== 'undefined') {
+      doggyActive = false;
+      doggyBlend = 0;
+      doggyTime = 0;
+      doggyClosing = false;
+    }
     if (typeof handHoldActive !== 'undefined') {
       handHoldActive = false;
       if (typeof holdHandsBtn !== 'undefined' && holdHandsBtn) {

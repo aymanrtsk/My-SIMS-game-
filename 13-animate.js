@@ -110,7 +110,8 @@ function animate() {
   const npcInRagdoll = !!(window.Ragdoll && window.Ragdoll.npcActive && window.Ragdoll.npcActive());
   const anyHug = (typeof hugActive !== 'undefined' && hugActive)
               || (typeof backHugActive !== 'undefined' && backHugActive)
-              || (typeof syncDanceActive !== 'undefined' && syncDanceActive);
+              || (typeof syncDanceActive !== 'undefined' && syncDanceActive)
+              || (typeof doggyActive !== 'undefined' && doggyActive);
   const handHolding = (typeof handHoldActive !== 'undefined' && handHoldActive) && !npcInRagdoll;
 
   if (typeof releaseHandBtn !== 'undefined' && releaseHandBtn) {
@@ -596,6 +597,32 @@ function animate() {
       syncDanceBlend = 0;
       syncDanceTime = 0;
       syncDanceClosing = false;
+    }
+  }
+
+  // ===================== DOGGY STYLE SEQUENCE UPDATE =====================
+  if (typeof doggyActive !== 'undefined' && doggyActive) {
+    doggyTime += dt;
+
+    const dgAlignT = smoothstep(0.0, 0.65, doggyTime);
+    player.position.x = THREE.MathUtils.lerp(doggyStartPX, doggyTargetPX, dgAlignT);
+    player.position.z = THREE.MathUtils.lerp(doggyStartPZ, doggyTargetPZ, dgAlignT);
+    player.rotation.y = lerpAngle(doggyStartPYaw, doggyTargetPYaw, dgAlignT);
+
+    npc.position.x = THREE.MathUtils.lerp(doggyStartNX, doggyTargetNX, dgAlignT);
+    npc.position.z = THREE.MathUtils.lerp(doggyStartNZ, doggyTargetNZ, dgAlignT);
+    npc.rotation.y = lerpAngle(doggyStartNYaw, doggyTargetNYaw, dgAlignT);
+
+    const dgIn = smoothstep(0.35, 1.15, doggyTime);
+    const dgClosing = (typeof doggyClosing !== 'undefined' && doggyClosing);
+    const dgOut = dgClosing ? Math.max(0, doggyBlend - dt * 2.6) : 1;
+    doggyBlend = Math.min(dgIn, dgOut);
+
+    if (dgClosing && doggyBlend <= 0.001) {
+      doggyActive = false;
+      doggyBlend = 0;
+      doggyTime = 0;
+      doggyClosing = false;
     }
   }
 
