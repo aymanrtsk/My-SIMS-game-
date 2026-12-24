@@ -292,15 +292,15 @@
 
   function applyPose(dt) {
     const _npc = (typeof activeNpc !== 'undefined' && activeNpc === 2) ? npc2 : npc;
-    const __npcHips = (typeof activeNpc !== 'undefined' && activeNpc === 2) ? npc2Hips : _npcHips;
-    const __npcSpine = (typeof activeNpc !== 'undefined' && activeNpc === 2) ? npc2Spine : _npcSpine;
-    const __npcHeadGroup = (typeof activeNpc !== 'undefined' && activeNpc === 2) ? npc2HeadGroup : _npcHeadGroup;
-    const __npcArmL = (typeof activeNpc !== 'undefined' && activeNpc === 2) ? npc2ArmL : _npcArmL;
-    const __npcArmR = (typeof activeNpc !== 'undefined' && activeNpc === 2) ? npc2ArmR : _npcArmR;
-    const __npcLegL = (typeof activeNpc !== 'undefined' && activeNpc === 2) ? npc2LegL : _npcLegL;
-    const __npcLegR = (typeof activeNpc !== 'undefined' && activeNpc === 2) ? npc2LegR : _npcLegR;
-    const __npcBlushMat = (typeof activeNpc !== 'undefined' && activeNpc === 2) ? npc2BlushMat : _npcBlushMat;
-    const __NPC_HIP_Y = (typeof activeNpc !== 'undefined' && activeNpc === 2) ? NPC2_HIP_Y : _NPC_HIP_Y;
+    const _npcHips = (typeof activeNpc !== 'undefined' && activeNpc === 2) ? npc2Hips : npcHips;
+    const _npcSpine = (typeof activeNpc !== 'undefined' && activeNpc === 2) ? npc2Spine : npcSpine;
+    const _npcHeadGroup = (typeof activeNpc !== 'undefined' && activeNpc === 2) ? npc2HeadGroup : npcHeadGroup;
+    const _npcArmL = (typeof activeNpc !== 'undefined' && activeNpc === 2) ? npc2ArmL : npcArmL;
+    const _npcArmR = (typeof activeNpc !== 'undefined' && activeNpc === 2) ? npc2ArmR : npcArmR;
+    const _npcLegL = (typeof activeNpc !== 'undefined' && activeNpc === 2) ? npc2LegL : npcLegL;
+    const _npcLegR = (typeof activeNpc !== 'undefined' && activeNpc === 2) ? npc2LegR : npcLegR;
+    const _npcBlushMat = (typeof activeNpc !== 'undefined' && activeNpc === 2) ? npc2BlushMat : npcBlushMat;
+    const _NPC_HIP_Y = (typeof activeNpc !== 'undefined' && activeNpc === 2) ? NPC2_HIP_Y : NPC_HIP_Y;
     const bhP = (typeof backHugBlend !== 'undefined') ? backHugBlend : 0;
 
     if (bhP > 0.001) {
