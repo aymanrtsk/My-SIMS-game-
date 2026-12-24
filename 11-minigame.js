@@ -557,10 +557,12 @@
       hips.rotation.y = THREE.MathUtils.lerp(hips.rotation.y, 0, dgP);
       hips.rotation.z = THREE.MathUtils.lerp(hips.rotation.z, 0, dgP);
 
-      // Move the torso back by the same amount, so only the hips slide.
-      spine.position.z = -dgLeanShift * dgP;
-      spine.position.y = 0.03 + dgHipDrop * dgP - 0.05 * dgLeanShift * dgP;
-      spine.rotation.x = THREE.MathUtils.lerp(spine.rotation.x, 0.12, dgP);
+      // The lower torso stays attached to the hips. The waist bends a little
+      // the other way, so the upper body moves, but less than the hips.
+      spine.position.z = 0;
+      spine.position.y = 0.03 + dgHipDrop * dgP;
+      const dgTorsoLean = 0.12 - dgLeanShift * 1.20;
+      spine.rotation.x = THREE.MathUtils.lerp(spine.rotation.x, dgTorsoLean, dgP);
       spine.rotation.y = THREE.MathUtils.lerp(spine.rotation.y, 0, dgP);
       spine.rotation.z = THREE.MathUtils.lerp(spine.rotation.z, 0, dgP);
       spine.scale.set(1, 1, 1);
@@ -581,8 +583,8 @@
 
       // ---------- NPC pose: on all fours, hands and knees pinned to the floor ----------
       // Her pelvis tips forward so the skirt hangs from her waist over her hips.
-      const DG_NPC_TILT = 0.95;
-      const DG_NPC_SPINE_X = 0.65;   // spine bend, so her torso stays flat
+      const DG_NPC_TILT = 1.35;
+      const DG_NPC_SPINE_X = 0.25;   // spine bend, so her torso stays flat
       const DG_NPC_KNEE_Y = 0.0539;  // knee joint height: knees stay on the floor
       const DG_NPC_KNEE_Z = -0.0770; // knee joint z: knees stay in place
       const DG_NPC_SHIN = 1.55;      // shin angle: flat on the floor

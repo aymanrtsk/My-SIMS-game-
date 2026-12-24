@@ -698,6 +698,30 @@ const _skInvHips = new THREE.Matrix4();
 const _skSpinePos = new THREE.Vector3();
 const _skHipsQ = new THREE.Quaternion();
 const _skGravVec = new THREE.Vector3();
+const _skHangM = new THREE.Matrix4();
+// Pelvis radius by height: npcPelvisPts are [radius, y], so swap the axes.
+const skPelvisKeys = npcPelvisPts.map(p => [p[1], p[0]]).sort((a, b) => a[0] - b[0]);
+
+// Skirt rest shape:
+// - the waist band follows the pelvis and sits tight on her hips and waist;
+// - the cloth over the hips follows the pelvis, so it goes over her butt;
+// - the lower cloth hangs down under gravity (a vertical frame at the hips).
+function computeSkirtRest() {
+  _skHangM.copy(npcRig.matrixWorld);
+  _skHangM.setPosition(_skPelvis);
+  for (let i = 0; i < SKIRT_AZ; i++) {
+    for (let k = 0; k < SKIRT_K; k++) {
+      const rl = skRingRestLocal[i][k];
+      const wHang = 1 - smoothstep(-0.02, 0.10, rl.y);
+      const wTight = smoothstep(0.06, 0.14, rl.y);
+      const tight = 1 - 0.35 * wTight;
+      _skWorldTmp.set(rl.x * tight, rl.y, rl.z * tight).applyMatrix4(npcHips.matrixWorld);
+      skRestWorld[i][k].copy(_skWorldTmp);
+      _skWorldTmp.copy(rl).applyMatrix4(_skHangM);
+      skRestWorld[i][k].lerp(_skWorldTmp, wHang);
+    }
+  }
+}
 
 function initSkirtSim() {
   npc.updateMatrixWorld(true);
@@ -752,17 +776,24 @@ function initSkirtSim() {
 
   npcHips.getWorldPosition(_skPelvis);
   _skLastPelvis.copy(_skPelvis);
+  computeSkirtRest();
+  for (let i = 0; i < SKIRT_AZ; i++) {
+    for (let k = 0; k < SKIRT_K; k++) {
+      skPos[i][k].copy(skRestWorld[i][k]);
+      skPrev[i][k].copy(skRestWorld[i][k]);
+    }
+  }
   skHasLastPelvis = true;
   skInit = true;
 }
 
 function resetSkirtToRest() {
   npc.updateMatrixWorld(true);
+  computeSkirtRest();
   for (let i = 0; i < SKIRT_AZ; i++) {
     for (let k = 0; k < SKIRT_K; k++) {
-      _skWorldTmp.copy(skRingRestLocal[i][k]).applyMatrix4(npcHips.matrixWorld);
-      skPos[i][k].copy(_skWorldTmp);
-      skPrev[i][k].copy(_skWorldTmp);
+      skPos[i][k].copy(skRestWorld[i][k]);
+      skPrev[i][k].copy(skRestWorld[i][k]);
     }
   }
 }
@@ -1335,11 +1366,7 @@ function updateNpcSkirt(dt) {
     }
   }
 
-  for (let i = 0; i < SKIRT_AZ; i++) {
-    for (let k = 0; k < SKIRT_K; k++) {
-      skRestWorld[i][k].copy(skRingRestLocal[i][k]).applyMatrix4(npcHips.matrixWorld);
-    }
-  }
+  computeSkirtRest();
 
   const stepDt = Math.min(dt, 0.033);
   const dt2 = stepDt * stepDt;
@@ -1390,6 +1417,8 @@ function updateNpcSkirt(dt) {
   npcLegR.hip.getWorldPosition(_skRHip);
   npcLegR.knee.getWorldPosition(_skRKnee);
   npcLegR.ankle.getWorldPosition(_skRAnkle);
+
+  _skInvHips.copy(npcHips.matrixWorld).invert();
 
   const ITERS = isRagdoll ? 6 : 4;
   for (let iter = 0; iter < ITERS; iter++) {
@@ -1451,13 +1480,21 @@ function updateNpcSkirt(dt) {
       for (let k = 0; k < SKIRT_K - 1; k++) {
         const p = skPos[i][k];
 
-        const pelvisR = isRagdoll ? 0.15 : 0.105;
-        _skV1.subVectors(p, _skPelvis);
-        const dPel = _skV1.length();
-        if (dPel < pelvisR && dPel > 1e-5) {
-          p.addScaledVector(_skV1, (pelvisR - dPel) / dPel * 0.5);
-        } else if (dPel <= 1e-5) {
-          p.x += pelvisR;
+        // Keep the cloth outside her hips and butt (same shape as the pelvis).
+        _skLocalTmp.copy(p).applyMatrix4(_skInvHips);
+        const pelY = _skLocalTmp.y;
+        if (pelY > -0.115 && pelY < 0.150) {
+          const pelR = sampleKeys(skPelvisKeys, pelY) + (isRagdoll ? 0.045 : 0.020);
+          let plx = _skLocalTmp.x;
+          let plz = _skLocalTmp.z / 0.74;
+          const prd = Math.hypot(plx, plz);
+          if (prd < pelR) {
+            if (prd < 1e-5) { plx = pelR; plz = 0; }
+            else { const pk = pelR / prd; plx *= pk; plz *= pk; }
+            _skLocalTmp.x = plx;
+            _skLocalTmp.z = plz * 0.74;
+            p.copy(_skLocalTmp).applyMatrix4(npcHips.matrixWorld);
+          }
         }
 
         if (isRagdoll) {
