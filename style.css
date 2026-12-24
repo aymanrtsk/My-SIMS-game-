@@ -85,6 +85,12 @@ canvas { display: block; }
   opacity: 1; pointer-events: auto;
   transform: translate(-50%, 0) scale(1);
 }
+#interactBtn.show.split-left {
+  transform: translate(calc(-50% - 90px), 0) scale(1);
+}
+#interactBtn2.show.split-right {
+  transform: translate(calc(-50% + 90px), 0) scale(1);
+}
 #releaseHandBtn {
   position: fixed; left: 50%; bottom: 185px;
   transform: translate(-50%, 10px);

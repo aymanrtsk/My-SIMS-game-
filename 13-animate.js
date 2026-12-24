@@ -1932,6 +1932,9 @@ function animate() {
     } else {
       interactBtn2.classList.remove('show');
     }
+    const bothShown = interactBtn.classList.contains('show') && interactBtn2.classList.contains('show');
+    interactBtn.classList.toggle('split-left', bothShown);
+    interactBtn2.classList.toggle('split-right', bothShown);
   }
 
 
