@@ -525,7 +525,7 @@
 
       // ---------- Motion: slider + auto beat (same controls as Sync Dance) ----------
       const dgMGVal = (active && mode === 'doggy') ? sliderValue : 0;
-      let dgTarget = dgMGVal * 0.10 * dgP;
+      let dgTarget = dgMGVal * 0.16 * dgP;
 
       if (active && mode === 'doggy' && autoBeatActive) {
         let dgSpeed, dgAmp, dgBase;
@@ -551,7 +551,7 @@
         dgLeanVel += (-DG_HIP_K * (dgLeanShift - dgTarget) - DG_HIP_C * dgLeanVel) * dgHipDt;
         dgLeanShift += dgLeanVel * dgHipDt;
       }
-      dgLeanShift = THREE.MathUtils.clamp(dgLeanShift, -0.08, 0.14);
+      dgLeanShift = THREE.MathUtils.clamp(dgLeanShift, -0.22, 0.16);
 
       // His knees stay planted: hips go forward, thighs tilt, shins stay flat.
       const DG_P_HIP_REST = 0.477;
