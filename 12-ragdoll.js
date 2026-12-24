@@ -93,7 +93,7 @@
     { a:'hips',  b:'spine',  pa:[0,0.03,0],      pb:[0,0,0], type:'cone',
       axisA:[0,1,0],  axisB:[0,1,0],  angle:0.90, twist:0.50, maxForce: 9e4 },
     { a:'spine', b:'head',   pa:[0,0.695,0],     pb:[0,0,0], type:'cone',
-      axisA:[0,1,0],  axisB:[0,1,0],  angle:0.80, twist:0.50, maxForce: 6e4 },
+      axisA:[0,1,0],  axisB:[0,1,0],  angle:0.25, twist:0.30, maxForce: 1.5e5 },
     { a:'hips',  b:'legL',   pa:[-0.085,0,0],    pb:[0,0,0], type:'cone',
       axisA:[0,-1,0], axisB:[0,-1,0], angle:1.40, twist:0.50, maxForce: 7e4 },
     { a:'hips',  b:'legR',   pa:[ 0.085,0,0],    pb:[0,0,0], type:'cone',
