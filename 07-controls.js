@@ -289,7 +289,7 @@ if (interactBtn2) {
     if (npcDialogue) {
       npcDialogue.textContent = lunaLines[Math.floor(Math.random() * lunaLines.length)];
     }
-    if (typeof npcTalkAnim !== 'undefined') npcTalkAnim = 1.0;
+    if (typeof npc2TalkAnim !== 'undefined') npc2TalkAnim = 1.0;
     interactBtn2.classList.remove('show');
   });
 }

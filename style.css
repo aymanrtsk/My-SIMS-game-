@@ -68,6 +68,23 @@ canvas { display: block; }
   opacity: 1; pointer-events: auto;
   transform: translate(-50%, 0) scale(1);
 }
+#interactBtn2 {
+  position: fixed; left: 50%; bottom: 110px;
+  transform: translate(-50%, 14px) scale(0.95);
+  padding: 12px 22px; border-radius: 999px;
+  border: 1px solid rgba(255,255,255,0.28);
+  background: linear-gradient(135deg, #dd5872, #b83d5c);
+  color: #fff;
+  font: 600 15px/1 system-ui, -apple-system, sans-serif;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.35);
+  opacity: 0; pointer-events: none;
+  transition: opacity .22s ease, transform .22s ease;
+  z-index: 10; touch-action: manipulation; cursor: pointer;
+}
+#interactBtn2.show {
+  opacity: 1; pointer-events: auto;
+  transform: translate(-50%, 0) scale(1);
+}
 #releaseHandBtn {
   position: fixed; left: 50%; bottom: 185px;
   transform: translate(-50%, 10px);

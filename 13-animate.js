@@ -1919,7 +1919,8 @@ function animate() {
       const d2 = Math.hypot(player.position.x - npc2.position.x, player.position.z - npc2.position.z);
       const anyHug2 = (typeof hugActive !== 'undefined' && hugActive) || (typeof backHugActive !== 'undefined' && backHugActive) || (typeof syncDanceActive !== 'undefined' && syncDanceActive) || (typeof doggyActive !== 'undefined' && doggyActive);
       const handHolding2 = (typeof handHoldActive !== 'undefined' && handHoldActive);
-      if (!anyHug2 && !handHolding2 && d2 < 2.35) {
+      const npcInRagdoll2 = (typeof npcInRagdoll !== 'undefined' && npcInRagdoll);
+      if (!anyHug2 && !handHolding2 && !npcInRagdoll2 && !(typeof npcPanelOpen !== 'undefined' && npcPanelOpen) && d2 < 2.35) {
         interactBtn2.classList.add('show');
       } else {
         interactBtn2.classList.remove('show');
