@@ -266,7 +266,10 @@
   refreshAutoBeatBtn();
 
   // ---- Back-sync pose application ----
-  function stepGripHand(h, target, dt) {
+  function stepGripHand(h, target, dt, k, damp, leash) {
+    if (k === undefined) k = 260;
+    if (damp === undefined) damp = 24;
+    if (leash === undefined) leash = 0.07;
     if (!h.init) {
       h.pos.copy(target);
       h.vel.set(0, 0, 0);
@@ -276,16 +279,15 @@
     const steps = 3;
     const sh = dt / steps;
     for (let i = 0; i < steps; i++) {
-      _bhTmpS.subVectors(target, h.pos).multiplyScalar(260);
+      _bhTmpS.subVectors(target, h.pos).multiplyScalar(k);
       h.vel.addScaledVector(_bhTmpS, sh);
-      h.vel.multiplyScalar(Math.max(0, 1 - 24 * sh));
+      h.vel.multiplyScalar(Math.max(0, 1 - damp * sh));
       h.pos.addScaledVector(h.vel, sh);
     }
     if (h.vel.lengthSq() > 100) h.vel.setLength(10);
     _bhTmpS.subVectors(h.pos, target);
-    const maxLeash = 0.07;
-    if (_bhTmpS.lengthSq() > maxLeash * maxLeash) {
-      _bhTmpS.setLength(maxLeash);
+    if (_bhTmpS.lengthSq() > leash * leash) {
+      _bhTmpS.setLength(leash);
       h.pos.copy(target).add(_bhTmpS);
     }
   }
@@ -719,9 +721,9 @@
       // ---------- His hands grip her hips (IK) ----------
       _npc.updateMatrixWorld(true);
       _npcHips.localToWorld(_dgTmp.set(-0.165, 0.020, 0.010));
-      stepGripHand(dgHandA, _dgTmp, dt);
+      stepGripHand(dgHandA, _dgTmp, dt, 700, 32, 0.03);
       _npcHips.localToWorld(_dgTmp.set( 0.165, 0.020, 0.010));
-      stepGripHand(dgHandB, _dgTmp, dt);
+      stepGripHand(dgHandB, _dgTmp, dt, 700, 32, 0.03);
 
       player.getWorldQuaternion(_hhCharQ);
       _hhPoleP.set(-0.80, -0.35, -0.35).applyQuaternion(_hhCharQ).normalize();
