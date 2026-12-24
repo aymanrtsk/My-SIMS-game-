@@ -1413,7 +1413,7 @@ function animate() {
       npcBlink = Math.sin(k * Math.PI);
     }
     const npcEyeSY = Math.max(0.10, 1 - npcBlink * 0.90);
-    const npcHugBlock = Math.max(hugBlend, backHugBlend, (typeof syncDanceBlend !== 'undefined' ? syncDanceBlend : 0));
+    const npcHugBlock = Math.max(hugBlend, backHugBlend, (typeof syncDanceBlend !== 'undefined' ? syncDanceBlend : 0), (typeof doggyBlend !== 'undefined' ? doggyBlend : 0));
     const npcFinalEyeSY = Math.max(0.10, npcEyeSY * (1 - npcHugBlock) + 0.11 * npcHugBlock);
     for (const eye of [npcEyeL, npcEyeR]) {
       eye.eyeball.scale.y = npcFinalEyeSY;
