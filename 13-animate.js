@@ -794,7 +794,7 @@ function animate() {
     } else {
       interactBtn.classList.remove('show');
     }
-    if (npcPanelOpen && distP > 3.3 && !anyHug && !handHolding) {
+    if (activeNpc === 1 && npcPanelOpen && distP > 3.3 && !anyHug && !handHolding) {
       npcPanelOpen = false;
       npcPanel.classList.remove('open');
     }
@@ -1920,6 +1920,10 @@ function animate() {
       const anyHug2 = (typeof hugActive !== 'undefined' && hugActive) || (typeof backHugActive !== 'undefined' && backHugActive) || (typeof syncDanceActive !== 'undefined' && syncDanceActive) || (typeof doggyActive !== 'undefined' && doggyActive);
       const handHolding2 = (typeof handHoldActive !== 'undefined' && handHoldActive);
       const npcInRagdoll2 = (typeof npcInRagdoll !== 'undefined' && npcInRagdoll);
+      if (activeNpc === 2 && npcPanelOpen && d2 > 3.3 && !anyHug2 && !handHolding2) {
+        npcPanelOpen = false;
+        if (npcPanel) npcPanel.classList.remove('open');
+      }
       if (!anyHug2 && !handHolding2 && !npcInRagdoll2 && !(typeof npcPanelOpen !== 'undefined' && npcPanelOpen) && d2 < 2.35) {
         interactBtn2.classList.add('show');
       } else {
