@@ -2,6 +2,7 @@
 const interactBtn = document.getElementById('interactBtn');
 const releaseHandBtn = document.getElementById('releaseHandBtn');
 const npcPanel = document.getElementById('npcPanel');
+const npcNameEl = document.getElementById('npcName');
 const npcDialogue = document.getElementById('npcDialogue');
 const talkBtn = document.getElementById('talkBtn');
 const hugBtn = document.getElementById('hugBtn');
@@ -17,6 +18,7 @@ const doggyStartBtn = document.getElementById('doggyStartBtn');
 
 let npcFollowing = false;
 let npcPanelOpen = false;
+let activeNpc = 1;
 let npcTalkAnim = 0;
 
 // Front Hug state

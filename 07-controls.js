@@ -268,8 +268,11 @@ if (interactBtn) {
   interactBtn.addEventListener('pointerdown', stopUIEvent);
   interactBtn.addEventListener('click', (e) => {
     e.stopPropagation();
+    activeNpc = 1;
     npcPanelOpen = true;
     if (npcPanel) npcPanel.classList.add('open');
+    if (npcNameEl) npcNameEl.textContent = 'Chloe';
+    if (followBtn) followBtn.textContent = npcFollowing ? 'Stay here' : 'Follow me';
     closeWoho();
     interactBtn.classList.remove('show');
   });
@@ -280,6 +283,11 @@ if (interactBtn2) {
   interactBtn2.addEventListener('pointerdown', stopUIEvent);
   interactBtn2.addEventListener('click', (e) => {
     e.stopPropagation();
+    activeNpc = 2;
+    npcPanelOpen = true;
+    if (npcPanel) npcPanel.classList.add('open');
+    if (npcNameEl) npcNameEl.textContent = 'Luna';
+    if (followBtn) followBtn.textContent = npc2Following ? 'Stay here' : 'Follow me';
     const lunaLines = [
       "Hi! I'm Luna. Nice to meet you!",
       "I love your room, it's so cozy.",
@@ -350,9 +358,20 @@ if (talkBtn) {
   talkBtn.addEventListener('pointerdown', stopUIEvent);
   talkBtn.addEventListener('click', (e) => {
     e.stopPropagation();
-    if (npcDialogue) npcDialogue.textContent = talkLines[talkIdx % talkLines.length];
-    talkIdx++;
-    npcTalkAnim = 1.0;
+    if (activeNpc === 2) {
+      const lunaLines = [
+        "Hi! I'm Luna. Nice to meet you!",
+        "I love your room, it's so cozy.",
+        "Want to hang out?",
+        "Your hair looks great today!"
+      ];
+      if (npcDialogue) npcDialogue.textContent = lunaLines[Math.floor(Math.random() * lunaLines.length)];
+      if (typeof npc2TalkAnim !== 'undefined') npc2TalkAnim = 1.0;
+    } else {
+      if (npcDialogue) npcDialogue.textContent = talkLines[talkIdx % talkLines.length];
+      talkIdx++;
+      npcTalkAnim = 1.0;
+    }
   });
 }
 
@@ -360,6 +379,11 @@ if (hugBtn) {
   hugBtn.addEventListener('pointerdown', stopUIEvent);
   hugBtn.addEventListener('click', (e) => {
     e.stopPropagation();
+    if (activeNpc === 2) {
+      if (npcDialogue) npcDialogue.textContent = "Luna smiles and waves. (Hug with Luna coming soon.)";
+      if (typeof npc2TalkAnim !== 'undefined') npc2TalkAnim = 1.0;
+      return;
+    }
     startHug();
   });
 }
@@ -378,6 +402,11 @@ if (holdHandsBtn) {
   holdHandsBtn.addEventListener('pointerdown', stopUIEvent);
   holdHandsBtn.addEventListener('click', (e) => {
     e.stopPropagation();
+    if (activeNpc === 2) {
+      if (npcDialogue) npcDialogue.textContent = "Luna reaches for your hand. (Hold hands with Luna coming soon.)";
+      if (typeof npc2TalkAnim !== 'undefined') npc2TalkAnim = 1.0;
+      return;
+    }
     toggleHandHold();
   });
 }
@@ -386,14 +415,25 @@ if (followBtn) {
   followBtn.addEventListener('pointerdown', stopUIEvent);
   followBtn.addEventListener('click', (e) => {
     e.stopPropagation();
-    npcFollowing = !npcFollowing;
-    followBtn.textContent = npcFollowing ? 'Stay here' : 'Follow me';
-    if (npcDialogue) {
-      npcDialogue.textContent = npcFollowing
-        ? "Okay! I'll follow you around."
-        : "Okay, I'll wait right here.";
+    if (activeNpc === 2) {
+      npc2Following = !npc2Following;
+      followBtn.textContent = npc2Following ? 'Stay here' : 'Follow me';
+      if (npcDialogue) {
+        npcDialogue.textContent = npc2Following
+          ? "Okay! I'll follow you around."
+          : "Okay, I'll wait right here.";
+      }
+      if (typeof npc2TalkAnim !== 'undefined') npc2TalkAnim = 1.0;
+    } else {
+      npcFollowing = !npcFollowing;
+      followBtn.textContent = npcFollowing ? 'Stay here' : 'Follow me';
+      if (npcDialogue) {
+        npcDialogue.textContent = npcFollowing
+          ? "Okay! I'll follow you around."
+          : "Okay, I'll wait right here.";
+      }
+      npcTalkAnim = 1.0;
     }
-    npcTalkAnim = 1.0;
   });
 }
 

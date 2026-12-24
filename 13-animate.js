@@ -64,7 +64,7 @@ let npc2TargetDistDesired = 2.0;
 let npc2WanderAngle = 0;
 let npc2WanderPhase = 0;
 let npc2VelX = 0, npc2VelZ = 0;
-let npc2Following = true;
+let npc2Following = false;
 const npc2Push = { slideX: 0, slideZ: 0, leanX: { x: 0, v: 0 }, leanZ: { x: 0, v: 0 } };
 const npc2Lean = { x: 0, v: 0 };
 const npc2Bank = { x: 0, v: 0 };
