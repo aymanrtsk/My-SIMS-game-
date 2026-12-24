@@ -44,6 +44,33 @@ let npcWanderPhase = 0;
 
 let npcLookAroundYaw = 0;
 let npcLookAroundPitch = 0;
+
+// ---- Second NPC (Luna) state ----
+let npc2SpeedRatio = 0;
+let npc2MoveBlend = 0;
+let npc2WalkPhase = 0;
+let npc2TalkAnim = 0;
+let npc2TurnRate = 0;
+let npc2TurnActive = false;
+let npc2TurnT = 0;
+let npc2TurnDur = 0.6;
+let npc2TurnStartYaw = 0;
+let npc2TurnDelta = 0;
+let npc2TurnSign = 1;
+let npc2FollowMode = 'follow';
+let npc2FollowTimer = 2.5;
+let npc2TargetDist = 2.0;
+let npc2TargetDistDesired = 2.0;
+let npc2WanderAngle = 0;
+let npc2WanderPhase = 0;
+let npc2VelX = 0, npc2VelZ = 0;
+let npc2Following = true;
+const npc2Push = { slideX: 0, slideZ: 0, leanX: { x: 0, v: 0 }, leanZ: { x: 0, v: 0 } };
+const npc2Lean = { x: 0, v: 0 };
+const npc2Bank = { x: 0, v: 0 };
+const npc2HeadSZ = { x: 0, v: 0 };
+let npc2HeadYaw = 0;
+let npc2HeadPitch = 0;
 let npcLookAroundYawTarget = 0;
 let npcLookAroundPitchTarget = 0;
 let npcLookAroundTimer = 2.0;
@@ -1151,6 +1178,371 @@ function animate() {
       npcHips.position.y -= s * 0.02;
     }
 
+  if (typeof npc2 !== 'undefined' && typeof npc2Hips !== 'undefined') {
+
+
+    const dxP = player.position.x - npc2.position.x;
+    const dzP = player.position.z - npc2.position.z;
+    const distP = Math.hypot(dxP, dzP);
+
+    // ---- Hand-hold: lock NPC beside player, trailing slightly while walking ----
+    if (false) {
+      const cY = Math.cos(player.rotation.y);
+      const sY = Math.sin(player.rotation.y);
+
+      const trail = 0.22 * moveBlend;
+      let trX = 0, trZ = 0;
+      if (speed > 0.05) {
+        trX = -(velX / speed) * trail;
+        trZ = -(velZ / speed) * trail;
+      }
+
+      const targetNX = player.position.x + cY * 0.45 + trX;
+      const targetNZ = player.position.z - sY * 0.45 + trZ;
+      const npcLim = LIMIT - 0.05;
+      const clampedNX = THREE.MathUtils.clamp(targetNX, -npcLim, npcLim);
+      const clampedNZ = THREE.MathUtils.clamp(targetNZ, -npcLim, npcLim);
+
+      const posLerp = 1 - Math.exp(-dt * 12);
+      npc2.position.x += (clampedNX - npc2.position.x) * posLerp;
+      npc2.position.z += (clampedNZ - npc2.position.z) * posLerp;
+
+      let npcDiff = player.rotation.y - npc2.rotation.y;
+      npcDiff = Math.atan2(Math.sin(npcDiff), Math.cos(npcDiff));
+      npc2.rotation.y += npcDiff * (1 - Math.exp(-dt * 10));
+
+      npc2VelX = 0; npc2VelZ = 0;
+    }
+
+    // ---- Natural following AI ----
+    let npcTVX = 0, npcTVZ = 0;
+    if (!false && !false && npc2Following) {
+      npc2FollowTimer -= dt;
+      if (npc2FollowTimer <= 0) {
+        const r = Math.random();
+        if (r < 0.30) {
+          npc2FollowMode = 'close';
+          npc2TargetDistDesired = 0.95 + Math.random() * 0.18;
+          npc2FollowTimer = 3.0 + Math.random() * 2.5;
+        } else if (r < 0.62) {
+          npc2FollowMode = 'follow';
+          npc2TargetDistDesired = 1.35 + Math.random() * 0.35;
+          npc2FollowTimer = 3.5 + Math.random() * 3.0;
+        } else if (r < 0.84) {
+          npc2FollowMode = 'hang';
+          npc2TargetDistDesired = 1.95 + Math.random() * 0.55;
+          npc2FollowTimer = 4.0 + Math.random() * 2.5;
+        } else {
+          npc2FollowMode = 'wander';
+          npc2WanderAngle = Math.random() * Math.PI * 2;
+          npc2WanderPhase = 0;
+          npc2TargetDistDesired = 1.30;
+          npc2FollowTimer = 2.8 + Math.random() * 2.2;
+        }
+      }
+
+      npc2TargetDist += (npc2TargetDistDesired - npc2TargetDist) * (1 - Math.exp(-dt * 1.6));
+
+      if (npc2FollowMode === 'wander') {
+        npc2WanderPhase += dt * 0.9;
+        const ang = npc2WanderAngle + Math.sin(npc2WanderPhase * 0.6) * 0.35;
+        const wanderDist = 1.30 + Math.sin(npc2WanderPhase * 0.8) * 0.40;
+        const tx = THREE.MathUtils.clamp(player.position.x + Math.cos(ang) * wanderDist, -LIMIT + 0.05, LIMIT - 0.05);
+        const tz = THREE.MathUtils.clamp(player.position.z + Math.sin(ang) * wanderDist, -LIMIT + 0.05, LIMIT - 0.05);
+        const wx = tx - npc2.position.x;
+        const wz = tz - npc2.position.z;
+        const wd = Math.hypot(wx, wz);
+        if (wd > 0.18) {
+          const sp = MAX_SPEED * 0.60 * Math.min(1, wd / 1.0);
+          npcTVX = (wx / wd) * sp;
+          npcTVZ = (wz / wd) * sp;
+        }
+      } else if (distP > npc2TargetDist) {
+        const dirX = dxP / distP;
+        const dirZ = dzP / distP;
+        const overshoot = distP - npc2TargetDist;
+        const followSpeed = MAX_SPEED * 0.95 * Math.min(1, 0.28 + overshoot * 0.55);
+        npcTVX = dirX * followSpeed;
+        npcTVZ = dirZ * followSpeed;
+      }
+    } else {
+      npc2FollowTimer = Math.min(npc2FollowTimer, 0.7);
+    }
+
+    const npcVelLerp = 1 - Math.exp(-dt * 9);
+    npc2VelX += (npcTVX - npc2VelX) * npcVelLerp;
+    npc2VelZ += (npcTVZ - npc2VelZ) * npcVelLerp;
+
+    if (!false && !false) {
+      npc2.position.x += npc2VelX * dt;
+      npc2.position.z += npc2VelZ * dt;
+
+      npc2.position.x += npc2Push.slideX * dt;
+      npc2.position.z += npc2Push.slideZ * dt;
+      const pushDamp = Math.exp(-dt * 6);
+      npc2Push.slideX *= pushDamp;
+      npc2Push.slideZ *= pushDamp;
+
+      const npcLimit = LIMIT - 0.05;
+      npc2.position.x = THREE.MathUtils.clamp(npc2.position.x, -npcLimit, npcLimit);
+      npc2.position.z = THREE.MathUtils.clamp(npc2.position.z, -npcLimit, npcLimit);
+    }
+
+    // ===================== NPC STAGED PIVOT TURN =====================
+    npc2TurnRate = 0;
+    let nTurnEnv = 0;
+    let nTurnLead = 0;
+    let nTurnSpineLead = 0;
+    let nTurnCrouch = 0;
+    let nStepEnv = 0;
+
+    if (false) {
+      npc2SpeedRatio = speedRatio;
+      npc2MoveBlend = moveBlend;
+      if (npc2TurnActive) { npc2TurnActive = false; npc2TurnT = 0; }
+    } else {
+      const npcSpeed = Math.hypot(npc2VelX, npc2VelZ);
+      npc2SpeedRatio = false ? 0 : Math.min(npcSpeed / MAX_SPEED, 1);
+
+      if (!false && !npc2TurnActive && npcSpeed > 0.14) {
+        const targetAngle = Math.atan2(npc2VelX, npc2VelZ);
+        let diff = targetAngle - npc2.rotation.y;
+        diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+        const absDiff = Math.abs(diff);
+
+        if (absDiff > 1.10) {
+          npc2TurnActive = true;
+          npc2TurnT = 0;
+          npc2TurnStartYaw = npc2.rotation.y;
+          npc2TurnDelta = diff;
+          npc2TurnSign = diff >= 0 ? 1 : -1;
+          npc2TurnDur = 0.50 + 0.36 * Math.min(1, absDiff / Math.PI);
+        } else {
+          const step = diff * (1 - Math.exp(-dt * 10));
+          npc2.rotation.y += step;
+          npc2TurnRate = step / Math.max(dt, 0.0001);
+        }
+      }
+
+      if (npc2TurnActive) {
+        npc2TurnT += dt / npc2TurnDur;
+        if (npc2TurnT >= 1) {
+          npc2.rotation.y = npc2TurnStartYaw + npc2TurnDelta;
+          npc2TurnActive = false;
+          npc2TurnT = 0;
+        } else {
+          const t = npc2TurnT;
+          const rootCurve = smoothstep(0.16, 1.0, t);
+          npc2.rotation.y = npc2TurnStartYaw + npc2TurnDelta * rootCurve;
+          npc2TurnRate = npc2TurnDelta * 2.0;
+        }
+
+        const t = Math.min(1, npc2TurnT);
+        nTurnEnv = Math.sin(Math.PI * t);
+
+        const headEnv = Math.sin(Math.PI * Math.min(1, t / 0.72));
+        nTurnLead = 0.80 * npc2TurnSign * headEnv;
+
+        const spineStart = 0.10;
+        const spineEnv = (t > spineStart)
+          ? Math.sin(Math.PI * Math.min(1, (t - spineStart) / (1 - spineStart)))
+          : 0;
+        nTurnSpineLead = 0.45 * npc2TurnSign * spineEnv;
+
+        nTurnCrouch = 0.040 * Math.sin(Math.PI * Math.min(1, Math.max(0, (t - 0.10) / 0.8)));
+
+        nStepEnv = (t > 0.14)
+          ? Math.sin(Math.PI * Math.min(1, (t - 0.14) / 0.72))
+          : 0;
+      }
+
+      npc2MoveBlend += (npc2SpeedRatio - npc2MoveBlend) * (1 - Math.exp(-dt * 8));
+    }
+
+    const nAmp = npc2MoveBlend;
+    const nIdleW = 1 - nAmp;
+
+    if (false) {
+      npc2WalkPhase = walkPhase + 0.4;
+      npc2IdlePhase = idlePhase + 0.5;
+    } else {
+      npc2WalkPhase += dt * (1.0 + 8.3 * Math.pow(npc2SpeedRatio, 0.8));
+      npc2IdlePhase += dt * 1.45;
+    }
+
+    const nStride = Math.pow(nAmp, 0.55);
+
+    const nsw = Math.sin(npc2WalkPhase);
+    const ncw = Math.cos(npc2WalkPhase);
+    const nswArm = Math.sin(npc2WalkPhase - 0.20);
+
+    const nBreath = 0.5 + 0.5 * Math.sin(npc2IdlePhase);
+    const nSway   = Math.sin(npc2IdlePhase * 0.62);
+    const nSway2  = Math.sin(npc2IdlePhase * 0.45 + 1.1);
+
+    if (npc2TalkAnim > 0) npc2TalkAnim = Math.max(0, npc2TalkAnim - dt * 1.6);
+    const talkBounce = Math.sin(npc2TalkAnim * Math.PI * 2) * 0.06;
+
+    // ---- NPC base pose ----
+    const npcIdleBend = 0.18 * nIdleW;
+    npc2Hips.position.y = NPC2_HIP_Y - 0.0033 * nIdleW + 0.016 * nStride * Math.cos(2 * npc2WalkPhase) + 0.005 * nBreath * nIdleW - nTurnCrouch;
+    npc2Hips.position.z = 0;
+    npc2Hips.rotation.y = 0.09 * nStride * nsw + 0.015 * nSway2 * nIdleW;
+    npc2Hips.rotation.z = 0.028 * nStride * ncw + 0.018 * nSway * nIdleW;
+
+    const npcDirX = Math.sin(npc2.rotation.y);
+    const npcDirZ = Math.cos(npc2.rotation.y);
+    const effVelX = false ? velX : npc2VelX;
+    const effVelZ = false ? velZ : npc2VelZ;
+    const npcFwdRatio = Math.max(0, Math.min(1, (effVelX * npcDirX + effVelZ * npcDirZ) / MAX_SPEED));
+    spring(npc2Lean, 0.17 * npcFwdRatio + 0.02 * npc2SpeedRatio, 85, 8.5, dt);
+    const nln = THREE.MathUtils.clamp(npc2Lean.x, -0.14, 0.28);
+
+    spring(npc2Bank, THREE.MathUtils.clamp(npc2TurnRate * 0.04 * (1 + 0.5 * nTurnEnv), -0.14, 0.14), 70, 7.5, dt);
+    const nbk = THREE.MathUtils.clamp(npc2Bank.x, -0.2, 0.2);
+    spring(npc2HeadSZ, -nbk * 0.55, 110, 9, dt);
+    const nhsz = THREE.MathUtils.clamp(npc2HeadSZ.x, -0.2, 0.2);
+
+    npc2Spine.rotation.x = nln + 0.035 * nStride + 0.010 * nBreath * nIdleW + talkBounce * 0.04 + 0.015 * nIdleW + nTurnCrouch * 1.4;
+    npc2Spine.rotation.y = -0.12 * nStride * nsw + nTurnSpineLead;
+    npc2Spine.rotation.z = nbk - 0.018 * nStride * ncw - 0.014 * nSway * nIdleW;
+
+    spring(npc2Push.leanX, 0, 90, 8, dt);
+    spring(npc2Push.leanZ, 0, 90, 8, dt);
+    npc2Spine.rotation.x += THREE.MathUtils.clamp(npc2Push.leanX.x, -0.25, 0.25);
+    npc2Spine.rotation.z += THREE.MathUtils.clamp(npc2Push.leanZ.x, -0.25, 0.25);
+
+    const nbs = 1 + 0.015 * nBreath * nIdleW;
+    npcTorso.scale.set(nbs, 1 + 0.007 * nBreath * nIdleW, 0.76 * nbs);
+
+    const balX = THREE.MathUtils.clamp(npc2Push.leanX.x, -0.25, 0.25);
+    const balZ = THREE.MathUtils.clamp(npc2Push.leanZ.x, -0.25, 0.25);
+    const pushMag = Math.hypot(npc2Push.slideX, npc2Push.slideZ);
+    const wobble = Math.sin(npc2IdlePhase * 7.0) * Math.min(1, pushMag * 2.0);
+
+    npc2Hips.rotation.x = -balX * 0.30;
+    npc2Hips.rotation.z += -balZ * 0.25;
+
+    const npcWalkP = nStride * (1 - 0.75 * nStepEnv);
+    const npcLegAmp = 0.46;
+    npc2LegL.hip.rotation.x = -npcLegAmp * nsw * npcWalkP - balX * 0.55 + wobble * 0.20 - npcIdleBend * 0.45;
+    npc2LegR.hip.rotation.x =  npcLegAmp * nsw * npcWalkP - balX * 0.55 - wobble * 0.20 - npcIdleBend * 0.45;
+    npc2LegL.hip.rotation.z = -0.02 + balZ * 0.50 + wobble * 0.12;
+    npc2LegR.hip.rotation.z =  0.02 + balZ * 0.50 - wobble * 0.12;
+
+    const braceKnee = Math.abs(balX) * 0.85 + Math.abs(balZ) * 0.55;
+    npc2LegL.knee.rotation.x = Math.pow(Math.max(0, ncw), 1.35) * 0.80 * npcWalkP + (npcIdleBend + 0.008 * nBreath * nIdleW) + braceKnee;
+    npc2LegR.knee.rotation.x = Math.pow(Math.max(0, -ncw), 1.35) * 0.80 * npcWalkP + (npcIdleBend + 0.008 * nBreath * nIdleW) + braceKnee;
+
+    npc2LegL.ankle.rotation.x = -0.14 * nsw * npcWalkP + balX * 0.45 - npcIdleBend * 0.55;
+    npc2LegR.ankle.rotation.x =  0.14 * nsw * npcWalkP + balX * 0.45 - npcIdleBend * 0.55;
+
+    if (nStepEnv > 0.001) {
+      const leadL = npc2TurnSign > 0;
+      const leadHip = leadL ? npc2LegL : npc2LegR;
+      const support = leadL ? npc2LegR : npc2LegL;
+      const lift = nStepEnv;
+
+      leadHip.hip.rotation.x -= 0.55 * lift;
+      leadHip.hip.rotation.z += (leadL ? 1 : -1) * 0.14 * lift;
+      leadHip.knee.rotation.x += 0.95 * lift;
+      leadHip.ankle.rotation.x -= 0.20 * lift;
+
+      support.knee.rotation.x += 0.20 * lift;
+      support.hip.rotation.z += (leadL ? -1 : 1) * 0.05 * lift;
+    }
+
+    const npcArmWalk = 0.42 * (1 - 0.6 * nStepEnv);
+    const nswElbow = Math.sin(npc2WalkPhase - 0.10);
+    npc2ArmL.shoulder.rotation.x =  npcArmWalk * nswArm * nStride + (0.03 + 0.022 * Math.sin(npc2IdlePhase * 0.75)) * nIdleW;
+    npc2ArmR.shoulder.rotation.x = -npcArmWalk * nswArm * nStride + (-0.03 + 0.022 * Math.sin(npc2IdlePhase * 0.75 + 1.6)) * nIdleW;
+    npc2ArmL.shoulder.rotation.y = 0;
+    npc2ArmR.shoulder.rotation.y = 0;
+    npc2ArmL.shoulder.rotation.z = -0.09 - 0.010 * nSway * nIdleW - 0.12 * nStepEnv;
+    npc2ArmR.shoulder.rotation.z =  0.09 - 0.010 * nSway * nIdleW + 0.12 * nStepEnv;
+
+    npc2ArmL.elbow.rotation.x = -(0.15 + 0.45 * npcArmWalk * Math.max(0, -nswElbow) * nStride + 0.05 * nIdleW + 0.14 * nStepEnv);
+    npc2ArmR.elbow.rotation.x = -(0.15 + 0.45 * npcArmWalk * Math.max(0,  nswElbow) * nStride + 0.05 * nIdleW + 0.14 * nStepEnv);
+    npc2ArmL.elbow.rotation.y = 0;
+    npc2ArmR.elbow.rotation.y = 0;
+    npc2ArmL.elbow.rotation.z = 0;
+    npc2ArmR.elbow.rotation.z = 0;
+
+    npc2ArmL.wrist.rotation.x =  0.08 * npcArmWalk * Math.sin(npc2WalkPhase - 0.45) * nStride + 0.04 * nIdleW * Math.sin(npc2IdlePhase * 0.7);
+    npc2ArmR.wrist.rotation.x = -0.08 * npcArmWalk * Math.sin(npc2WalkPhase - 0.45) * nStride + 0.04 * nIdleW * Math.sin(npc2IdlePhase * 0.7 + 1.2);
+    npc2ArmL.wrist.rotation.z = 0;
+    npc2ArmR.wrist.rotation.z = 0;
+
+    // ---- Natural look-around when not focused on player ----
+    npcLookAroundTimer -= dt;
+    if (npcLookAroundTimer <= 0) {
+      npcLookAroundTimer = 1.4 + Math.random() * 2.6;
+      if (Math.random() < 0.60) {
+        npcLookAroundYawTarget = (Math.random() - 0.5) * 1.5;
+        npcLookAroundPitchTarget = (Math.random() - 0.5) * 0.30;
+      } else {
+        npcLookAroundYawTarget = 0;
+        npcLookAroundPitchTarget = 0;
+      }
+    }
+    const laLerp = 1 - Math.exp(-dt * 2.4);
+    npcLookAroundYaw += (npcLookAroundYawTarget - npcLookAroundYaw) * laLerp;
+    npcLookAroundPitch += (npcLookAroundPitchTarget - npcLookAroundPitch) * laLerp;
+
+    // ---- NPC head look at Player face ----
+    const idleNYaw = 0.05 * Math.sin(npc2IdlePhase * 0.36) * nIdleW;
+    const idleNPitch = 0.012 * Math.sin(npc2IdlePhase * 0.5) * nIdleW;
+
+    let targetHeadYaw = idleNYaw;
+    let targetHeadPitch = idleNPitch;
+    let nLookW = 0;
+
+
+
+    const lookAroundW = 1 - smoothstep(0.35, 0.85, nLookW);
+    targetHeadYaw += npcLookAroundYaw * lookAroundW;
+    targetHeadPitch += npcLookAroundPitch * lookAroundW;
+
+    const npcHeadLerp = 1 - Math.exp(-dt * 6.0);
+    npc2HeadYaw += (targetHeadYaw - npc2HeadYaw) * npcHeadLerp;
+    npc2HeadPitch += (targetHeadPitch - npc2HeadPitch) * npcHeadLerp;
+
+    npc2HeadGroup.position.x = 0;
+    npc2HeadGroup.rotation.y = npc2HeadYaw + (nTurnLead - nTurnSpineLead);
+    npc2HeadGroup.rotation.x = npc2HeadPitch + 0.008 * Math.sin(npc2IdlePhase * 0.6) * nIdleW * (1 - nLookW) + talkBounce * 0.12 - 0.015 * nIdleW * (1 - nLookW) - nln * 0.45 + nTurnCrouch * 0.8;
+    npc2HeadGroup.rotation.z = nhsz - 0.015 * nSway * nIdleW + 0.015 * Math.sin(npc2IdlePhase * 0.4) * nIdleW;
+
+    // ---- NPC Hit Reaction Overlay ----
+    if (typeof npcHitTime !== 'undefined' && npcHitTime > 0) {
+      npcHitTime -= dt;
+      const k = Math.max(0, npcHitTime / NPC_HIT_DUR);
+      const s = Math.sin(k * Math.PI);
+
+      const cy = Math.cos(npc2.rotation.y), sy = Math.sin(npc2.rotation.y);
+      const lx = npcHitDirX * cy - npcHitDirZ * sy;
+      const lz = npcHitDirX * sy + npcHitDirZ * cy;
+
+      npc2Spine.rotation.x += s * lz * 0.38;
+      npc2Spine.rotation.z += s * lx * 0.28;
+
+      npc2HeadGroup.rotation.x += s * lz * 0.30;
+      npc2HeadGroup.rotation.z += s * lx * 0.22;
+
+      npc2ArmL.shoulder.rotation.x -= s * 0.32;
+      npc2ArmR.shoulder.rotation.x -= s * 0.32;
+      npc2ArmL.shoulder.rotation.z -= s * 0.22;
+      npc2ArmR.shoulder.rotation.z += s * 0.22;
+      npc2ArmL.elbow.rotation.x -= s * 0.50;
+      npc2ArmR.elbow.rotation.x -= s * 0.50;
+
+      npc2LegL.knee.rotation.x += s * 0.22;
+      npc2LegR.knee.rotation.x += s * 0.22;
+
+      npc2Hips.position.y -= s * 0.02;
+    }
+
+  }
+
     // ---- Apply NPC Front Hug Pose Blend ----
     const hbN = hugBlend;
     if (hbN > 0.001) {
@@ -1537,18 +1929,6 @@ function animate() {
     }
   }
 
-  // ===================== SECOND NPC IDLE ANIMATION =====================
-  if (typeof npc2Hips !== 'undefined') {
-    npc2IdlePhase += dt * 1.4;
-    const n2Breath = 0.5 + 0.5 * Math.sin(npc2IdlePhase);
-    const n2Sway = Math.sin(npc2IdlePhase * 0.6);
-    npc2Hips.position.y = NPC2_HIP_Y - 0.003 * (0.5 + 0.5 * Math.sin(npc2IdlePhase * 0.8)) + 0.004 * n2Breath;
-    npc2Hips.rotation.z = 0.012 * n2Sway;
-    npc2Spine.rotation.x = 0.02 * n2Breath;
-    npc2Spine.rotation.z = 0.01 * n2Sway;
-    npc2HeadGroup.rotation.y = 0.04 * Math.sin(npc2IdlePhase * 0.3);
-    npc2HeadGroup.rotation.x = 0.01 * n2Breath;
-  }
 
   // ===================== SOFT SKIRT + JACKET UPDATE =====================
   if (window.updateNpcSkirt) window.updateNpcSkirt(dt);
