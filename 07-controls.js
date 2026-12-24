@@ -198,7 +198,7 @@ function startDoggy() {
   const dirX = dx / dist;
   const dirZ = dz / dist;
   const pairLimit = LIMIT - 0.15;
-  const gap = 0.60;
+  const gap = 0.25; // his pelvis sits right behind her hips
 
   doggyTargetNX = THREE.MathUtils.clamp(npc.position.x, -pairLimit, pairLimit);
   doggyTargetNZ = THREE.MathUtils.clamp(npc.position.z, -pairLimit, pairLimit);

@@ -492,33 +492,33 @@
       const dgBreath = Math.sin(doggyTime * 2.2) * 0.012;
 
       // ---------- Player pose: on both knees ----------
-      const DG_P_HIP_Y = 0.484;
+      const DG_P_HIP_Y = 0.477;
       hips.position.x = 0;
       hips.position.y = THREE.MathUtils.lerp(hips.position.y, DG_P_HIP_Y + dgBreath * 0.3, dgP);
       hips.position.z = 0;
-      hips.rotation.x = THREE.MathUtils.lerp(hips.rotation.x, 0.10, dgP);
+      hips.rotation.x = THREE.MathUtils.lerp(hips.rotation.x, 0.05, dgP);
       hips.rotation.y = THREE.MathUtils.lerp(hips.rotation.y, 0, dgP);
       hips.rotation.z = THREE.MathUtils.lerp(hips.rotation.z, 0, dgP);
 
       spine.position.z = 0;
-      spine.rotation.x = THREE.MathUtils.lerp(spine.rotation.x, 0.55 + dgBreath, dgP);
+      spine.rotation.x = THREE.MathUtils.lerp(spine.rotation.x, 0.12 + dgBreath, dgP);
       spine.rotation.y = THREE.MathUtils.lerp(spine.rotation.y, 0, dgP);
       spine.rotation.z = THREE.MathUtils.lerp(spine.rotation.z, 0, dgP);
       spine.scale.set(1, 1, 1);
 
       headGroup.position.x = 0;
-      headGroup.rotation.x = THREE.MathUtils.lerp(headGroup.rotation.x, -0.30 + dgBreath * 0.5, dgP);
+      headGroup.rotation.x = THREE.MathUtils.lerp(headGroup.rotation.x, -0.05 + dgBreath * 0.5, dgP);
       headGroup.rotation.y = THREE.MathUtils.lerp(headGroup.rotation.y, 0, dgP);
       headGroup.rotation.z = THREE.MathUtils.lerp(headGroup.rotation.z, 0, dgP);
 
-      legL.hip.rotation.x = THREE.MathUtils.lerp(legL.hip.rotation.x, -0.02, dgP);
-      legR.hip.rotation.x = THREE.MathUtils.lerp(legR.hip.rotation.x, -0.02, dgP);
-      legL.hip.rotation.z = THREE.MathUtils.lerp(legL.hip.rotation.z, -0.30, dgP);
-      legR.hip.rotation.z = THREE.MathUtils.lerp(legR.hip.rotation.z,  0.30, dgP);
-      legL.knee.rotation.x = THREE.MathUtils.lerp(legL.knee.rotation.x, 1.41, dgP);
-      legR.knee.rotation.x = THREE.MathUtils.lerp(legR.knee.rotation.x, 1.41, dgP);
-      legL.ankle.rotation.x = THREE.MathUtils.lerp(legL.ankle.rotation.x, 1.60, dgP);
-      legR.ankle.rotation.x = THREE.MathUtils.lerp(legR.ankle.rotation.x, 1.60, dgP);
+      legL.hip.rotation.x = THREE.MathUtils.lerp(legL.hip.rotation.x, 0.0, dgP);
+      legR.hip.rotation.x = THREE.MathUtils.lerp(legR.hip.rotation.x, 0.0, dgP);
+      legL.hip.rotation.z = THREE.MathUtils.lerp(legL.hip.rotation.z, -0.40, dgP);
+      legR.hip.rotation.z = THREE.MathUtils.lerp(legR.hip.rotation.z,  0.40, dgP);
+      legL.knee.rotation.x = THREE.MathUtils.lerp(legL.knee.rotation.x, 1.50, dgP);
+      legR.knee.rotation.x = THREE.MathUtils.lerp(legR.knee.rotation.x, 1.50, dgP);
+      legL.ankle.rotation.x = THREE.MathUtils.lerp(legL.ankle.rotation.x, 1.45, dgP);
+      legR.ankle.rotation.x = THREE.MathUtils.lerp(legR.ankle.rotation.x, 1.45, dgP);
 
       // ---------- NPC pose: on all fours ----------
       npcHips.position.y = THREE.MathUtils.lerp(npcHips.position.y, 0.477 + dgBreath * 0.25, dgP);
@@ -527,7 +527,7 @@
       npcHips.rotation.y = THREE.MathUtils.lerp(npcHips.rotation.y, 0, dgP);
       npcHips.rotation.z = THREE.MathUtils.lerp(npcHips.rotation.z, 0, dgP);
 
-      npcSpine.rotation.x = THREE.MathUtils.lerp(npcSpine.rotation.x, 1.40 + dgBreath, dgP);
+      npcSpine.rotation.x = THREE.MathUtils.lerp(npcSpine.rotation.x, 1.52 + dgBreath, dgP);
       npcSpine.rotation.y = THREE.MathUtils.lerp(npcSpine.rotation.y, 0, dgP);
       npcSpine.rotation.z = THREE.MathUtils.lerp(npcSpine.rotation.z, 0, dgP);
 
@@ -551,8 +551,8 @@
       npcArmR.shoulder.rotation.y = 0;
       npcArmL.shoulder.rotation.z = THREE.MathUtils.lerp(npcArmL.shoulder.rotation.z, -0.10, dgP);
       npcArmR.shoulder.rotation.z = THREE.MathUtils.lerp(npcArmR.shoulder.rotation.z,  0.10, dgP);
-      npcArmL.elbow.rotation.x = THREE.MathUtils.lerp(npcArmL.elbow.rotation.x, -0.94, dgP);
-      npcArmR.elbow.rotation.x = THREE.MathUtils.lerp(npcArmR.elbow.rotation.x, -0.94, dgP);
+      npcArmL.elbow.rotation.x = THREE.MathUtils.lerp(npcArmL.elbow.rotation.x, -1.12, dgP);
+      npcArmR.elbow.rotation.x = THREE.MathUtils.lerp(npcArmR.elbow.rotation.x, -1.12, dgP);
       npcArmL.elbow.rotation.y = 0;
       npcArmR.elbow.rotation.y = 0;
       npcArmL.elbow.rotation.z = THREE.MathUtils.lerp(npcArmL.elbow.rotation.z, 0, dgP);
