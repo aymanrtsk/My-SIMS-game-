@@ -55,10 +55,13 @@
   let dgLeanShift = 0;
   let dgLeanVel = 0;
   let dgAutoPhase = 0;
-  let dgPrevShift = 0;
-  let dgPrevBump = 0;
-  const dgRebound = { x: 0, v: 0 };
-  const dgPlayerJelly = { x: 0, v: 0 };
+  let dgNpcShift = 0;
+  let dgNpcVel = 0;
+  let dgPrevNpcShift = 0;
+  let dgPrevPitch = 0;
+  const dgNpcPitch = { x: 0, v: 0 };
+  const dgNpcTorso = { x: 0, v: 0 };
+  const dgNpcHead = { x: 0, v: 0 };
   const dgNpcJelly = { x: 0, v: 0 };
   const _dgHipP = new THREE.Vector3();
   const _dgHipN = new THREE.Vector3();
@@ -538,14 +541,6 @@
       }
       dgLeanShift = THREE.MathUtils.clamp(dgLeanShift, -0.10, 0.11);
 
-      // Soft whole-body jiggle on him, driven by the motion
-      const dgShiftDelta = dgLeanShift - dgPrevShift;
-      dgPrevShift = dgLeanShift;
-      dgPlayerJelly.v += (dgShiftDelta * 2.2) * 60;
-      spring(dgPlayerJelly, 0, 70, 4.5, dt);
-      dgPlayerJelly.x = THREE.MathUtils.clamp(dgPlayerJelly.x, -0.40, 0.40);
-      const dgPj = dgPlayerJelly.x * dgP;
-
       // His knees stay planted: hips go forward, thighs tilt, shins stay flat.
       const DG_P_HIP_REST = 0.477;
       const DG_P_LEG_BASE = 0.05;
@@ -554,22 +549,24 @@
         Math.sin(DG_P_LEG_BASE) + dgLeanShift / DG_P_FOLD, -0.9, 0.9)) - DG_P_LEG_BASE;
       const dgHipDrop = DG_P_FOLD * (Math.cos(DG_P_LEG_BASE) - Math.cos(DG_P_LEG_BASE + dgThighAngle));
 
-      // ---------- Player pose: on both knees ----------
+      // ---------- Player pose: only his hips move; chest, head and arms stay still ----------
       hips.position.x = 0;
-      hips.position.y = THREE.MathUtils.lerp(hips.position.y, DG_P_HIP_REST - dgHipDrop + dgBreath * 0.3 + dgPj * 0.004, dgP);
+      hips.position.y = THREE.MathUtils.lerp(hips.position.y, DG_P_HIP_REST - dgHipDrop, dgP);
       hips.position.z = THREE.MathUtils.lerp(hips.position.z, dgLeanShift, dgP);
       hips.rotation.x = THREE.MathUtils.lerp(hips.rotation.x, 0.05, dgP);
       hips.rotation.y = THREE.MathUtils.lerp(hips.rotation.y, 0, dgP);
       hips.rotation.z = THREE.MathUtils.lerp(hips.rotation.z, 0, dgP);
 
-      spine.position.z = 0;
-      spine.rotation.x = THREE.MathUtils.lerp(spine.rotation.x, 0.12 + dgBreath + dgPj * 0.03, dgP);
+      // Move the torso back by the same amount, so only the hips slide.
+      spine.position.z = -dgLeanShift * dgP;
+      spine.position.y = 0.03 + dgHipDrop * dgP - 0.05 * dgLeanShift * dgP;
+      spine.rotation.x = THREE.MathUtils.lerp(spine.rotation.x, 0.12, dgP);
       spine.rotation.y = THREE.MathUtils.lerp(spine.rotation.y, 0, dgP);
       spine.rotation.z = THREE.MathUtils.lerp(spine.rotation.z, 0, dgP);
       spine.scale.set(1, 1, 1);
 
       headGroup.position.x = 0;
-      headGroup.rotation.x = THREE.MathUtils.lerp(headGroup.rotation.x, -0.05 + dgBreath * 0.5 + dgPj * 0.02, dgP);
+      headGroup.rotation.x = THREE.MathUtils.lerp(headGroup.rotation.x, -0.05, dgP);
       headGroup.rotation.y = THREE.MathUtils.lerp(headGroup.rotation.y, 0, dgP);
       headGroup.rotation.z = THREE.MathUtils.lerp(headGroup.rotation.z, 0, dgP);
 
@@ -582,28 +579,40 @@
       legL.ankle.rotation.x = THREE.MathUtils.lerp(legL.ankle.rotation.x, 1.45, dgP);
       legR.ankle.rotation.x = THREE.MathUtils.lerp(legR.ankle.rotation.x, 1.45, dgP);
 
-      // ---------- NPC pose: on all fours ----------
-      npcHips.position.y = THREE.MathUtils.lerp(npcHips.position.y, 0.477 + dgBreath * 0.25, dgP);
-      npcHips.position.z = 0;
-      npcHips.rotation.x = THREE.MathUtils.lerp(npcHips.rotation.x, 0.08, dgP);
+      // ---------- NPC pose: on all fours, hands and knees pinned to the floor ----------
+      // Her pelvis tips forward so the skirt hangs from her waist over her hips.
+      const DG_NPC_TILT = 0.95;
+      const DG_NPC_SPINE_X = 0.65;   // spine bend, so her torso stays flat
+      const DG_NPC_KNEE_Y = 0.0539;  // knee joint height: knees stay on the floor
+      const DG_NPC_KNEE_Z = -0.0770; // knee joint z: knees stay in place
+      const DG_NPC_SHIN = 1.55;      // shin angle: flat on the floor
+      const dgNpcHipRot = DG_NPC_TILT + dgNpcPitch.x;
+      const dgNpcZ = THREE.MathUtils.clamp(dgNpcShift, -0.02, 0.10);
+      const dgKneeDz = THREE.MathUtils.clamp(DG_NPC_KNEE_Z - dgNpcZ, -0.20, 0.20);
+      const dgLegDrop = Math.sqrt(Math.max(0.0001, 0.43 * 0.43 - dgKneeDz * dgKneeDz));
+      const dgThighWorld = Math.atan2(-dgKneeDz, dgLegDrop);
+
+      npcHips.position.y = THREE.MathUtils.lerp(npcHips.position.y, DG_NPC_KNEE_Y + dgLegDrop, dgP);
+      npcHips.position.z = THREE.MathUtils.lerp(npcHips.position.z, dgNpcZ, dgP);
+      npcHips.rotation.x = THREE.MathUtils.lerp(npcHips.rotation.x, dgNpcHipRot, dgP);
       npcHips.rotation.y = THREE.MathUtils.lerp(npcHips.rotation.y, 0, dgP);
       npcHips.rotation.z = THREE.MathUtils.lerp(npcHips.rotation.z, 0, dgP);
 
-      npcSpine.rotation.x = THREE.MathUtils.lerp(npcSpine.rotation.x, 1.52 + dgBreath, dgP);
+      npcSpine.rotation.x = THREE.MathUtils.lerp(npcSpine.rotation.x, DG_NPC_SPINE_X + dgNpcTorso.x + dgBreath, dgP);
       npcSpine.rotation.y = THREE.MathUtils.lerp(npcSpine.rotation.y, 0, dgP);
       npcSpine.rotation.z = THREE.MathUtils.lerp(npcSpine.rotation.z, 0, dgP);
 
       npcHeadGroup.position.x = 0;
-      npcHeadGroup.rotation.x = THREE.MathUtils.lerp(npcHeadGroup.rotation.x, -1.05 + dgBreath, dgP);
+      npcHeadGroup.rotation.x = THREE.MathUtils.lerp(npcHeadGroup.rotation.x, -1.05 + dgNpcHead.x + dgBreath, dgP);
       npcHeadGroup.rotation.y = THREE.MathUtils.lerp(npcHeadGroup.rotation.y, 0, dgP);
       npcHeadGroup.rotation.z = THREE.MathUtils.lerp(npcHeadGroup.rotation.z, 0, dgP);
 
-      npcLegL.hip.rotation.x = THREE.MathUtils.lerp(npcLegL.hip.rotation.x, 0.10, dgP);
-      npcLegR.hip.rotation.x = THREE.MathUtils.lerp(npcLegR.hip.rotation.x, 0.10, dgP);
+      npcLegL.hip.rotation.x = THREE.MathUtils.lerp(npcLegL.hip.rotation.x, dgThighWorld - dgNpcHipRot, dgP);
+      npcLegR.hip.rotation.x = THREE.MathUtils.lerp(npcLegR.hip.rotation.x, dgThighWorld - dgNpcHipRot, dgP);
       npcLegL.hip.rotation.z = THREE.MathUtils.lerp(npcLegL.hip.rotation.z, -0.05, dgP);
       npcLegR.hip.rotation.z = THREE.MathUtils.lerp(npcLegR.hip.rotation.z,  0.05, dgP);
-      npcLegL.knee.rotation.x = THREE.MathUtils.lerp(npcLegL.knee.rotation.x, 1.37, dgP);
-      npcLegR.knee.rotation.x = THREE.MathUtils.lerp(npcLegR.knee.rotation.x, 1.37, dgP);
+      npcLegL.knee.rotation.x = THREE.MathUtils.lerp(npcLegL.knee.rotation.x, DG_NPC_SHIN - dgThighWorld, dgP);
+      npcLegR.knee.rotation.x = THREE.MathUtils.lerp(npcLegR.knee.rotation.x, DG_NPC_SHIN - dgThighWorld, dgP);
       npcLegL.ankle.rotation.x = THREE.MathUtils.lerp(npcLegL.ankle.rotation.x, 1.55, dgP);
       npcLegR.ankle.rotation.x = THREE.MathUtils.lerp(npcLegR.ankle.rotation.x, 1.55, dgP);
 
@@ -624,7 +633,7 @@
       npcArmL.wrist.rotation.z = THREE.MathUtils.lerp(npcArmL.wrist.rotation.z, 0, dgP);
       npcArmR.wrist.rotation.z = THREE.MathUtils.lerp(npcArmR.wrist.rotation.z, 0, dgP);
 
-      // ---------- Two-way contact: his hips push her hips ----------
+      // ---------- Contact: his hips push her hips, and her body reacts by physics ----------
       player.updateMatrixWorld(true);
       npc.updateMatrixWorld(true);
       hips.getWorldPosition(_dgHipP);
@@ -634,34 +643,46 @@
       const dgHipGap = (_dgHipN.x - _dgHipP.x) * _dgFwd.x + (_dgHipN.z - _dgHipP.z) * _dgFwd.z;
       const DG_HIP_SUM = 0.20;
       const dgPen = Math.max(0, DG_HIP_SUM - dgHipGap);
-      if (dgPen > 0 && dgP > 0.5) {
-        dgLeanVel -= dgPen * 220 * dt; // her hips push him back
-      }
+      const dgApproach = Math.max(0, dgLeanVel - dgNpcVel);
 
-      // She dips her chest when he pushes in, then springs back
-      const dgBumpTarget = Math.min(0.22, dgPen * 2.4) * dgP;
-      spring(dgRebound, dgBumpTarget, 140, 14, dt);
-      const dgNb = dgRebound.x;
-      npcSpine.rotation.x += dgNb * 1.0;
-      npcHeadGroup.rotation.x -= dgNb * 0.6;
-      npcHeadGroup.rotation.z += dgNb * 0.10;
+      if (dgP > 0.5) {
+        // She pushes his hips back.
+        if (dgPen > 0) dgLeanVel -= dgPen * 220 * dt;
 
-      // Soft body jiggle on her from the push
-      dgNpcJelly.v += ((dgShiftDelta * 2.2) + (dgNb - dgPrevBump) * 2.0) * 60;
-      dgPrevBump = dgNb;
-      spring(dgNpcJelly, 0, 70, 4.5, dt);
-      dgNpcJelly.x = THREE.MathUtils.clamp(dgNpcJelly.x, -0.40, 0.40);
-      const dgNj = dgNpcJelly.x * dgP;
-      npcSpine.rotation.z += dgNj * 0.04;
-      npcHeadGroup.rotation.y += dgNj * 0.06;
+        // His push on her hips: soft force. Her hips slide forward and spring back.
+        const dgPush = dgPen * 220 + dgApproach * 30;
+        const dgSteps = Math.min(8, Math.max(1, Math.ceil(dt / 0.01)));
+        const dgStepDt = dt / dgSteps;
+        for (let di = 0; di < dgSteps; di++) {
+          dgNpcVel += (dgPush - 85 * dgNpcShift - 9 * dgNpcVel) * dgStepDt;
+          dgNpcShift += dgNpcVel * dgStepDt;
+        }
+        dgNpcShift = THREE.MathUtils.clamp(dgNpcShift, -0.02, 0.10);
 
-      // Extra chest jiggle from the push
-      if (dgPen > 0 && typeof boobStates !== 'undefined') {
-        const dgApproach = Math.max(0, dgLeanVel);
-        const dgFwdAcc = dgApproach * 10 + dgPen * 12;
-        for (const b of boobStates) {
-          b.vel.z -= dgFwdAcc * dt * 0.45 * dgP;
-          b.vel.y += dgApproach * 3.0 * dt * dgP;
+        // Physical reaction: pelvis tips, chest dips, head lags, body jiggles.
+        const dgReact = Math.min(0.20, dgPen * 2.4 + dgApproach * 0.22) * dgP;
+        spring(dgNpcPitch, dgReact * 0.9, 120, 12, dt);
+        spring(dgNpcTorso, dgReact * 0.55, 90, 9, dt);
+        spring(dgNpcHead, -dgReact * 0.5, 80, 8, dt);
+
+        // Soft body jiggle on her from the push.
+        const dgNpcShiftDelta = dgNpcShift - dgPrevNpcShift;
+        dgPrevNpcShift = dgNpcShift;
+        dgNpcJelly.v += ((dgNpcShiftDelta * 2.2) + (dgNpcPitch.x - dgPrevPitch) * 0.6) * 60;
+        dgPrevPitch = dgNpcPitch.x;
+        spring(dgNpcJelly, 0, 70, 4.5, dt);
+        dgNpcJelly.x = THREE.MathUtils.clamp(dgNpcJelly.x, -0.40, 0.40);
+        const dgNj = dgNpcJelly.x * dgP;
+        npcSpine.rotation.z += dgNj * 0.04;
+        npcHeadGroup.rotation.y += dgNj * 0.06;
+
+        // Extra chest jiggle from the push.
+        if (dgPen > 0 && typeof boobStates !== 'undefined') {
+          const dgFwdAcc = dgApproach * 10 + dgPen * 12;
+          for (const b of boobStates) {
+            b.vel.z -= dgFwdAcc * dt * 0.45 * dgP;
+            b.vel.y += dgApproach * 3.0 * dt * dgP;
+          }
         }
       }
 
@@ -694,7 +715,7 @@
       armR.wrist.rotation.z = THREE.MathUtils.lerp(armR.wrist.rotation.z, -0.18, dgP);
 
       blushMat.opacity = Math.max(blushMat.opacity, THREE.MathUtils.lerp(0.26, 0.42, dgP));
-      const dgBumpBlush = Math.min(0.78, 0.48 + dgNb * 1.6 + Math.max(0, dgLeanVel) * 0.10);
+      const dgBumpBlush = Math.min(0.78, 0.48 + dgNpcPitch.x * 1.2 + dgApproach * 0.10);
       npcBlushMat.opacity = Math.max(npcBlushMat.opacity, THREE.MathUtils.lerp(0.30, dgBumpBlush, dgP));
     } else {
       dgHandA.init = false;
@@ -702,12 +723,16 @@
       dgLeanShift = 0;
       dgLeanVel = 0;
       dgAutoPhase = 0;
-      dgPrevShift = 0;
-      dgPrevBump = 0;
-      dgRebound.x = 0;
-      dgRebound.v = 0;
-      dgPlayerJelly.x = 0;
-      dgPlayerJelly.v = 0;
+      dgNpcShift = 0;
+      dgNpcVel = 0;
+      dgPrevNpcShift = 0;
+      dgPrevPitch = 0;
+      dgNpcPitch.x = 0;
+      dgNpcPitch.v = 0;
+      dgNpcTorso.x = 0;
+      dgNpcTorso.v = 0;
+      dgNpcHead.x = 0;
+      dgNpcHead.v = 0;
       dgNpcJelly.x = 0;
       dgNpcJelly.v = 0;
     }
