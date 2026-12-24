@@ -248,7 +248,7 @@ function createFemaleHairGeo2(yCut) {
 
 // ============ NATURAL TEARDROP CHEST GEOMETRY ============
 function createBoobGeo2(side) {
-  const R = 0.088;
+  const R = 0.058;
   const geo = new THREE.SphereGeometry(R, 30, 24);
   const pos = geo.attributes.position;
 
@@ -293,7 +293,7 @@ npc2.rotation.y = -0.9;
 scene.add(npc2);
 
 const npc2Rig = new THREE.Group();
-npc2Rig.scale.setScalar(0.92);
+npc2Rig.scale.setScalar(0.82);
 npc2.add(npc2Rig);
 
 const NPC2_HIP_Y = 0.92;
