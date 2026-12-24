@@ -18,7 +18,7 @@ const npc2BrowMat      = new THREE.MeshStandardMaterial({ color: 0x4a2b19, rough
 const npc2IrisMat      = new THREE.MeshStandardMaterial({ color: 0x3d7d68, roughness: 0.25 });
 const npc2IrisRingMat  = new THREE.MeshStandardMaterial({ color: 0x1a2e26, roughness: 0.30 });
 const npc2HairMat      = new THREE.MeshStandardMaterial({
-  color: 0x7a4226,
+  color: 0xd4b06a,
   roughness: 0.58,
   metalness: 0.0,
   vertexColors: true,

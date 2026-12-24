@@ -11,6 +11,7 @@ let npcSpeedRatio = 0;
 let npcMoveBlend = 0;
 let npcWalkPhase = 0;
 let npcIdlePhase = 0.7;
+let npc2IdlePhase = 0.3;
 let npcBlinkTimer = 1.8;
 let npcBlinkT = 0;
 let npcHeadYaw = 0;
@@ -1517,6 +1518,36 @@ function animate() {
     } else {
       handGripInit = false;
     }
+  }
+
+  // ===================== SECOND NPC INTERACT BUTTON =====================
+  const interactBtn2 = document.getElementById('interactBtn2');
+  if (interactBtn2) {
+    if (typeof npc2 !== 'undefined') {
+      const d2 = Math.hypot(player.position.x - npc2.position.x, player.position.z - npc2.position.z);
+      const anyHug2 = (typeof hugActive !== 'undefined' && hugActive) || (typeof backHugActive !== 'undefined' && backHugActive) || (typeof syncDanceActive !== 'undefined' && syncDanceActive) || (typeof doggyActive !== 'undefined' && doggyActive);
+      const handHolding2 = (typeof handHoldActive !== 'undefined' && handHoldActive);
+      if (!anyHug2 && !handHolding2 && d2 < 2.35) {
+        interactBtn2.classList.add('show');
+      } else {
+        interactBtn2.classList.remove('show');
+      }
+    } else {
+      interactBtn2.classList.remove('show');
+    }
+  }
+
+  // ===================== SECOND NPC IDLE ANIMATION =====================
+  if (typeof npc2Hips !== 'undefined') {
+    npc2IdlePhase += dt * 1.4;
+    const n2Breath = 0.5 + 0.5 * Math.sin(npc2IdlePhase);
+    const n2Sway = Math.sin(npc2IdlePhase * 0.6);
+    npc2Hips.position.y = NPC2_HIP_Y - 0.003 * (0.5 + 0.5 * Math.sin(npc2IdlePhase * 0.8)) + 0.004 * n2Breath;
+    npc2Hips.rotation.z = 0.012 * n2Sway;
+    npc2Spine.rotation.x = 0.02 * n2Breath;
+    npc2Spine.rotation.z = 0.01 * n2Sway;
+    npc2HeadGroup.rotation.y = 0.04 * Math.sin(npc2IdlePhase * 0.3);
+    npc2HeadGroup.rotation.x = 0.01 * n2Breath;
   }
 
   // ===================== SOFT SKIRT + JACKET UPDATE =====================

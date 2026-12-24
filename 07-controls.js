@@ -275,6 +275,25 @@ if (interactBtn) {
   });
 }
 
+const interactBtn2 = document.getElementById('interactBtn2');
+if (interactBtn2) {
+  interactBtn2.addEventListener('pointerdown', stopUIEvent);
+  interactBtn2.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const lunaLines = [
+      "Hi! I'm Luna. Nice to meet you!",
+      "I love your room, it's so cozy.",
+      "Want to hang out?",
+      "Your hair looks great today!"
+    ];
+    if (npcDialogue) {
+      npcDialogue.textContent = lunaLines[Math.floor(Math.random() * lunaLines.length)];
+    }
+    if (typeof npcTalkAnim !== 'undefined') npcTalkAnim = 1.0;
+    interactBtn2.classList.remove('show');
+  });
+}
+
 if (releaseHandBtn) {
   releaseHandBtn.addEventListener('pointerdown', stopUIEvent);
   releaseHandBtn.addEventListener('click', (e) => {
