@@ -645,24 +645,32 @@
       const dgHipGap = (_dgHipN.x - _dgHipP.x) * _dgFwd.x + (_dgHipN.z - _dgHipP.z) * _dgFwd.z;
       const DG_HIP_SUM = 0.20;
       const dgPen = Math.max(0, DG_HIP_SUM - dgHipGap);
-      const dgApproach = Math.max(0, dgLeanVel - dgNpcVel);
+      const dgTouch = dgPen > 0;
+      // Closing speed only counts while the two hips touch.
+      const dgApproach = dgTouch ? Math.max(0, dgLeanVel - dgNpcVel) : 0;
 
       if (dgP > 0.5) {
-        // She pushes his hips back.
-        if (dgPen > 0) dgLeanVel -= dgPen * 220 * dt;
-
-        // His push on her hips: soft force. Her hips slide forward and spring back.
-        const dgPush = dgPen * 220 + dgApproach * 30;
+        // ---- Elastic hip collision (same mechanic as the Sync Dance head bob) ----
+        // She moves only while his hips touch hers. The penetration sets a target;
+        // a soft spring with little damping gives the bounce back.
+        const DG_NPC_K = 90;
+        const DG_NPC_C = 9;
+        const dgNpcTarget = dgTouch
+          ? Math.min(0.10, dgPen * 3.2 + dgApproach * 0.35)
+          : 0;
         const dgSteps = Math.min(8, Math.max(1, Math.ceil(dt / 0.01)));
         const dgStepDt = dt / dgSteps;
         for (let di = 0; di < dgSteps; di++) {
-          dgNpcVel += (dgPush - 85 * dgNpcShift - 9 * dgNpcVel) * dgStepDt;
+          dgNpcVel += (-DG_NPC_K * (dgNpcShift - dgNpcTarget) - DG_NPC_C * dgNpcVel) * dgStepDt;
           dgNpcShift += dgNpcVel * dgStepDt;
         }
         dgNpcShift = THREE.MathUtils.clamp(dgNpcShift, -0.02, 0.10);
 
-        // Physical reaction: pelvis tips, chest dips, head lags, body jiggles.
-        const dgReact = Math.min(0.20, dgPen * 2.4 + dgApproach * 0.22) * dgP;
+        // The touch pushes his hips back too.
+        if (dgTouch) dgLeanVel -= dgPen * 220 * dt;
+
+        // Physical reaction only on contact: pelvis tips, chest dips, head lags.
+        const dgReact = dgTouch ? Math.min(0.20, dgPen * 2.4 + dgApproach * 0.22) * dgP : 0;
         spring(dgNpcPitch, dgReact * 0.9, 120, 12, dt);
         spring(dgNpcTorso, dgReact * 0.55, 90, 9, dt);
         spring(dgNpcHead, -dgReact * 0.5, 80, 8, dt);
@@ -679,7 +687,7 @@
         npcHeadGroup.rotation.y += dgNj * 0.06;
 
         // Extra chest jiggle from the push.
-        if (dgPen > 0 && typeof boobStates !== 'undefined') {
+        if (dgTouch && typeof boobStates !== 'undefined') {
           const dgFwdAcc = dgApproach * 10 + dgPen * 12;
           for (const b of boobStates) {
             b.vel.z -= dgFwdAcc * dt * 0.45 * dgP;
