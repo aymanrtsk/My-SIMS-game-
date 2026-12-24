@@ -1608,14 +1608,14 @@ function animate() {
     // ---- Apply Sync Dance Pose Blend ----
     if (typeof syncDanceBlend !== 'undefined' && syncDanceBlend > 0.001) {
       const _sdNpc = (typeof activeNpc !== 'undefined' && activeNpc === 2) ? npc2 : npc;
-      const _sdNpcHips = (typeof activeNpc !== 'undefined' && activeNpc === 2) ? npc2Hips : _sdNpcHips;
-      const _sdNpcSpine = (typeof activeNpc !== 'undefined' && activeNpc === 2) ? npc2Spine : _sdNpcSpine;
-      const _sdNpcHeadGroup = (typeof activeNpc !== 'undefined' && activeNpc === 2) ? npc2HeadGroup : _sdNpcHeadGroup;
-      const _sdNpcArmL = (typeof activeNpc !== 'undefined' && activeNpc === 2) ? npc2ArmL : _sdNpcArmL;
-      const _sdNpcArmR = (typeof activeNpc !== 'undefined' && activeNpc === 2) ? npc2ArmR : _sdNpcArmR;
-      const _sdNpcLegL = (typeof activeNpc !== 'undefined' && activeNpc === 2) ? npc2LegL : _sdNpcLegL;
-      const _sdNpcLegR = (typeof activeNpc !== 'undefined' && activeNpc === 2) ? npc2LegR : _sdNpcLegR;
-      const _sdNpcBlushMat = (typeof activeNpc !== 'undefined' && activeNpc === 2) ? npc2BlushMat : _sdNpcBlushMat;
+      const _sdNpcHips = (typeof activeNpc !== 'undefined' && activeNpc === 2) ? npc2Hips : npcHips;
+      const _sdNpcSpine = (typeof activeNpc !== 'undefined' && activeNpc === 2) ? npc2Spine : npcSpine;
+      const _sdNpcHeadGroup = (typeof activeNpc !== 'undefined' && activeNpc === 2) ? npc2HeadGroup : npcHeadGroup;
+      const _sdNpcArmL = (typeof activeNpc !== 'undefined' && activeNpc === 2) ? npc2ArmL : npcArmL;
+      const _sdNpcArmR = (typeof activeNpc !== 'undefined' && activeNpc === 2) ? npc2ArmR : npcArmR;
+      const _sdNpcLegL = (typeof activeNpc !== 'undefined' && activeNpc === 2) ? npc2LegL : npcLegL;
+      const _sdNpcLegR = (typeof activeNpc !== 'undefined' && activeNpc === 2) ? npc2LegR : npcLegR;
+      const _sdNpcBlushMat = (typeof activeNpc !== 'undefined' && activeNpc === 2) ? npc2BlushMat : npcBlushMat;
       const syncP = syncDanceBlend;
       const syncSway = Math.sin(syncDanceTime * 1.8) * 0.006 * syncP;
       const syncBreath = Math.sin(syncDanceTime * 2.2) * 0.01 * syncP;
