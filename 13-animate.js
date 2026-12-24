@@ -126,6 +126,7 @@ function animate() {
     window.Ragdoll.update(dt);
     if (window.Ragdoll.playerActive && window.Ragdoll.playerActive()) {
       if (window.updateNpcSkirt) window.updateNpcSkirt(dt);
+      if (window.updateNpc2Skirt) window.updateNpc2Skirt(dt);
       if (window.updatePlayerJacket) window.updatePlayerJacket(dt);
       camLookTarget.set(player.position.x, 1.02, player.position.z);
       camLook.lerp(camLookTarget, 1 - Math.exp(-dt * 7));
@@ -218,6 +219,29 @@ function animate() {
       const lz = px * sy + pz * cy;
       npcPush.leanZ.v -= lx * 30;
       npcPush.leanX.v += lz * 30;
+    }
+  }
+
+  // Player-NPC2 (Luna) collision
+  if (typeof npc2 !== 'undefined' && !anyHug) {
+    const cdx2 = player.position.x - npc2.position.x;
+    const cdz2 = player.position.z - npc2.position.z;
+    const cd2 = Math.hypot(cdx2, cdz2);
+    const minD2 = 0.38;
+    if (cd2 < minD2 && cd2 > 0.0001) {
+      const nx = cdx2 / cd2, nz = cdz2 / cd2;
+      const overlap = minD2 - cd2;
+
+      player.position.x += nx * overlap * 0.35;
+      player.position.z += nz * overlap * 0.35;
+
+      const px = -nx * overlap * 0.65;
+      const pz = -nz * overlap * 0.65;
+      npc2.position.x += px;
+      npc2.position.z += pz;
+
+      npc2Push.slideX += px * 14;
+      npc2Push.slideZ += pz * 14;
     }
   }
 
@@ -1952,6 +1976,7 @@ function animate() {
 
   // ===================== SOFT SKIRT + JACKET UPDATE =====================
   if (window.updateNpcSkirt) window.updateNpcSkirt(dt);
+  if (window.updateNpc2Skirt) window.updateNpc2Skirt(dt);
   if (window.updatePlayerJacket) window.updatePlayerJacket(dt);
 
   // ===================== CAMERA FOLLOW =====================
