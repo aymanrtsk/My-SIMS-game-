@@ -89,21 +89,23 @@ function startBackHug() {
   npcPanelOpen = false;
   if (npcPanel) npcPanel.classList.remove('open');
   if (interactBtn) interactBtn.classList.remove('show');
+  if (interactBtn2) interactBtn2.classList.remove('show');
 
-  let dx = npc.position.x - player.position.x;
-  let dz = npc.position.z - player.position.z;
+  const _bhNpc = (activeNpc === 2) ? npc2 : npc;
+  let dx = _bhNpc.position.x - player.position.x;
+  let dz = _bhNpc.position.z - player.position.z;
   let dist = Math.hypot(dx, dz);
   if (dist < 0.05) {
-    dx = Math.sin(npc.rotation.y);
-    dz = Math.cos(npc.rotation.y);
+    dx = Math.sin(_bhNpc.rotation.y);
+    dz = Math.cos(_bhNpc.rotation.y);
     dist = 1;
   }
   const dirX = dx / dist;
   const dirZ = dz / dist;
   const pairLimit = LIMIT - 0.15;
 
-  bhTargetNX = THREE.MathUtils.clamp(npc.position.x, -pairLimit, pairLimit);
-  bhTargetNZ = THREE.MathUtils.clamp(npc.position.z, -pairLimit, pairLimit);
+  bhTargetNX = THREE.MathUtils.clamp(_bhNpc.position.x, -pairLimit, pairLimit);
+  bhTargetNZ = THREE.MathUtils.clamp(_bhNpc.position.z, -pairLimit, pairLimit);
   bhTargetNYaw = Math.atan2(dirX, dirZ);
 
   bhTargetPX = THREE.MathUtils.clamp(bhTargetNX - dirX * 0.205, -pairLimit, pairLimit);
@@ -113,12 +115,12 @@ function startBackHug() {
   bhStartPX = player.position.x;
   bhStartPZ = player.position.z;
   bhStartPYaw = player.rotation.y;
-  bhStartNX = npc.position.x;
-  bhStartNZ = npc.position.z;
-  bhStartNYaw = npc.rotation.y;
+  bhStartNX = _bhNpc.position.x;
+  bhStartNZ = _bhNpc.position.z;
+  bhStartNYaw = _bhNpc.rotation.y;
 
   velX = 0; velZ = 0;
-  npcVelX = 0; npcVelZ = 0;
+  if (activeNpc === 2) { npc2VelX = 0; npc2VelZ = 0; } else { npcVelX = 0; npcVelZ = 0; }
   stick.x = 0; stick.y = 0;
 
   backHugActive = true;
@@ -126,7 +128,8 @@ function startBackHug() {
   backHugBlend = 0;
 
   if (npcDialogue) npcDialogue.textContent = "Oh! A hug from behind? Hehe~";
-  npcTalkAnim = 1.0;
+  if (activeNpc === 2) { if (typeof npc2TalkAnim !== 'undefined') npc2TalkAnim = 1.0; }
+  else npcTalkAnim = 1.0;
 
   clearTimeout(window._bhTimer);
   window._bhTimer = setTimeout(() => {
@@ -144,7 +147,9 @@ function startSyncDance() {
   npcPanelOpen = false;
   if (npcPanel) npcPanel.classList.remove('open');
   if (interactBtn) interactBtn.classList.remove('show');
+  if (interactBtn2) interactBtn2.classList.remove('show');
 
+  const _syncNpc = (activeNpc === 2) ? npc2 : npc;
   const pFwdX = Math.sin(player.rotation.y);
   const pFwdZ = Math.cos(player.rotation.y);
   const pairLimit = LIMIT - 0.15;
@@ -154,12 +159,12 @@ function startSyncDance() {
   syncTargetNZ = THREE.MathUtils.clamp(player.position.z + pFwdZ * standDist, -pairLimit, pairLimit);
   syncTargetNYaw = Math.atan2(-pFwdX, -pFwdZ);
 
-  syncStartNX = npc.position.x;
-  syncStartNZ = npc.position.z;
-  syncStartNYaw = npc.rotation.y;
+  syncStartNX = _syncNpc.position.x;
+  syncStartNZ = _syncNpc.position.z;
+  syncStartNYaw = _syncNpc.rotation.y;
 
   velX = 0; velZ = 0;
-  npcVelX = 0; npcVelZ = 0;
+  if (activeNpc === 2) { npc2VelX = 0; npc2VelZ = 0; } else { npcVelX = 0; npcVelZ = 0; }
   stick.x = 0; stick.y = 0;
 
   syncDanceActive = true;
@@ -168,7 +173,8 @@ function startSyncDance() {
   syncDanceClosing = false;
 
   if (npcDialogue) npcDialogue.textContent = "Here we go~";
-  npcTalkAnim = 1.0;
+  if (activeNpc === 2) { if (typeof npc2TalkAnim !== 'undefined') npc2TalkAnim = 1.0; }
+  else npcTalkAnim = 1.0;
 }
 
 function endSyncDance() {
@@ -186,13 +192,15 @@ function startDoggy() {
   npcPanelOpen = false;
   if (npcPanel) npcPanel.classList.remove('open');
   if (interactBtn) interactBtn.classList.remove('show');
+  if (interactBtn2) interactBtn2.classList.remove('show');
 
-  let dx = npc.position.x - player.position.x;
-  let dz = npc.position.z - player.position.z;
+  const _dgNpc = (activeNpc === 2) ? npc2 : npc;
+  let dx = _dgNpc.position.x - player.position.x;
+  let dz = _dgNpc.position.z - player.position.z;
   let dist = Math.hypot(dx, dz);
   if (dist < 0.05) {
-    dx = Math.sin(npc.rotation.y);
-    dz = Math.cos(npc.rotation.y);
+    dx = Math.sin(_dgNpc.rotation.y);
+    dz = Math.cos(_dgNpc.rotation.y);
     dist = 1;
   }
   const dirX = dx / dist;
@@ -200,7 +208,7 @@ function startDoggy() {
   const pairLimit = LIMIT - 0.15;
   const gap = 0.25; // his pelvis sits right behind her hips
 
-  doggyTargetNX = THREE.MathUtils.clamp(npc.position.x, -pairLimit, pairLimit);
+  doggyTargetNX = THREE.MathUtils.clamp(_dgNpc.position.x, -pairLimit, pairLimit);
   doggyTargetNZ = THREE.MathUtils.clamp(npc.position.z, -pairLimit, pairLimit);
   doggyTargetNYaw = Math.atan2(dirX, dirZ);
 
@@ -211,12 +219,12 @@ function startDoggy() {
   doggyStartPX = player.position.x;
   doggyStartPZ = player.position.z;
   doggyStartPYaw = player.rotation.y;
-  doggyStartNX = npc.position.x;
-  doggyStartNZ = npc.position.z;
-  doggyStartNYaw = npc.rotation.y;
+  doggyStartNX = _dgNpc.position.x;
+  doggyStartNZ = _dgNpc.position.z;
+  doggyStartNYaw = _dgNpc.rotation.y;
 
   velX = 0; velZ = 0;
-  npcVelX = 0; npcVelZ = 0;
+  if (activeNpc === 2) { npc2VelX = 0; npc2VelZ = 0; } else { npcVelX = 0; npcVelZ = 0; }
   stick.x = 0; stick.y = 0;
 
   doggyActive = true;
@@ -225,7 +233,8 @@ function startDoggy() {
   doggyClosing = false;
 
   if (npcDialogue) npcDialogue.textContent = "Okay... I'm ready~";
-  npcTalkAnim = 1.0;
+  if (activeNpc === 2) { if (typeof npc2TalkAnim !== 'undefined') npc2TalkAnim = 1.0; }
+  else npcTalkAnim = 1.0;
 }
 
 function endDoggy() {

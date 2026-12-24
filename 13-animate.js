@@ -591,9 +591,10 @@ function animate() {
     player.position.z = THREE.MathUtils.lerp(bhStartPZ, closePZ, bhAlignT);
     player.rotation.y = lerpAngle(bhStartPYaw, bhTargetPYaw, bhAlignT);
 
-    npc.position.x = THREE.MathUtils.lerp(bhStartNX, bhTargetNX, bhAlignT);
-    npc.position.z = THREE.MathUtils.lerp(bhStartNZ, bhTargetNZ, bhAlignT);
-    npc.rotation.y = lerpAngle(bhStartNYaw, bhTargetNYaw, bhAlignT);
+    const _bhNpc = (typeof activeNpc !== 'undefined' && activeNpc === 2) ? npc2 : npc;
+    _bhNpc.position.x = THREE.MathUtils.lerp(bhStartNX, bhTargetNX, bhAlignT);
+    _bhNpc.position.z = THREE.MathUtils.lerp(bhStartNZ, bhTargetNZ, bhAlignT);
+    _bhNpc.rotation.y = lerpAngle(bhStartNYaw, bhTargetNYaw, bhAlignT);
 
     const bhIn  = smoothstep(0.45, 1.15, backHugTime);
     const bhOut = 1 - smoothstep(3.85, 4.65, backHugTime);
@@ -610,10 +611,11 @@ function animate() {
   if (typeof syncDanceActive !== 'undefined' && syncDanceActive) {
     syncDanceTime += dt;
 
+    const _syncNpc = (typeof activeNpc !== 'undefined' && activeNpc === 2) ? npc2 : npc;
     const syncAlignT = smoothstep(0.0, 0.55, syncDanceTime);
-    npc.position.x = THREE.MathUtils.lerp(syncStartNX, syncTargetNX, syncAlignT);
-    npc.position.z = THREE.MathUtils.lerp(syncStartNZ, syncTargetNZ, syncAlignT);
-    npc.rotation.y = lerpAngle(syncStartNYaw, syncTargetNYaw, syncAlignT);
+    _syncNpc.position.x = THREE.MathUtils.lerp(syncStartNX, syncTargetNX, syncAlignT);
+    _syncNpc.position.z = THREE.MathUtils.lerp(syncStartNZ, syncTargetNZ, syncAlignT);
+    _syncNpc.rotation.y = lerpAngle(syncStartNYaw, syncTargetNYaw, syncAlignT);
 
     const sbIn = smoothstep(0.35, 1.1, syncDanceTime);
     const closing = (typeof syncDanceClosing !== 'undefined' && syncDanceClosing);
@@ -637,9 +639,10 @@ function animate() {
     player.position.z = THREE.MathUtils.lerp(doggyStartPZ, doggyTargetPZ, dgAlignT);
     player.rotation.y = lerpAngle(doggyStartPYaw, doggyTargetPYaw, dgAlignT);
 
-    npc.position.x = THREE.MathUtils.lerp(doggyStartNX, doggyTargetNX, dgAlignT);
-    npc.position.z = THREE.MathUtils.lerp(doggyStartNZ, doggyTargetNZ, dgAlignT);
-    npc.rotation.y = lerpAngle(doggyStartNYaw, doggyTargetNYaw, dgAlignT);
+    const _dgNpc = (typeof activeNpc !== 'undefined' && activeNpc === 2) ? npc2 : npc;
+    _dgNpc.position.x = THREE.MathUtils.lerp(doggyStartNX, doggyTargetNX, dgAlignT);
+    _dgNpc.position.z = THREE.MathUtils.lerp(doggyStartNZ, doggyTargetNZ, dgAlignT);
+    _dgNpc.rotation.y = lerpAngle(doggyStartNYaw, doggyTargetNYaw, dgAlignT);
 
     const dgIn = smoothstep(0.35, 1.15, doggyTime);
     const dgClosing = (typeof doggyClosing !== 'undefined' && doggyClosing);
@@ -1604,6 +1607,15 @@ function animate() {
 
     // ---- Apply Sync Dance Pose Blend ----
     if (typeof syncDanceBlend !== 'undefined' && syncDanceBlend > 0.001) {
+      const _sdNpc = (typeof activeNpc !== 'undefined' && activeNpc === 2) ? npc2 : npc;
+      const _sdNpcHips = (typeof activeNpc !== 'undefined' && activeNpc === 2) ? npc2Hips : _sdNpcHips;
+      const _sdNpcSpine = (typeof activeNpc !== 'undefined' && activeNpc === 2) ? npc2Spine : _sdNpcSpine;
+      const _sdNpcHeadGroup = (typeof activeNpc !== 'undefined' && activeNpc === 2) ? npc2HeadGroup : _sdNpcHeadGroup;
+      const _sdNpcArmL = (typeof activeNpc !== 'undefined' && activeNpc === 2) ? npc2ArmL : _sdNpcArmL;
+      const _sdNpcArmR = (typeof activeNpc !== 'undefined' && activeNpc === 2) ? npc2ArmR : _sdNpcArmR;
+      const _sdNpcLegL = (typeof activeNpc !== 'undefined' && activeNpc === 2) ? npc2LegL : _sdNpcLegL;
+      const _sdNpcLegR = (typeof activeNpc !== 'undefined' && activeNpc === 2) ? npc2LegR : _sdNpcLegR;
+      const _sdNpcBlushMat = (typeof activeNpc !== 'undefined' && activeNpc === 2) ? npc2BlushMat : _sdNpcBlushMat;
       const syncP = syncDanceBlend;
       const syncSway = Math.sin(syncDanceTime * 1.8) * 0.006 * syncP;
       const syncBreath = Math.sin(syncDanceTime * 2.2) * 0.01 * syncP;
@@ -1675,49 +1687,49 @@ function animate() {
 
       // Sit back on heels — hips low, bottom resting on heels/ankles
       const kneeHipY = 0.26;
-      npcHips.position.y = THREE.MathUtils.lerp(npcHips.position.y, kneeHipY + sj * 0.018, syncP);
-      npcHips.position.z = THREE.MathUtils.lerp(npcHips.position.z, -0.15 + sj * 0.04, syncP);
-      npcHips.rotation.x = THREE.MathUtils.lerp(npcHips.rotation.x, -0.06 + sj * 0.09, syncP);
-      npcHips.rotation.y = THREE.MathUtils.lerp(npcHips.rotation.y, 0, syncP);
-      npcHips.rotation.z = THREE.MathUtils.lerp(npcHips.rotation.z, syncSway * 0.3, syncP);
+      _sdNpcHips.position.y = THREE.MathUtils.lerp(_sdNpcHips.position.y, kneeHipY + sj * 0.018, syncP);
+      _sdNpcHips.position.z = THREE.MathUtils.lerp(_sdNpcHips.position.z, -0.15 + sj * 0.04, syncP);
+      _sdNpcHips.rotation.x = THREE.MathUtils.lerp(_sdNpcHips.rotation.x, -0.06 + sj * 0.09, syncP);
+      _sdNpcHips.rotation.y = THREE.MathUtils.lerp(_sdNpcHips.rotation.y, 0, syncP);
+      _sdNpcHips.rotation.z = THREE.MathUtils.lerp(_sdNpcHips.rotation.z, syncSway * 0.3, syncP);
 
-      npcLegL.hip.rotation.x = THREE.MathUtils.lerp(npcLegL.hip.rotation.x, -1.05 + sj * 0.07, syncP);
-      npcLegR.hip.rotation.x = THREE.MathUtils.lerp(npcLegR.hip.rotation.x, -1.05 + sj * 0.07, syncP);
-      npcLegL.hip.rotation.z = THREE.MathUtils.lerp(npcLegL.hip.rotation.z, -0.06, syncP);
-      npcLegR.hip.rotation.z = THREE.MathUtils.lerp(npcLegR.hip.rotation.z, 0.06, syncP);
+      _sdNpcLegL.hip.rotation.x = THREE.MathUtils.lerp(_sdNpcLegL.hip.rotation.x, -1.05 + sj * 0.07, syncP);
+      _sdNpcLegR.hip.rotation.x = THREE.MathUtils.lerp(_sdNpcLegR.hip.rotation.x, -1.05 + sj * 0.07, syncP);
+      _sdNpcLegL.hip.rotation.z = THREE.MathUtils.lerp(_sdNpcLegL.hip.rotation.z, -0.06, syncP);
+      _sdNpcLegR.hip.rotation.z = THREE.MathUtils.lerp(_sdNpcLegR.hip.rotation.z, 0.06, syncP);
 
-      npcLegL.knee.rotation.x = THREE.MathUtils.lerp(npcLegL.knee.rotation.x, 2.62 - sj * 0.14, syncP);
-      npcLegR.knee.rotation.x = THREE.MathUtils.lerp(npcLegR.knee.rotation.x, 2.62 - sj * 0.14, syncP);
+      _sdNpcLegL.knee.rotation.x = THREE.MathUtils.lerp(_sdNpcLegL.knee.rotation.x, 2.62 - sj * 0.14, syncP);
+      _sdNpcLegR.knee.rotation.x = THREE.MathUtils.lerp(_sdNpcLegR.knee.rotation.x, 2.62 - sj * 0.14, syncP);
 
-      npcLegL.ankle.rotation.x = THREE.MathUtils.lerp(npcLegL.ankle.rotation.x, 1.55 + sj * 0.06, syncP);
-      npcLegR.ankle.rotation.x = THREE.MathUtils.lerp(npcLegR.ankle.rotation.x, 1.55 + sj * 0.06, syncP);
+      _sdNpcLegL.ankle.rotation.x = THREE.MathUtils.lerp(_sdNpcLegL.ankle.rotation.x, 1.55 + sj * 0.06, syncP);
+      _sdNpcLegR.ankle.rotation.x = THREE.MathUtils.lerp(_sdNpcLegR.ankle.rotation.x, 1.55 + sj * 0.06, syncP);
 
       // Torso slightly forward to keep hands on player's hips
-      npcSpine.rotation.x = THREE.MathUtils.lerp(npcSpine.rotation.x, 0.45 + syncBreath + sj * 0.05, syncP);
-      npcSpine.rotation.y = THREE.MathUtils.lerp(npcSpine.rotation.y, 0, syncP);
-      npcSpine.rotation.z = THREE.MathUtils.lerp(npcSpine.rotation.z, syncSway + sj * 0.03, syncP);
+      _sdNpcSpine.rotation.x = THREE.MathUtils.lerp(_sdNpcSpine.rotation.x, 0.45 + syncBreath + sj * 0.05, syncP);
+      _sdNpcSpine.rotation.y = THREE.MathUtils.lerp(_sdNpcSpine.rotation.y, 0, syncP);
+      _sdNpcSpine.rotation.z = THREE.MathUtils.lerp(_sdNpcSpine.rotation.z, syncSway + sj * 0.03, syncP);
 
       // Head looks up toward player
-      npcHeadGroup.position.x = 0;
-      npcHeadGroup.rotation.x = THREE.MathUtils.lerp(npcHeadGroup.rotation.x, -0.62 + syncBreath * 2.0, syncP);
-      npcHeadGroup.rotation.y = THREE.MathUtils.lerp(npcHeadGroup.rotation.y, 0.05 * Math.sin(syncDanceTime * 1.2), syncP);
-      npcHeadGroup.rotation.z = THREE.MathUtils.lerp(npcHeadGroup.rotation.z, 0.06 + sj * 0.04, syncP);
+      _sdNpcHeadGroup.position.x = 0;
+      _sdNpcHeadGroup.rotation.x = THREE.MathUtils.lerp(_sdNpcHeadGroup.rotation.x, -0.62 + syncBreath * 2.0, syncP);
+      _sdNpcHeadGroup.rotation.y = THREE.MathUtils.lerp(_sdNpcHeadGroup.rotation.y, 0.05 * Math.sin(syncDanceTime * 1.2), syncP);
+      _sdNpcHeadGroup.rotation.z = THREE.MathUtils.lerp(_sdNpcHeadGroup.rotation.z, 0.06 + sj * 0.04, syncP);
 
       // Apply the auto beat bob to her spine and head
       if (syncAutoOn) {
-        npcSpine.rotation.x += spineBob * syncP;
-        npcHeadGroup.rotation.x -= spineBob * 0.92 * syncP;
+        _sdNpcSpine.rotation.x += spineBob * syncP;
+        _sdNpcHeadGroup.rotation.x -= spineBob * 0.92 * syncP;
       }
 
       // ---- Two-way physics: her head and his hips push each other ----
       player.updateMatrixWorld(true);
-      npc.updateMatrixWorld(true);
+      _sdNpc.updateMatrixWorld(true);
 
       const pFwdX2 = Math.sin(player.rotation.y);
       const pFwdZ2 = Math.cos(player.rotation.y);
 
       // Her head center (includes her head bob) and his hip center (includes the slider)
-      npcHeadGroup.getWorldPosition(_syncFront);
+      _sdNpcHeadGroup.getWorldPosition(_syncFront);
       hips.getWorldPosition(_syncTarget);
 
       // Distance along his forward axis between his hip center and her head center
@@ -1745,15 +1757,15 @@ function animate() {
       }
 
       const syncReboundAmt = syncRebound.x * syncP;
-      npcSpine.rotation.x -= syncReboundAmt * 0.55;
-      npcSpine.rotation.z += syncReboundAmt * 0.12;
-      npcHeadGroup.rotation.x -= syncReboundAmt * 0.50;
-      npcHeadGroup.rotation.y += syncReboundAmt * 0.25;
-      npcHeadGroup.rotation.z += syncReboundAmt * 0.20;
+      _sdNpcSpine.rotation.x -= syncReboundAmt * 0.55;
+      _sdNpcSpine.rotation.z += syncReboundAmt * 0.12;
+      _sdNpcHeadGroup.rotation.x -= syncReboundAmt * 0.50;
+      _sdNpcHeadGroup.rotation.y += syncReboundAmt * 0.25;
+      _sdNpcHeadGroup.rotation.z += syncReboundAmt * 0.20;
 
       // Hands on player's hips (NPC)
       player.updateMatrixWorld(true);
-      npc.updateMatrixWorld(true);
+      _sdNpc.updateMatrixWorld(true);
 
       const syncGrabX = 0.16;
       const syncGrabY = -0.03;
@@ -1762,23 +1774,23 @@ function animate() {
       hips.localToWorld(_hhTargetP.set( syncGrabX, syncGrabY, syncGrabZ));
       hips.localToWorld(_hhTargetN.set(-syncGrabX, syncGrabY, syncGrabZ));
 
-      npc.getWorldQuaternion(_hhNpcQ);
+      _sdNpc.getWorldQuaternion(_hhNpcQ);
       _hhPoleP.set(-1, -0.55, -0.35).applyQuaternion(_hhNpcQ).normalize();
       _hhPoleN.set( 1, -0.55, -0.35).applyQuaternion(_hhNpcQ).normalize();
 
-      solveArmIK(npcArmL.shoulder, npcArmL.elbow, _hhTargetP, syncP, _hhPoleP, NPC_HAND_L1, NPC_HAND_L2);
-      solveArmIK(npcArmR.shoulder, npcArmR.elbow, _hhTargetN, syncP, _hhPoleN, NPC_HAND_L1, NPC_HAND_L2);
+      solveArmIK(_sdNpcArmL.shoulder, _sdNpcArmL.elbow, _hhTargetP, syncP, _hhPoleP, NPC_HAND_L1, NPC_HAND_L2);
+      solveArmIK(_sdNpcArmR.shoulder, _sdNpcArmR.elbow, _hhTargetN, syncP, _hhPoleN, NPC_HAND_L1, NPC_HAND_L2);
 
-      npcArmL.wrist.rotation.x = THREE.MathUtils.lerp(npcArmL.wrist.rotation.x, 0.10, syncP);
-      npcArmR.wrist.rotation.x = THREE.MathUtils.lerp(npcArmR.wrist.rotation.x, 0.10, syncP);
+      _sdNpcArmL.wrist.rotation.x = THREE.MathUtils.lerp(_sdNpcArmL.wrist.rotation.x, 0.10, syncP);
+      _sdNpcArmR.wrist.rotation.x = THREE.MathUtils.lerp(_sdNpcArmR.wrist.rotation.x, 0.10, syncP);
 
       // ---- Player hands on NPC head (stays locked while she bobs/rebounds) ----
-      npc.updateMatrixWorld(true);
+      _sdNpc.updateMatrixWorld(true);
       player.getWorldQuaternion(_hhCharQ);
 
       // NPC faces the player (180°), so her +x is the player's left.
-      npcHeadGroup.localToWorld(_hhTargetP.set( 0.095, 0.170, 0.015));
-      npcHeadGroup.localToWorld(_hhTargetN.set(-0.095, 0.170, 0.015));
+      _sdNpcHeadGroup.localToWorld(_hhTargetP.set( 0.095, 0.170, 0.015));
+      _sdNpcHeadGroup.localToWorld(_hhTargetN.set(-0.095, 0.170, 0.015));
 
       _hhPoleP.set(-1, -0.65, -0.15).applyQuaternion(_hhCharQ).normalize();
       _hhPoleN.set( 1, -0.65, -0.15).applyQuaternion(_hhCharQ).normalize();
@@ -1791,7 +1803,7 @@ function animate() {
       armL.wrist.rotation.z = THREE.MathUtils.lerp(armL.wrist.rotation.z,  0.16, syncP);
       armR.wrist.rotation.z = THREE.MathUtils.lerp(armR.wrist.rotation.z, -0.16, syncP);
 
-      npcBlushMat.opacity = Math.max(npcBlushMat.opacity, THREE.MathUtils.lerp(0.30, 0.45, syncP));
+      _sdNpcBlushMat.opacity = Math.max(_sdNpcBlushMat.opacity, THREE.MathUtils.lerp(0.30, 0.45, syncP));
     }
 
     npcBlinkTimer -= dt;
