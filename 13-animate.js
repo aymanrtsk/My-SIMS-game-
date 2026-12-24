@@ -308,10 +308,14 @@ function animate() {
   const pStride = Math.pow(amp, 0.55);
 
   // Gait timing matched to real ground speed so planted feet do not slide.
+  // Slow walking gets longer steps at a calmer pace, not tiny quick shuffles.
   const gaitDuty = THREE.MathUtils.lerp(0.62, 0.42, speedRatio);
-  const gaitReach = 0.16 * Math.sqrt(Math.max(0, speed));
+  const gaitStepRate = 1.0 + 0.85 * Math.min(Math.max(0, speed), 1.5);
+  const gaitReach = Math.min(0.32, Math.max(0, speed) * gaitDuty / gaitStepRate);
   let gaitCadence = 1.0;
   if (gaitReach > 0.001) gaitCadence = Math.max(1.0, speed * gaitDuty * Math.PI / gaitReach);
+  const gaitDrop = 0.84 - Math.sqrt(Math.max(0, 0.836 * 0.836 - gaitReach * gaitReach));
+  const gaitStyle = Math.min(1, gaitReach / 0.24);
   walkPhase += dt * Math.min(gaitCadence, 26);
   idlePhase += dt * 1.6;
 
@@ -348,7 +352,7 @@ function animate() {
   const stepBob = Math.cos(2 * walkPhase);
   const stepBobLag = Math.cos(2 * walkPhase + 0.5);
   hips.position.x = 0.016 * pStride * sw;
-  hips.position.y = HIP_Y - 0.004 * idleW - 0.065 * pStride - 0.014 * pStride * stepBob - pTurnCrouch - 0.030 * brk;
+  hips.position.y = HIP_Y - 0.004 * idleW - gaitDrop - 0.014 * pStride * stepBob - pTurnCrouch - 0.030 * brk;
   hips.rotation.x = 0;
   hips.rotation.y = 0.09 * pStride * sw;
   hips.rotation.z = 0.012 * pStride * cw + 0.012 * idleW * Math.sin(idlePhase * 0.6);
@@ -408,9 +412,9 @@ function animate() {
 
   // ---- Player legs: feet planted on the ground, no sliding ----
   const legHipsY = hips.position.y;
-  const gaitLiftH = (0.06 + 0.10 * speedRatio) * pStride;
-  const gaitR = gaitTarget(walkPhase, gaitDuty, gaitReach, gaitLiftH, pStride);
-  const gaitL = gaitTarget(walkPhase + Math.PI, gaitDuty, gaitReach, gaitLiftH, pStride);
+  const gaitLiftH = gaitStyle * (0.04 + 0.05 * Math.sqrt(Math.max(0, speed)) + 0.012 * Math.max(0, speed));
+  const gaitR = gaitTarget(walkPhase, gaitDuty, gaitReach, gaitLiftH, gaitStyle);
+  const gaitL = gaitTarget(walkPhase + Math.PI, gaitDuty, gaitReach, gaitLiftH, gaitStyle);
   poseLegIK(legR, gaitR.z, gaitR.lift, gaitR.pitch, legHipsY);
   poseLegIK(legL, gaitL.z, gaitL.lift, gaitL.pitch, legHipsY);
   legL.hip.rotation.z = -0.03 - 0.03 * brk;
