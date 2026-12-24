@@ -77,7 +77,7 @@
   const BONE_DEFS = {
     hips:   { mass: 16,   boxes: [[0.14, 0.11, 0.11, 0, 0.02, 0]] },
     spine:  { mass: 24,   boxes: [[0.15, 0.22, 0.11, 0, 0.25, 0]] },
-    head:   { mass: 14,   boxes: [[0.15, 0.16, 0.15, 0, 0.02, 0]] },
+    head:   { mass: 6,    boxes: [[0.15, 0.16, 0.15, 0, 0.02, 0]] },
     legL:   { mass: 6,    boxes: [[0.07, 0.22, 0.07, 0, -0.22, 0]] },
     legR:   { mass: 6,    boxes: [[0.07, 0.22, 0.07, 0, -0.22, 0]] },
     kneeL:  { mass: 3.0,  boxes: [[0.06, 0.20, 0.06, 0, -0.20, 0]] },
@@ -93,7 +93,7 @@
     { a:'hips',  b:'spine',  pa:[0,0.03,0],      pb:[0,0,0], type:'cone',
       axisA:[0,1,0],  axisB:[0,1,0],  angle:0.90, twist:0.50, maxForce: 9e4 },
     { a:'spine', b:'head',   pa:[0,0.695,0],     pb:[0,0,0], type:'cone',
-      axisA:[0,1,0],  axisB:[0,1,0],  angle:1.00, twist:0.60, maxForce: 2.5e4 },
+      axisA:[0,1,0],  axisB:[0,1,0],  angle:0.80, twist:0.50, maxForce: 6e4 },
     { a:'hips',  b:'legL',   pa:[-0.085,0,0],    pb:[0,0,0], type:'cone',
       axisA:[0,-1,0], axisB:[0,-1,0], angle:1.40, twist:0.50, maxForce: 7e4 },
     { a:'hips',  b:'legR',   pa:[ 0.085,0,0],    pb:[0,0,0], type:'cone',
