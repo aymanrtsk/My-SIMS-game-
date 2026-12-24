@@ -137,6 +137,7 @@ function animate() {
   }
 
   const npcInRagdoll = !!(window.Ragdoll && window.Ragdoll.npcActive && window.Ragdoll.npcActive());
+  const npc2InRagdoll = !!(window.Ragdoll && window.Ragdoll.npcActive && window.Ragdoll.npcActive() && window.Ragdoll.npcIsLuna && window.Ragdoll.npcIsLuna());
   const anyHug = (typeof hugActive !== 'undefined' && hugActive)
               || (typeof backHugActive !== 'undefined' && backHugActive)
               || (typeof syncDanceActive !== 'undefined' && syncDanceActive)
@@ -1205,7 +1206,7 @@ function animate() {
       npcHips.position.y -= s * 0.02;
     }
 
-  if (typeof npc2 !== 'undefined' && typeof npc2Hips !== 'undefined') {
+  if (typeof npc2 !== 'undefined' && typeof npc2Hips !== 'undefined' && !npc2InRagdoll) {
 
 
     const dxP = player.position.x - npc2.position.x;
