@@ -307,14 +307,15 @@ function animate() {
   const playerIdleBend = 0.20 * idleW;
   const stepBob = Math.cos(2 * walkPhase);
   const stepBobLag = Math.cos(2 * walkPhase + 0.5);
-  hips.position.x = 0.022 * pStride * sw;
+  hips.position.x = 0.006 * pStride * sw;
   hips.position.y = HIP_Y - 0.004 * idleW + 0.022 * pStride * stepBob - pTurnCrouch - 0.030 * brk;
   hips.rotation.x = -0.035 * brk;
-  hips.rotation.y = 0.14 * pStride * sw;
-  hips.rotation.z = 0.045 * pStride * cw + 0.012 * idleW * Math.sin(idlePhase * 0.6);
+  // Keep the pelvis almost square while walking so each leg swings straight forward and back.
+  hips.rotation.y = 0.010 * pStride * sw;
+  hips.rotation.z = 0.006 * pStride * cw + 0.012 * idleW * Math.sin(idlePhase * 0.6);
 
   spine.rotation.x = ln - 0.10 * brk + 0.018 * pStride * Math.cos(2 * walkPhase + 0.6) + 0.02 * idleW + pTurnCrouch * 1.4;
-  spine.rotation.y = -0.20 * pStride * sw + pTurnSpineLead;
+  spine.rotation.y = -0.10 * pStride * sw + pTurnSpineLead;
   spine.rotation.z = bk - 0.03 * pStride * cw - 0.03 * brk * sw + 0.02 * idleW * Math.sin(idlePhase * 0.5);
   spine.scale.set(1 + sq * 0.5, 1 - sq, 1 + sq * 0.5);
   spine.position.z = 0;
@@ -366,8 +367,10 @@ function animate() {
   const bs = 1 + 0.014 * breath * idleW;
   torso.scale.set(bs, 1 + 0.007 * breath * idleW, 0.70 * bs);
 
-  legL.hip.rotation.z = -0.03 - 0.03 * brk;
-  legR.hip.rotation.z =  0.03 + 0.03 * brk;
+  // Narrow the leg splay while walking: straight legs, no sideways drift.
+  const legSplay = 0.03 * (1 - pStride);
+  legL.hip.rotation.z = -legSplay - 0.03 * brk;
+  legR.hip.rotation.z =  legSplay + 0.03 * brk;
 
   const A = 0.52;
   const legWalkP = pStride * (1 - 0.75 * pStepEnv);
