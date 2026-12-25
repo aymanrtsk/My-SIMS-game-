@@ -71,3 +71,62 @@ const talkLines = [
   "I'm glad we're hanging out together."
 ];
 let talkIdx = 0;
+
+// ---- Active NPC helpers (1 = Chloe, 2 = Luna, 3 = Mia) ----
+function activeNpcPick(part) {
+  const id = (typeof activeNpc !== 'undefined') ? activeNpc : 1;
+  if (id === 3) {
+    switch (part) {
+      case undefined: return npc3;
+      case 'Hips': return npc3Hips;
+      case 'Spine': return npc3Spine;
+      case 'HeadGroup': return npc3HeadGroup;
+      case 'ArmL': return npc3ArmL;
+      case 'ArmR': return npc3ArmR;
+      case 'LegL': return npc3LegL;
+      case 'LegR': return npc3LegR;
+      case 'BlushMat': return npc3BlushMat;
+    }
+    return undefined;
+  }
+  if (id === 2) {
+    switch (part) {
+      case undefined: return npc2;
+      case 'Hips': return npc2Hips;
+      case 'Spine': return npc2Spine;
+      case 'HeadGroup': return npc2HeadGroup;
+      case 'ArmL': return npc2ArmL;
+      case 'ArmR': return npc2ArmR;
+      case 'LegL': return npc2LegL;
+      case 'LegR': return npc2LegR;
+      case 'BlushMat': return npc2BlushMat;
+    }
+    return undefined;
+  }
+  switch (part) {
+    case undefined: return npc;
+    case 'Hips': return npcHips;
+    case 'Spine': return npcSpine;
+    case 'HeadGroup': return npcHeadGroup;
+    case 'ArmL': return npcArmL;
+    case 'ArmR': return npcArmR;
+    case 'LegL': return npcLegL;
+    case 'LegR': return npcLegR;
+    case 'BlushMat': return npcBlushMat;
+  }
+  return undefined;
+}
+
+function activeNpcVelZero() {
+  const id = (typeof activeNpc !== 'undefined') ? activeNpc : 1;
+  if (id === 3) { npc3VelX = 0; npc3VelZ = 0; }
+  else if (id === 2) { npc2VelX = 0; npc2VelZ = 0; }
+  else { npcVelX = 0; npcVelZ = 0; }
+}
+
+function activeNpcTalk() {
+  const id = (typeof activeNpc !== 'undefined') ? activeNpc : 1;
+  if (id === 3) { if (typeof npc3TalkAnim !== 'undefined') npc3TalkAnim = 1.0; }
+  else if (id === 2) { if (typeof npc2TalkAnim !== 'undefined') npc2TalkAnim = 1.0; }
+  else npcTalkAnim = 1.0;
+}

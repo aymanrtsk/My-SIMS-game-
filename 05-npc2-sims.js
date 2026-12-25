@@ -3,6 +3,8 @@ const SKIRT_AZ2 = 84;
 const SKIRT_V2 = 22;
 const SKIRT_ROW2 = SKIRT_V2 + 1;
 const SKIRT_K2 = 10;
+// Leg collision radius grows with the limb thickness.
+const SK2_LEG_R = NPC2_LIMB / 1.15;
 
 const sk2PosAttr = npc2Skirt.geometry.attributes.position;
 
@@ -855,10 +857,10 @@ function updateNpc2Skirt(dt) {
           collideSkirtCapsule2(p, _sk2Pelvis, _sk2SpinePos, 0.16);
         }
 
-        collideSkirtCapsule2(p, _sk2LHip, _sk2LKnee, 0.088);
-        collideSkirtCapsule2(p, _sk2RHip, _sk2RKnee, 0.088);
-        collideSkirtCapsule2(p, _sk2LKnee, _sk2LAnkle, 0.072);
-        collideSkirtCapsule2(p, _sk2RKnee, _sk2RAnkle, 0.072);
+        collideSkirtCapsule2(p, _sk2LHip, _sk2LKnee, 0.088 * SK2_LEG_R);
+        collideSkirtCapsule2(p, _sk2RHip, _sk2RKnee, 0.088 * SK2_LEG_R);
+        collideSkirtCapsule2(p, _sk2LKnee, _sk2LAnkle, 0.072 * SK2_LEG_R);
+        collideSkirtCapsule2(p, _sk2RKnee, _sk2RAnkle, 0.072 * SK2_LEG_R);
 
         if (p.y < 0.015) p.y = 0.015;
       }

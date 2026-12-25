@@ -28,7 +28,7 @@ const clip2Mat         = new THREE.MeshStandardMaterial({ color: 0xf5cf6e, rough
 
 
 // ============ NPC SKIRT GEOMETRY ============
-function createSkirtGeo2() {
+function createSkirtGeo2(w = 1) {
   const azSegs = 84;
   const vSegs = 22;
   const positions = [];
@@ -62,6 +62,7 @@ function createSkirtGeo2() {
       r += 0.0095 * pleat * pleatEnv;
       r -= 0.012 * smoothstep(0.92, 1.0, 1 - v);
 
+      r *= w;
       const x = r * Math.sin(a);
       const z = r * Math.cos(a) * 0.78;
 
@@ -292,11 +293,19 @@ npc2.position.set(2.2, 0, -1.2);
 npc2.rotation.y = -0.9;
 scene.add(npc2);
 
+// Luna: teen body type. Slim, shorter legs, modest chest.
+const NPC2_SCALE = FEMALE_BODY_TYPES.teen.scale;
+const NPC2_UPLEG = 0.40;
+const NPC2_LOLEG = 0.36;
 const npc2Rig = new THREE.Group();
-npc2Rig.scale.setScalar(0.82);
+npc2Rig.scale.setScalar(NPC2_SCALE);
 npc2.add(npc2Rig);
+const NPC2_LIMB = FEMALE_BODY_TYPES.teen.limb;
+const NPC2_TORSO = FEMALE_BODY_TYPES.teen.torso;
+// Skirt width follows the torso thickness, so it sits on her waist.
+const NPC2_SKIRT = NPC2_TORSO / 1.10;
 
-const NPC2_HIP_Y = 0.92;
+const NPC2_HIP_Y = 0.85;
 const npc2Hips = new THREE.Group();
 npc2Hips.position.set(0, NPC2_HIP_Y, 0);
 npc2Rig.add(npc2Hips);
@@ -314,17 +323,19 @@ const npc2PelvisPts = [
 const npc2Pelvis = addMesh(npc2Hips, makeProfileGeo(npc2PelvisPts, 24), npc2TightsMat);
 npc2Pelvis.scale.z = 0.74;
 
-const npc2Skirt = addMesh(npc2Hips, createSkirtGeo2(), npc2SkirtMat);
+const npc2Skirt = addMesh(npc2Hips, createSkirtGeo2(NPC2_SKIRT), npc2SkirtMat);
 npc2Skirt.receiveShadow = false;
 npc2Skirt.frustumCulled = false;
 
+
 const npc2WaistBand = addMesh(
   npc2Hips,
-  new THREE.CylinderGeometry(0.108, 0.110, 0.034, 28),
+  new THREE.CylinderGeometry(0.122 * NPC2_SKIRT, 0.124 * NPC2_SKIRT, 0.034, 28),
   npc2WaistMat
 );
 npc2WaistBand.position.set(0, 0.106, 0);
 npc2WaistBand.scale.z = 0.78;
+
 
 function buildNpc2Leg(side) {
   const hip = new THREE.Group();
@@ -332,16 +343,16 @@ function buildNpc2Leg(side) {
   hip.rotation.z = side * 0.02;
   npc2Hips.add(hip);
 
-  addMesh(hip, makeLimbGeo(0.072, 0.056, 0.43), npc2TightsMat);
+  addMesh(hip, makeLimbGeo(0.072 * NPC2_LIMB, 0.056 * NPC2_LIMB, NPC2_UPLEG), npc2TightsMat);
 
   const knee = new THREE.Group();
-  knee.position.y = -0.43;
+  knee.position.y = -NPC2_UPLEG;
   hip.add(knee);
 
-  addMesh(knee, makeLimbGeo(0.054, 0.040, 0.39), npc2TightsMat);
+  addMesh(knee, makeLimbGeo(0.054 * NPC2_LIMB, 0.040 * NPC2_LIMB, NPC2_LOLEG), npc2TightsMat);
 
   const ankle = new THREE.Group();
-  ankle.position.y = -0.39;
+  ankle.position.y = -NPC2_LOLEG;
   knee.add(ankle);
 
   const shoe = addMesh(ankle, new THREE.SphereGeometry(0.064, 18, 14), npc2ShoeMat);
@@ -363,26 +374,28 @@ npc2Hips.add(npc2Spine);
 
 const npc2TorsoPts = [
   [0.0001, 0.00],
-  [0.104, 0.014],
-  [0.114, 0.055],
-  [0.104, 0.130],
-  [0.112, 0.195],
-  [0.128, 0.275],
-  [0.136, 0.340],
-  [0.130, 0.400],
-  [0.104, 0.442],
-  [0.070, 0.474],
+  [0.104 * NPC2_TORSO, 0.014],
+  [0.114 * NPC2_TORSO, 0.055],
+  [0.104 * NPC2_TORSO, 0.130],
+  [0.112 * NPC2_TORSO, 0.195],
+  [0.128 * NPC2_TORSO, 0.275],
+  [0.136 * NPC2_TORSO, 0.340],
+  [0.130 * NPC2_TORSO, 0.400],
+  [0.104 * NPC2_TORSO, 0.442],
+  [0.070 * NPC2_TORSO, 0.474],
   [0.0001, 0.488]
 ];
 const npc2Torso = addMesh(npc2Spine, makeProfileGeo(npc2TorsoPts, 28), npc2TopMat);
 npc2Torso.scale.z = 0.76;
 
-// ---- Natural Big Chest (jiggle meshes) ----
+// ---- Teen modest chest (jiggle meshes) ----
 const npc2BoobL = addMesh(npc2Spine, createBoobGeo2(-1), npc2TopMat);
 const npc2BoobR = addMesh(npc2Spine, createBoobGeo2( 1), npc2TopMat);
+npc2BoobL.scale.setScalar(0.68);
+npc2BoobR.scale.setScalar(0.68);
 
-const npc2BoobBaseL = new THREE.Vector3(-0.060, 0.352, 0.078);
-const npc2BoobBaseR = new THREE.Vector3( 0.060, 0.352, 0.078);
+const npc2BoobBaseL = new THREE.Vector3(-0.060, 0.350, 0.092);
+const npc2BoobBaseR = new THREE.Vector3( 0.060, 0.350, 0.092);
 
 npc2BoobL.position.copy(npc2BoobBaseL);
 npc2BoobR.position.copy(npc2BoobBaseR);
@@ -407,6 +420,7 @@ npc2Neck.position.y = 0.498;
 
 const npc2HeadGroup = new THREE.Group();
 npc2HeadGroup.position.set(0, 0.700, 0);
+npc2HeadGroup.scale.setScalar(FEMALE_BODY_TYPES.teen.headScale);
 npc2Spine.add(npc2HeadGroup);
 
 const npc2Head = addMesh(npc2HeadGroup, createSculptedHeadGeometry(0.27), skinMat);
@@ -556,24 +570,24 @@ function buildNpc2Arm(side) {
   shoulder.rotation.z = side * 0.08;
   npc2Spine.add(shoulder);
 
-  addMesh(shoulder, makeLimbGeo(0.048, 0.044, 0.068), npc2TopMat);
-  addMesh(shoulder, makeLimbGeo(0.039, 0.034, 0.285), skinMat);
+  addMesh(shoulder, makeLimbGeo(0.048 * NPC2_LIMB, 0.044 * NPC2_LIMB, 0.068), npc2TopMat);
+  addMesh(shoulder, makeLimbGeo(0.039 * NPC2_LIMB, 0.034 * NPC2_LIMB, 0.285), skinMat);
 
   const elbow = new THREE.Group();
   elbow.position.y = -0.285;
   shoulder.add(elbow);
 
-  addMesh(elbow, makeLimbGeo(0.033, 0.026, 0.255), skinMat);
+  addMesh(elbow, makeLimbGeo(0.033 * NPC2_LIMB, 0.026 * NPC2_LIMB, 0.255), skinMat);
 
   const wrist = new THREE.Group();
   wrist.position.y = -0.255;
   elbow.add(wrist);
 
-  const palm = addMesh(wrist, new THREE.SphereGeometry(0.048, 14, 12), skinMat);
+  const palm = addMesh(wrist, new THREE.SphereGeometry(0.048 * NPC2_LIMB, 14, 12), skinMat);
   palm.scale.set(0.75, 1.10, 0.55);
   palm.position.y = -0.040;
 
-  const thumb = addMesh(wrist, new THREE.SphereGeometry(0.020, 10, 8), skinMat);
+  const thumb = addMesh(wrist, new THREE.SphereGeometry(0.020 * NPC2_LIMB, 10, 8), skinMat);
   thumb.scale.set(0.76, 1.18, 0.86);
   thumb.position.set(side * -0.028, -0.020, 0.022);
 

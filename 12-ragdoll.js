@@ -8,6 +8,7 @@
   let npcRd = null;
   let playerKin = null;
   let npcIsLuna = false;
+  let npcIsMia = false;
   let active = false;
   let timer = 0;
 
@@ -142,10 +143,22 @@
     };
   }
 
-  function buildRd(root, sc, groups, defs, joints, ragdollIndex) {
+  function npcGroups3() {
+    return {
+      hips: npc3Hips, spine: npc3Spine, head: npc3HeadGroup,
+      armL: npc3ArmL.shoulder, armR: npc3ArmR.shoulder,
+      elbowL: npc3ArmL.elbow, elbowR: npc3ArmR.elbow,
+      legL: npc3LegL.hip, legR: npc3LegR.hip,
+      kneeL: npc3LegL.knee, kneeR: npc3LegR.knee
+    };
+  }
+
+  function buildRd(root, sc, groups, defs, joints, ragdollIndex, legSc) {
     const bodies = {};
     const v = new THREE.Vector3();
     const q = new THREE.Quaternion();
+    const legKeys = { legL: 1, legR: 1, kneeL: 1, kneeR: 1 };
+    const legF = legSc || 1;
 
     const bitBase = 1 + ragdollIndex * BONE_ORDER.length;
     const bitOf = {};
@@ -182,10 +195,11 @@
       }
       body.collisionFilterMask = mask;
 
+      const by = legKeys[key] ? legF : 1;
       for (const b of def.boxes) {
         body.addShape(
-          new CANNON.Box(new CANNON.Vec3(b[0] * sc, b[1] * sc, b[2] * sc)),
-          new CANNON.Vec3(b[3] * sc, b[4] * sc, b[5] * sc)
+          new CANNON.Box(new CANNON.Vec3(b[0] * sc, b[1] * sc * by, b[2] * sc)),
+          new CANNON.Vec3(b[3] * sc, b[4] * sc * by, b[5] * sc)
         );
       }
       world.addBody(body);
@@ -195,8 +209,10 @@
     for (const j of joints) {
       const ba = bodies[j.a];
       const bb = bodies[j.b];
-      const pa = new CANNON.Vec3(j.pa[0] * sc, j.pa[1] * sc, j.pa[2] * sc);
-      const pb = new CANNON.Vec3(j.pb[0] * sc, j.pb[1] * sc, j.pb[2] * sc);
+      const jay = legKeys[j.a] ? legF : 1;
+      const jby = legKeys[j.b] ? legF : 1;
+      const pa = new CANNON.Vec3(j.pa[0] * sc, j.pa[1] * sc * jay, j.pa[2] * sc);
+      const pb = new CANNON.Vec3(j.pb[0] * sc, j.pb[1] * sc * jby, j.pb[2] * sc);
 
       if (j.type === 'cone' && CANNON.ConeTwistConstraint) {
         const c = new CANNON.ConeTwistConstraint(ba, bb, {
@@ -335,7 +351,10 @@
     if (npcRd) {
       const nh = npcRd.bodies.hips.position;
       if (!isFinite(nh.x) || !isFinite(nh.y) || !isFinite(nh.z)) { stop(); return; }
-      if (npcIsLuna) {
+      if (npcIsMia) {
+        npc3.position.x = nh.x;
+        npc3.position.z = nh.z;
+      } else if (npcIsLuna) {
         npc2.position.x = nh.x;
         npc2.position.z = nh.z;
       } else {
@@ -387,8 +406,11 @@
     try {
       playerRd = buildRd(player, 1.0, playerGroups(), BONE_DEFS, SHARED_JOINTS, 0);
       npcIsLuna = (typeof activeNpc !== 'undefined' && activeNpc === 2);
-      if (npcIsLuna) {
-        npcRd = buildRd(npc2, 0.82, npcGroups2(), BONE_DEFS, SHARED_JOINTS, 1);
+      npcIsMia = (typeof activeNpc !== 'undefined' && activeNpc === 3);
+      if (npcIsMia) {
+        npcRd = buildRd(npc3, NPC3_SCALE, npcGroups3(), BONE_DEFS, SHARED_JOINTS, 1, (NPC3_UPLEG + NPC3_LOLEG) / 0.88);
+      } else if (npcIsLuna) {
+        npcRd = buildRd(npc2, NPC2_SCALE, npcGroups2(), BONE_DEFS, SHARED_JOINTS, 1, (NPC2_UPLEG + NPC2_LOLEG) / NPC2_SCALE);
       } else {
         npcRd = buildRd(npc,   0.92, npcGroups(),   BONE_DEFS, SHARED_JOINTS, 1);
       }
@@ -403,8 +425,9 @@
     enableCrossCollision();
 
     {
-      const dx = npc.position.x - player.position.x;
-      const dz = npc.position.z - player.position.z;
+      const _rn = npcIsMia ? npc3 : (npcIsLuna ? npc2 : npc);
+      const dx = _rn.position.x - player.position.x;
+      const dz = _rn.position.z - player.position.z;
       const d = Math.hypot(dx, dz);
       const minSep = 0.62;
       if (d < minSep) {
@@ -444,8 +467,11 @@
     npcPanel.classList.remove('open');
     if (interactBtn) interactBtn.classList.remove('show');
     if (interactBtn2) interactBtn2.classList.remove('show');
+    const _btn3 = document.getElementById('interactBtn3');
+    if (_btn3) _btn3.classList.remove('show');
 
-    if (npcIsLuna) { if (window.resetNpc2Skirt) window.resetNpc2Skirt(); }
+    if (npcIsMia) { if (window.resetNpc3Skirt) window.resetNpc3Skirt(); }
+    else if (npcIsLuna) { if (window.resetNpc2Skirt) window.resetNpc2Skirt(); }
     else { if (window.resetNpcSkirt) window.resetNpcSkirt(); }
 
     active = true;
@@ -469,11 +495,14 @@
     cancelInteractions();
 
     npcIsLuna = (typeof activeNpc !== 'undefined' && activeNpc === 2);
+    npcIsMia = (typeof activeNpc !== 'undefined' && activeNpc === 3);
     try {
-      if (npcIsLuna) {
-        npcRd = buildRd(npc2, 0.82, npcGroups2(), BONE_DEFS, SHARED_JOINTS, 1);
+            if (npcIsMia) {
+        npcRd = buildRd(npc3, NPC3_SCALE, npcGroups3(), BONE_DEFS, SHARED_JOINTS, 1, (NPC3_UPLEG + NPC3_LOLEG) / 0.88);
+      } else if (npcIsLuna) {
+        npcRd = buildRd(npc2, NPC2_SCALE, npcGroups2(), BONE_DEFS, SHARED_JOINTS, 1, (NPC2_UPLEG + NPC2_LOLEG) / NPC2_SCALE);
       } else {
-        npcRd = buildRd(npc, 0.92, npcGroups(), BONE_DEFS, SHARED_JOINTS, 1);
+        npcRd = buildRd(npc,   0.92, npcGroups(),   BONE_DEFS, SHARED_JOINTS, 1);
       }
     } catch (err) {
       console.error(err);
@@ -506,8 +535,11 @@
     npcPanel.classList.remove('open');
     if (interactBtn) interactBtn.classList.remove('show');
     if (interactBtn2) interactBtn2.classList.remove('show');
+    const _btn3b = document.getElementById('interactBtn3');
+    if (_btn3b) _btn3b.classList.remove('show');
 
-    if (npcIsLuna) { if (window.resetNpc2Skirt) window.resetNpc2Skirt(); }
+    if (npcIsMia) { if (window.resetNpc3Skirt) window.resetNpc3Skirt(); }
+    else if (npcIsLuna) { if (window.resetNpc2Skirt) window.resetNpc2Skirt(); }
     else { if (window.resetNpcSkirt) window.resetNpcSkirt(); }
 
     active = true;
@@ -583,7 +615,34 @@
     }
 
     if (hadNpc) {
-      if (npcIsLuna) {
+      if (npcIsMia) {
+        if (isFinite(npc3.position.x)) npc3.position.x = THREE.MathUtils.clamp(npc3.position.x, -LIMIT + 0.05, LIMIT - 0.05);
+        else npc3.position.x = 0;
+        if (isFinite(npc3.position.z)) npc3.position.z = THREE.MathUtils.clamp(npc3.position.z, -LIMIT + 0.05, LIMIT - 0.05);
+        else npc3.position.z = 0;
+
+        npc3Hips.position.set(0, NPC3_HIP_Y, 0);
+        npc3Spine.position.set(0, 0.03, 0);
+        npc3HeadGroup.position.set(0, 0.700, 0);
+        npc3LegL.hip.position.set(-0.076, 0, 0);
+        npc3LegR.hip.position.set( 0.076, 0, 0);
+        npc3LegL.knee.position.set(0, -NPC3_UPLEG, 0);
+        npc3LegR.knee.position.set(0, -NPC3_UPLEG, 0);
+        npc3ArmL.shoulder.position.set(-0.148, 0.392, 0);
+        npc3ArmR.shoulder.position.set( 0.148, 0.392, 0);
+        npc3ArmL.elbow.position.set(0, -0.285, 0);
+        npc3ArmR.elbow.position.set(0, -0.285, 0);
+
+        const npc3All = [
+          npc3Hips, npc3Spine, npc3HeadGroup,
+          npc3ArmL.shoulder, npc3ArmR.shoulder, npc3ArmL.elbow, npc3ArmR.elbow,
+          npc3LegL.hip, npc3LegR.hip, npc3LegL.knee, npc3LegR.knee
+        ];
+        for (const g of npc3All) g.quaternion.identity();
+
+        npc3VelX = 0; npc3VelZ = 0;
+        npc3TalkAnim = 0;
+      } else if (npcIsLuna) {
         if (isFinite(npc2.position.x)) npc2.position.x = THREE.MathUtils.clamp(npc2.position.x, -LIMIT + 0.05, LIMIT - 0.05);
         else npc2.position.x = 0;
         if (isFinite(npc2.position.z)) npc2.position.z = THREE.MathUtils.clamp(npc2.position.z, -LIMIT + 0.05, LIMIT - 0.05);
@@ -594,8 +653,8 @@
         npc2HeadGroup.position.set(0, 0.700, 0);
         npc2LegL.hip.position.set(-0.076, 0, 0);
         npc2LegR.hip.position.set( 0.076, 0, 0);
-        npc2LegL.knee.position.set(0, -0.43, 0);
-        npc2LegR.knee.position.set(0, -0.43, 0);
+        npc2LegL.knee.position.set(0, -NPC2_UPLEG, 0);
+        npc2LegR.knee.position.set(0, -NPC2_UPLEG, 0);
         npc2ArmL.shoulder.position.set(-0.148, 0.392, 0);
         npc2ArmR.shoulder.position.set( 0.148, 0.392, 0);
         npc2ArmL.elbow.position.set(0, -0.285, 0);
@@ -640,10 +699,12 @@
       }
     }
 
-    if (npcIsLuna) { if (window.resetNpc2Skirt) window.resetNpc2Skirt(); }
+    if (npcIsMia) { if (window.resetNpc3Skirt) window.resetNpc3Skirt(); }
+    else if (npcIsLuna) { if (window.resetNpc2Skirt) window.resetNpc2Skirt(); }
     else { if (window.resetNpcSkirt) window.resetNpcSkirt(); }
 
     npcIsLuna = false;
+    npcIsMia = false;
 
     if (window.Health && window.Health.onRagdollEnd) {
       window.Health.onRagdollEnd(hadPlayer, hadNpc);
@@ -666,6 +727,7 @@
     playerActive: function () { return !!playerRd; },
     npcActive: function () { return !!npcRd; },
     npcIsLuna: function () { return npcIsLuna; },
+    npcIsMia: function () { return npcIsMia; },
     update: update,
     start: start,
     startNpc: startNpc,

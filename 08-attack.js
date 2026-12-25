@@ -38,7 +38,7 @@ function updateAttack(dt) {
     if (!(window.Ragdoll && window.Ragdoll.npcActive && window.Ragdoll.npcActive())) {
       armL.wrist.getWorldPosition(_handPos);
       const dxz = Math.hypot(_handPos.x - npc.position.x, _handPos.z - npc.position.z);
-      if (dxz < ATTACK_REACH && _handPos.y > 0.70 && _handPos.y < 1.70) {
+      if (dxz < ATTACK_REACH && _handPos.y > 0.45 && _handPos.y < 1.70) {
         attackHitDone = true;
 
         // Push direction = from the fist toward the NPC's center, on the ground plane.

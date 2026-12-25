@@ -297,9 +297,12 @@ npc.position.set(-1.85, 0, -1.55);
 npc.rotation.y = 0.86;
 scene.add(npc);
 
+// Chloe: adult body type.
 const npcRig = new THREE.Group();
-npcRig.scale.setScalar(0.92);
+npcRig.scale.setScalar(FEMALE_BODY_TYPES.adult.scale);
 npc.add(npcRig);
+const NPC_LIMB = FEMALE_BODY_TYPES.adult.limb;
+const NPC_TORSO = FEMALE_BODY_TYPES.adult.torso;
 
 const NPC_HIP_Y = 0.92;
 const npcHips = new THREE.Group();
@@ -325,7 +328,7 @@ npcSkirt.frustumCulled = false;
 
 const npcWaistBand = addMesh(
   npcHips,
-  new THREE.CylinderGeometry(0.108, 0.110, 0.034, 28),
+  new THREE.CylinderGeometry(0.122, 0.124, 0.034, 28),
   npcWaistMat
 );
 npcWaistBand.position.set(0, 0.106, 0);
@@ -337,13 +340,13 @@ function buildNpcLeg(side) {
   hip.rotation.z = side * 0.02;
   npcHips.add(hip);
 
-  addMesh(hip, makeLimbGeo(0.072, 0.056, 0.43), npcTightsMat);
+  addMesh(hip, makeLimbGeo(0.072 * NPC_LIMB, 0.056 * NPC_LIMB, 0.43), npcTightsMat);
 
   const knee = new THREE.Group();
   knee.position.y = -0.43;
   hip.add(knee);
 
-  addMesh(knee, makeLimbGeo(0.054, 0.040, 0.39), npcTightsMat);
+  addMesh(knee, makeLimbGeo(0.054 * NPC_LIMB, 0.040 * NPC_LIMB, 0.39), npcTightsMat);
 
   const ankle = new THREE.Group();
   ankle.position.y = -0.39;
@@ -368,15 +371,15 @@ npcHips.add(npcSpine);
 
 const npcTorsoPts = [
   [0.0001, 0.00],
-  [0.104, 0.014],
-  [0.114, 0.055],
-  [0.104, 0.130],
-  [0.112, 0.195],
-  [0.128, 0.275],
-  [0.136, 0.340],
-  [0.130, 0.400],
-  [0.104, 0.442],
-  [0.070, 0.474],
+  [0.104 * NPC_TORSO, 0.014],
+  [0.114 * NPC_TORSO, 0.055],
+  [0.104 * NPC_TORSO, 0.130],
+  [0.112 * NPC_TORSO, 0.195],
+  [0.128 * NPC_TORSO, 0.275],
+  [0.136 * NPC_TORSO, 0.340],
+  [0.130 * NPC_TORSO, 0.400],
+  [0.104 * NPC_TORSO, 0.442],
+  [0.070 * NPC_TORSO, 0.474],
   [0.0001, 0.488]
 ];
 const npcTorso = addMesh(npcSpine, makeProfileGeo(npcTorsoPts, 28), npcTopMat);
@@ -412,6 +415,7 @@ npcNeck.position.y = 0.498;
 
 const npcHeadGroup = new THREE.Group();
 npcHeadGroup.position.set(0, 0.700, 0);
+npcHeadGroup.scale.setScalar(FEMALE_BODY_TYPES.adult.headScale);
 npcSpine.add(npcHeadGroup);
 
 const npcHead = addMesh(npcHeadGroup, createSculptedHeadGeometry(0.27), skinMat);
@@ -561,24 +565,24 @@ function buildNpcArm(side) {
   shoulder.rotation.z = side * 0.08;
   npcSpine.add(shoulder);
 
-  addMesh(shoulder, makeLimbGeo(0.048, 0.044, 0.068), npcTopMat);
-  addMesh(shoulder, makeLimbGeo(0.039, 0.034, 0.285), skinMat);
+  addMesh(shoulder, makeLimbGeo(0.048 * NPC_LIMB, 0.044 * NPC_LIMB, 0.068), npcTopMat);
+  addMesh(shoulder, makeLimbGeo(0.039 * NPC_LIMB, 0.034 * NPC_LIMB, 0.285), skinMat);
 
   const elbow = new THREE.Group();
   elbow.position.y = -0.285;
   shoulder.add(elbow);
 
-  addMesh(elbow, makeLimbGeo(0.033, 0.026, 0.255), skinMat);
+  addMesh(elbow, makeLimbGeo(0.033 * NPC_LIMB, 0.026 * NPC_LIMB, 0.255), skinMat);
 
   const wrist = new THREE.Group();
   wrist.position.y = -0.255;
   elbow.add(wrist);
 
-  const palm = addMesh(wrist, new THREE.SphereGeometry(0.048, 14, 12), skinMat);
+  const palm = addMesh(wrist, new THREE.SphereGeometry(0.048 * NPC_LIMB, 14, 12), skinMat);
   palm.scale.set(0.75, 1.10, 0.55);
   palm.position.y = -0.040;
 
-  const thumb = addMesh(wrist, new THREE.SphereGeometry(0.020, 10, 8), skinMat);
+  const thumb = addMesh(wrist, new THREE.SphereGeometry(0.020 * NPC_LIMB, 10, 8), skinMat);
   thumb.scale.set(0.76, 1.18, 0.86);
   thumb.position.set(side * -0.028, -0.020, 0.022);
 

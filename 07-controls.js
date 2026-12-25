@@ -91,7 +91,7 @@ function startBackHug() {
   if (interactBtn) interactBtn.classList.remove('show');
   if (interactBtn2) interactBtn2.classList.remove('show');
 
-  const _bhNpc = (activeNpc === 2) ? npc2 : npc;
+  const _bhNpc = activeNpcPick();
   let dx = _bhNpc.position.x - player.position.x;
   let dz = _bhNpc.position.z - player.position.z;
   let dist = Math.hypot(dx, dz);
@@ -120,7 +120,7 @@ function startBackHug() {
   bhStartNYaw = _bhNpc.rotation.y;
 
   velX = 0; velZ = 0;
-  if (activeNpc === 2) { npc2VelX = 0; npc2VelZ = 0; } else { npcVelX = 0; npcVelZ = 0; }
+  activeNpcVelZero();
   stick.x = 0; stick.y = 0;
 
   backHugActive = true;
@@ -128,8 +128,7 @@ function startBackHug() {
   backHugBlend = 0;
 
   if (npcDialogue) npcDialogue.textContent = "Oh! A hug from behind? Hehe~";
-  if (activeNpc === 2) { if (typeof npc2TalkAnim !== 'undefined') npc2TalkAnim = 1.0; }
-  else npcTalkAnim = 1.0;
+  activeNpcTalk();
 
   clearTimeout(window._bhTimer);
   window._bhTimer = setTimeout(() => {
@@ -149,7 +148,7 @@ function startSyncDance() {
   if (interactBtn) interactBtn.classList.remove('show');
   if (interactBtn2) interactBtn2.classList.remove('show');
 
-  const _syncNpc = (activeNpc === 2) ? npc2 : npc;
+  const _syncNpc = activeNpcPick();
   const pFwdX = Math.sin(player.rotation.y);
   const pFwdZ = Math.cos(player.rotation.y);
   const pairLimit = LIMIT - 0.15;
@@ -164,7 +163,7 @@ function startSyncDance() {
   syncStartNYaw = _syncNpc.rotation.y;
 
   velX = 0; velZ = 0;
-  if (activeNpc === 2) { npc2VelX = 0; npc2VelZ = 0; } else { npcVelX = 0; npcVelZ = 0; }
+  activeNpcVelZero();
   stick.x = 0; stick.y = 0;
 
   syncDanceActive = true;
@@ -173,8 +172,7 @@ function startSyncDance() {
   syncDanceClosing = false;
 
   if (npcDialogue) npcDialogue.textContent = "Here we go~";
-  if (activeNpc === 2) { if (typeof npc2TalkAnim !== 'undefined') npc2TalkAnim = 1.0; }
-  else npcTalkAnim = 1.0;
+  activeNpcTalk();
 }
 
 function endSyncDance() {
@@ -194,7 +192,7 @@ function startDoggy() {
   if (interactBtn) interactBtn.classList.remove('show');
   if (interactBtn2) interactBtn2.classList.remove('show');
 
-  const _dgNpc = (activeNpc === 2) ? npc2 : npc;
+  const _dgNpc = activeNpcPick();
   let dx = _dgNpc.position.x - player.position.x;
   let dz = _dgNpc.position.z - player.position.z;
   let dist = Math.hypot(dx, dz);
@@ -224,7 +222,7 @@ function startDoggy() {
   doggyStartNYaw = _dgNpc.rotation.y;
 
   velX = 0; velZ = 0;
-  if (activeNpc === 2) { npc2VelX = 0; npc2VelZ = 0; } else { npcVelX = 0; npcVelZ = 0; }
+  activeNpcVelZero();
   stick.x = 0; stick.y = 0;
 
   doggyActive = true;
@@ -233,8 +231,7 @@ function startDoggy() {
   doggyClosing = false;
 
   if (npcDialogue) npcDialogue.textContent = "Okay... I'm ready~";
-  if (activeNpc === 2) { if (typeof npc2TalkAnim !== 'undefined') npc2TalkAnim = 1.0; }
-  else npcTalkAnim = 1.0;
+  activeNpcTalk();
 }
 
 function endDoggy() {
@@ -311,6 +308,30 @@ if (interactBtn2) {
   });
 }
 
+const interactBtn3 = document.getElementById('interactBtn3');
+if (interactBtn3) {
+  interactBtn3.addEventListener('pointerdown', stopUIEvent);
+  interactBtn3.addEventListener('click', (e) => {
+    e.stopPropagation();
+    activeNpc = 3;
+    npcPanelOpen = true;
+    if (npcPanel) npcPanel.classList.add('open');
+    if (npcNameEl) npcNameEl.textContent = 'Mia';
+    if (followBtn) followBtn.textContent = npc3Following ? 'Stay here' : 'Follow me';
+    const miaLines = [
+      "Um... hi. I'm Mia.",
+      "Your room is really big.",
+      "Do you want to play something?",
+      "I like your shirt..."
+    ];
+    if (npcDialogue) {
+      npcDialogue.textContent = miaLines[Math.floor(Math.random() * miaLines.length)];
+    }
+    if (typeof npc3TalkAnim !== 'undefined') npc3TalkAnim = 1.0;
+    interactBtn3.classList.remove('show');
+  });
+}
+
 if (releaseHandBtn) {
   releaseHandBtn.addEventListener('pointerdown', stopUIEvent);
   releaseHandBtn.addEventListener('click', (e) => {
@@ -367,7 +388,16 @@ if (talkBtn) {
   talkBtn.addEventListener('pointerdown', stopUIEvent);
   talkBtn.addEventListener('click', (e) => {
     e.stopPropagation();
-    if (activeNpc === 2) {
+    if (activeNpc === 3) {
+      const miaLines = [
+        "Um... hi. I'm Mia.",
+        "Your room is really big.",
+        "Do you want to play something?",
+        "I like your shirt..."
+      ];
+      if (npcDialogue) npcDialogue.textContent = miaLines[Math.floor(Math.random() * miaLines.length)];
+      if (typeof npc3TalkAnim !== 'undefined') npc3TalkAnim = 1.0;
+    } else if (activeNpc === 2) {
       const lunaLines = [
         "Hi! I'm Luna. Nice to meet you!",
         "I love your room, it's so cozy.",
@@ -388,9 +418,10 @@ if (hugBtn) {
   hugBtn.addEventListener('pointerdown', stopUIEvent);
   hugBtn.addEventListener('click', (e) => {
     e.stopPropagation();
-    if (activeNpc === 2) {
-      if (npcDialogue) npcDialogue.textContent = "Luna smiles and waves. (Hug with Luna coming soon.)";
-      if (typeof npc2TalkAnim !== 'undefined') npc2TalkAnim = 1.0;
+    if (activeNpc !== 1) {
+      const nm = activeNpc === 3 ? 'Mia' : 'Luna';
+      if (npcDialogue) npcDialogue.textContent = nm + " smiles and waves. (Hug with " + nm + " coming soon.)";
+      activeNpcTalk();
       return;
     }
     startHug();
@@ -411,9 +442,10 @@ if (holdHandsBtn) {
   holdHandsBtn.addEventListener('pointerdown', stopUIEvent);
   holdHandsBtn.addEventListener('click', (e) => {
     e.stopPropagation();
-    if (activeNpc === 2) {
-      if (npcDialogue) npcDialogue.textContent = "Luna reaches for your hand. (Hold hands with Luna coming soon.)";
-      if (typeof npc2TalkAnim !== 'undefined') npc2TalkAnim = 1.0;
+    if (activeNpc !== 1) {
+      const nm = activeNpc === 3 ? 'Mia' : 'Luna';
+      if (npcDialogue) npcDialogue.textContent = nm + " reaches for your hand. (Hold hands with " + nm + " coming soon.)";
+      activeNpcTalk();
       return;
     }
     toggleHandHold();
@@ -424,7 +456,16 @@ if (followBtn) {
   followBtn.addEventListener('pointerdown', stopUIEvent);
   followBtn.addEventListener('click', (e) => {
     e.stopPropagation();
-    if (activeNpc === 2) {
+    if (activeNpc === 3) {
+      npc3Following = !npc3Following;
+      followBtn.textContent = npc3Following ? 'Stay here' : 'Follow me';
+      if (npcDialogue) {
+        npcDialogue.textContent = npc3Following
+          ? "Okay! I'll follow you around."
+          : "Okay, I'll wait right here.";
+      }
+      if (typeof npc3TalkAnim !== 'undefined') npc3TalkAnim = 1.0;
+    } else if (activeNpc === 2) {
       npc2Following = !npc2Following;
       followBtn.textContent = npc2Following ? 'Stay here' : 'Follow me';
       if (npcDialogue) {

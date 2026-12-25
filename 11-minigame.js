@@ -293,16 +293,16 @@
   }
 
   function applyPose(dt) {
-    const _npc = (typeof activeNpc !== 'undefined' && activeNpc === 2) ? npc2 : npc;
-    const _npcHips = (typeof activeNpc !== 'undefined' && activeNpc === 2) ? npc2Hips : npcHips;
-    const _npcSpine = (typeof activeNpc !== 'undefined' && activeNpc === 2) ? npc2Spine : npcSpine;
-    const _npcHeadGroup = (typeof activeNpc !== 'undefined' && activeNpc === 2) ? npc2HeadGroup : npcHeadGroup;
-    const _npcArmL = (typeof activeNpc !== 'undefined' && activeNpc === 2) ? npc2ArmL : npcArmL;
-    const _npcArmR = (typeof activeNpc !== 'undefined' && activeNpc === 2) ? npc2ArmR : npcArmR;
-    const _npcLegL = (typeof activeNpc !== 'undefined' && activeNpc === 2) ? npc2LegL : npcLegL;
-    const _npcLegR = (typeof activeNpc !== 'undefined' && activeNpc === 2) ? npc2LegR : npcLegR;
-    const _npcBlushMat = (typeof activeNpc !== 'undefined' && activeNpc === 2) ? npc2BlushMat : npcBlushMat;
-    const _NPC_HIP_Y = (typeof activeNpc !== 'undefined' && activeNpc === 2) ? NPC2_HIP_Y : NPC_HIP_Y;
+    const _npc = activeNpcPick();
+    const _npcHips = activeNpcPick('Hips');
+    const _npcSpine = activeNpcPick('Spine');
+    const _npcHeadGroup = activeNpcPick('HeadGroup');
+    const _npcArmL = activeNpcPick('ArmL');
+    const _npcArmR = activeNpcPick('ArmR');
+    const _npcLegL = activeNpcPick('LegL');
+    const _npcLegR = activeNpcPick('LegR');
+    const _npcBlushMat = activeNpcPick('BlushMat');
+    const _NPC_HIP_Y = (typeof activeNpc !== 'undefined' && activeNpc === 3) ? NPC3_HIP_Y : ((typeof activeNpc !== 'undefined' && activeNpc === 2) ? NPC2_HIP_Y : NPC_HIP_Y);
     const bhP = (typeof backHugBlend !== 'undefined') ? backHugBlend : 0;
 
     if (bhP > 0.001) {
@@ -388,7 +388,8 @@
       const bhSwayN = Math.sin(backHugTime * 2.4 + 0.6) * 0.02 * bhP;
       const bendBreath = Math.sin(backHugTime * 3.1) * 0.025 * bhP;
 
-      const NPC_LEG_LEN = 0.82;
+      const NPC_LEG_LEN = (typeof activeNpc !== 'undefined' && activeNpc === 3) ? (NPC3_UPLEG + NPC3_LOLEG) * NPC3_SCALE
+        : ((typeof activeNpc !== 'undefined' && activeNpc === 2) ? (NPC2_UPLEG + NPC2_LOLEG) * NPC2_SCALE : 0.82);
       const npcLegAngle = Math.asin(THREE.MathUtils.clamp(bhNpcShift / NPC_LEG_LEN, -0.45, 0.45));
       const npcLift = NPC_LEG_LEN * (1 - Math.cos(npcLegAngle));
 

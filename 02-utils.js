@@ -27,6 +27,16 @@ const irisRingMat  = new THREE.MeshStandardMaterial({ color: 0x2b180c, roughness
 const pupilMat     = new THREE.MeshStandardMaterial({ color: 0x0d0907, roughness: 0.20 });
 const glintMat     = new THREE.MeshBasicMaterial({ color: 0xffffff });
 
+// ============ FEMALE BODY TYPES ============
+// Three female body types: adult (Chloe), teen (Luna), child (Mia).
+// scale sets the total height. headScale makes a child head bigger.
+// limb thickens arms and legs. torso thickens the torso profile.
+const FEMALE_BODY_TYPES = {
+  adult: { scale: 0.92, headScale: 1.04, limb: 1.15, torso: 1.10 },
+  teen:  { scale: 0.87, headScale: 1.06, limb: 1.26, torso: 1.18 },
+  child: { scale: 0.54, headScale: 1.36, limb: 1.28, torso: 1.20 }
+};
+
 // ============ GEOMETRY HELPERS ============
 function makeLimbGeo(rTop, rBottom, length, segs = 16) {
   const pts = [];
