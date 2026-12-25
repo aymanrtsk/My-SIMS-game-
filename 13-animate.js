@@ -1441,7 +1441,7 @@ function animate() {
     npc2Spine.rotation.z += THREE.MathUtils.clamp(npc2Push.leanZ.x, -0.25, 0.25);
 
     const nbs = 1 + 0.015 * nBreath * nIdleW;
-    npcTorso.scale.set(nbs, 1 + 0.007 * nBreath * nIdleW, 0.76 * nbs);
+    npc2Torso.scale.set(nbs, 1 + 0.007 * nBreath * nIdleW, 0.76 * nbs);
 
     const balX = THREE.MathUtils.clamp(npc2Push.leanX.x, -0.25, 0.25);
     const balZ = THREE.MathUtils.clamp(npc2Push.leanZ.x, -0.25, 0.25);

@@ -75,8 +75,8 @@
   //   upper arms ~2.8% each     |  forearms (elbows) ~1.4% each
   // Heavy torso drives the fall; light limbs trail and droop naturally.
   const BONE_DEFS = {
-    hips:   { mass: 16,   boxes: [[0.14, 0.11, 0.11, 0, 0.02, 0]] },
-    spine:  { mass: 24,   boxes: [[0.15, 0.22, 0.11, 0, 0.25, 0]] },
+    hips:   { mass: 20,   boxes: [[0.14, 0.11, 0.11, 0, 0.02, 0], [0.135, 0.08, 0.10, 0, 0.11, 0]] },
+    spine:  { mass: 20,   boxes: [[0.15, 0.165, 0.11, 0, 0.325, 0]] },
     head:   { mass: 6,    boxes: [[0.15, 0.16, 0.15, 0, 0.02, 0]] },
     legL:   { mass: 6,    boxes: [[0.07, 0.22, 0.07, 0, -0.22, 0]] },
     legR:   { mass: 6,    boxes: [[0.07, 0.22, 0.07, 0, -0.22, 0]] },
@@ -90,26 +90,38 @@
 
   // Anatomical limits + soft maxForce (limbs softest, torso structured)
   const SHARED_JOINTS = [
-    { a:'hips',  b:'spine',  pa:[0,0.03,0],      pb:[0,0,0], type:'cone',
-      axisA:[0,1,0],  axisB:[0,1,0],  angle:0.90, twist:0.50, maxForce: 9e4 },
+    { a:'hips',  b:'spine',  pa:[0,0.19,0],      pb:[0,0.16,0], type:'cone',
+      axisA:[0,1,0],  axisB:[0,1,0],  angle:1.50, twist:0.35, maxForce: 1e5 },
     { a:'spine', b:'head',   pa:[0,0.695,0],     pb:[0,0,0], type:'cone',
       axisA:[0,1,0],  axisB:[0,1,0],  angle:0.95, twist:0.60, maxForce: 8e3 },
+    // Limbs: the cone is only a loose safety cap. The real limits are in `lim`:
+    // [x bend fwd/back, y twist, z side] in the parent bone's frame.
+    // Negative x bends forward (toes/knees/arms to the front), positive x bends back.
+    // Left side is -x, right side is +x.
     { a:'hips',  b:'legL',   pa:[-0.085,0,0],    pb:[0,0,0], type:'cone',
-      axisA:[0,-1,0], axisB:[0,-1,0], angle:1.40, twist:0.50, maxForce: 7e4 },
+      axisA:[0,-1,0], axisB:[0,-1,0], angle:2.25, twist:0.45, maxForce: 7e4,
+      lim:[[-2.05, 0.35], [-0.35, 0.35], [-0.75, 0.18]] }, // leg: fwd 117, back 20, out 43, in 10
     { a:'hips',  b:'legR',   pa:[ 0.085,0,0],    pb:[0,0,0], type:'cone',
-      axisA:[0,-1,0], axisB:[0,-1,0], angle:1.40, twist:0.50, maxForce: 7e4 },
+      axisA:[0,-1,0], axisB:[0,-1,0], angle:2.25, twist:0.45, maxForce: 7e4,
+      lim:[[-2.05, 0.35], [-0.35, 0.35], [-0.18, 0.75]] },
     { a:'legL',  b:'kneeL',  pa:[0,-0.44,0],     pb:[0,0,0], type:'cone',
-      axisA:[1,0,0], axisB:[1,0,0], angle:0.14, twist:2.20, maxForce: 3.5e4 },
+      axisA:[1,0,0], axisB:[1,0,0], angle:0.14, twist:2.60, maxForce: 3.5e4,
+      lim:[[0.02, 2.40], [-0.15, 0.15], [-0.10, 0.10]] },  // knee: only folds back 137
     { a:'legR',  b:'kneeR',  pa:[0,-0.44,0],     pb:[0,0,0], type:'cone',
-      axisA:[1,0,0], axisB:[1,0,0], angle:0.14, twist:2.20, maxForce: 3.5e4 },
+      axisA:[1,0,0], axisB:[1,0,0], angle:0.14, twist:2.60, maxForce: 3.5e4,
+      lim:[[0.02, 2.40], [-0.15, 0.15], [-0.10, 0.10]] },
     { a:'spine', b:'armL',   pa:[-0.195,0.40,0], pb:[0,0,0], type:'cone',
-      axisA:[0,-1,0], axisB:[0,-1,0], angle:1.50, twist:0.95, maxForce: 4e4 },
+      axisA:[0,-1,0], axisB:[0,-1,0], angle:2.90, twist:0.85, maxForce: 4e4,
+      lim:[[-2.35, 0.95], [-0.85, 0.85], [-2.55, 0.25]] }, // arm: fwd 135, back 54, up/out 146
     { a:'spine', b:'armR',   pa:[ 0.195,0.40,0], pb:[0,0,0], type:'cone',
-      axisA:[0,-1,0], axisB:[0,-1,0], angle:1.50, twist:0.95, maxForce: 4e4 },
+      axisA:[0,-1,0], axisB:[0,-1,0], angle:2.90, twist:0.85, maxForce: 4e4,
+      lim:[[-2.35, 0.95], [-0.85, 0.85], [-0.25, 2.55]] },
     { a:'armL',  b:'elbowL', pa:[0,-0.30,0],     pb:[0,0,0], type:'cone',
-      axisA:[1,0,0], axisB:[1,0,0], angle:0.14, twist:1.40, maxForce: 2.5e4 },
+      axisA:[1,0,0], axisB:[1,0,0], angle:0.14, twist:2.60, maxForce: 2.5e4,
+      lim:[[-2.45, -0.02], [-0.15, 0.15], [-0.12, 0.12]] }, // elbow: only folds forward 140
     { a:'armR',  b:'elbowR', pa:[0,-0.30,0],     pb:[0,0,0], type:'cone',
-      axisA:[1,0,0], axisB:[1,0,0], angle:0.14, twist:1.40, maxForce: 2.5e4 }
+      axisA:[1,0,0], axisB:[1,0,0], angle:0.14, twist:2.60, maxForce: 2.5e4,
+      lim:[[-2.45, -0.02], [-0.15, 0.15], [-0.12, 0.12]] }
   ];
 
   function playerGroups() {
@@ -192,11 +204,13 @@
       bodies[key] = body;
     }
 
+    const clamps = [];
     for (const j of joints) {
       const ba = bodies[j.a];
       const bb = bodies[j.b];
       const pa = new CANNON.Vec3(j.pa[0] * sc, j.pa[1] * sc, j.pa[2] * sc);
       const pb = new CANNON.Vec3(j.pb[0] * sc, j.pb[1] * sc, j.pb[2] * sc);
+      if (j.lim) clamps.push({ aBody: ba, bBody: bb, pa: pa.clone(), lim: j.lim });
 
       if (j.type === 'cone' && CANNON.ConeTwistConstraint) {
         const c = new CANNON.ConeTwistConstraint(ba, bb, {
@@ -214,7 +228,138 @@
       }
     }
 
-    return { root, bodies, groups, order: BONE_ORDER, allBits };
+    return { root, bodies, groups, order: BONE_ORDER, allBits, sc, clamps };
+  }
+
+  // Limb joint limits: stop a joint from bending the wrong way.
+  const _lA = new THREE.Quaternion();
+  const _lB = new THREE.Quaternion();
+  const _lR = new THREE.Quaternion();
+  const _lN = new THREE.Quaternion();
+  const _lD = new THREE.Quaternion();
+  const _lT = new THREE.Quaternion();
+  const _lE = new THREE.Euler();
+  const _lP = new CANNON.Vec3();
+  const _lV = new CANNON.Vec3();
+  const _lW = new CANNON.Vec3();
+  const _lC = new CANNON.Quaternion();
+
+  function clampLimb(c) {
+    const A = c.aBody, B = c.bBody;
+    _lA.set(A.quaternion.x, A.quaternion.y, A.quaternion.z, A.quaternion.w);
+    _lB.set(B.quaternion.x, B.quaternion.y, B.quaternion.z, B.quaternion.w);
+    _lR.copy(_lA).invert().multiply(_lB);
+    _lE.setFromQuaternion(_lR, 'XYZ');
+    const ox = _lE.x, oy = _lE.y, oz = _lE.z;
+    const x = Math.max(c.lim[0][0], Math.min(c.lim[0][1], ox));
+    const y = Math.max(c.lim[1][0], Math.min(c.lim[1][1], oy));
+    const z = Math.max(c.lim[2][0], Math.min(c.lim[2][1], oz));
+    if (x === ox && y === oy && z === oz) return;
+
+    _lR.setFromEuler(_lE.set(x, y, z, 'XYZ'));
+    _lN.copy(_lA).multiply(_lR); // new world rotation of B
+    _lT.copy(_lB).invert();
+    _lD.copy(_lN).multiply(_lT); // rotation change
+
+    // Turn B around the joint pivot so the joint stays connected.
+    A.quaternion.vmult(c.pa, _lP);
+    _lP.set(A.position.x + _lP.x, A.position.y + _lP.y, A.position.z + _lP.z);
+    _lV.set(B.position.x - _lP.x, B.position.y - _lP.y, B.position.z - _lP.z);
+    _lC.set(_lD.x, _lD.y, _lD.z, _lD.w);
+    _lC.vmult(_lV, _lW);
+    B.position.set(_lP.x + _lW.x, _lP.y + _lW.y, _lP.z + _lW.z);
+    B.quaternion.set(_lN.x, _lN.y, _lN.z, _lN.w);
+
+    // Remove the angular speed that pushes past a limit.
+    _lV.set(B.angularVelocity.x - A.angularVelocity.x,
+            B.angularVelocity.y - A.angularVelocity.y,
+            B.angularVelocity.z - A.angularVelocity.z);
+    _lC.set(-A.quaternion.x, -A.quaternion.y, -A.quaternion.z, A.quaternion.w);
+    _lC.vmult(_lV, _lW);
+    let hit = false;
+    if (ox > c.lim[0][1] && _lW.x > 0) { _lW.x = 0; hit = true; }
+    if (ox < c.lim[0][0] && _lW.x < 0) { _lW.x = 0; hit = true; }
+    if (oy > c.lim[1][1] && _lW.y > 0) { _lW.y = 0; hit = true; }
+    if (oy < c.lim[1][0] && _lW.y < 0) { _lW.y = 0; hit = true; }
+    if (oz > c.lim[2][1] && _lW.z > 0) { _lW.z = 0; hit = true; }
+    if (oz < c.lim[2][0] && _lW.z < 0) { _lW.z = 0; hit = true; }
+    if (hit) {
+      _lC.set(A.quaternion.x, A.quaternion.y, A.quaternion.z, A.quaternion.w);
+      _lC.vmult(_lW, _lW);
+      B.angularVelocity.set(A.angularVelocity.x + _lW.x,
+                            A.angularVelocity.y + _lW.y,
+                            A.angularVelocity.z + _lW.z);
+    }
+  }
+
+  function clampLimbs(rd) {
+    if (!rd || !rd.clamps) return;
+    for (const c of rd.clamps) clampLimb(c);
+  }
+
+  // Waist limits like a real spine: bend forward a lot, back only a little.
+  const WAIST_FWD = 1.30;   // max forward bend (~75 deg)
+  const WAIST_BACK = 0.22;  // max backward bend (~13 deg)
+  const WAIST_SIDE = 0.40;  // max side bend (~23 deg)
+  const _wa = new THREE.Quaternion();
+  const _wb = new THREE.Quaternion();
+  const _wr = new THREE.Quaternion();
+  const _wn = new THREE.Quaternion();
+  const _wd = new THREE.Quaternion();
+  const _we = new THREE.Euler();
+  const _wp = new CANNON.Vec3();
+  const _wv = new CANNON.Vec3();
+  const _wrot = new CANNON.Vec3();
+  const _wdQuat = new CANNON.Quaternion();
+  const _wc = new CANNON.Quaternion();
+
+  function clampWaist(rd) {
+    const h = rd.bodies.hips, s = rd.bodies.spine;
+    _wa.set(h.quaternion.x, h.quaternion.y, h.quaternion.z, h.quaternion.w);
+    _wb.set(s.quaternion.x, s.quaternion.y, s.quaternion.z, s.quaternion.w);
+    _wr.copy(_wa).invert().multiply(_wb);
+    _we.setFromQuaternion(_wr, 'XYZ');
+    const x = THREE.MathUtils.clamp(_we.x, -WAIST_BACK, WAIST_FWD);
+    const z = THREE.MathUtils.clamp(_we.z, -WAIST_SIDE, WAIST_SIDE);
+    const hitX = x !== _we.x;
+    const hitZ = z !== _we.z;
+    if (!hitX && !hitZ) return;
+
+    _wn.setFromEuler(_we.set(x, _we.y, z, 'XYZ'));
+    _wr.copy(_wa).multiply(_wn); // new spine world rotation
+    _wd.copy(_wr).multiply(_wb.clone().invert()); // delta world rotation
+
+    // Rotate the spine around the waist pivot so the joint stays attached.
+    h.quaternion.vmult(_wp.set(0, 0.19 * rd.sc, 0), _wv);
+    _wp.set(h.position.x + _wv.x, h.position.y + _wv.y, h.position.z + _wv.z);
+    _wv.set(s.position.x - _wp.x, s.position.y - _wp.y, s.position.z - _wp.z);
+    _wdQuat.set(_wd.x, _wd.y, _wd.z, _wd.w);
+    _wdQuat.vmult(_wv, _wrot);
+    s.position.set(_wp.x + _wrot.x, _wp.y + _wrot.y, _wp.z + _wrot.z);
+    s.quaternion.set(_wr.x, _wr.y, _wr.z, _wr.w);
+
+    // Remove the angular speed that pushes past the limit.
+    _wv.set(s.angularVelocity.x - h.angularVelocity.x,
+            s.angularVelocity.y - h.angularVelocity.y,
+            s.angularVelocity.z - h.angularVelocity.z);
+    _wc.set(-h.quaternion.x, -h.quaternion.y, -h.quaternion.z, h.quaternion.w);
+    _wc.vmult(_wv, _wv); // relative angular speed in hips local frame
+    let changed = false;
+    if (hitX) {
+      if (_we.x >= WAIST_FWD && _wv.x > 0) { _wv.x = 0; changed = true; }
+      if (_we.x <= -WAIST_BACK && _wv.x < 0) { _wv.x = 0; changed = true; }
+    }
+    if (hitZ) {
+      if (_we.z >= WAIST_SIDE && _wv.z > 0) { _wv.z = 0; changed = true; }
+      if (_we.z <= -WAIST_SIDE && _wv.z < 0) { _wv.z = 0; changed = true; }
+    }
+    if (changed) {
+      _wc.set(h.quaternion.x, h.quaternion.y, h.quaternion.z, h.quaternion.w);
+      _wc.vmult(_wv, _wv);
+      s.angularVelocity.set(h.angularVelocity.x + _wv.x,
+                            h.angularVelocity.y + _wv.y,
+                            h.angularVelocity.z + _wv.z);
+    }
   }
 
   function wakeAll(rd) {
@@ -326,6 +471,8 @@
     world.step(1 / 60, Math.min(dt, 0.033), 4);
 
     if (playerRd) {
+      clampWaist(playerRd);
+      clampLimbs(playerRd);
       const hp = playerRd.bodies.hips.position;
       if (!isFinite(hp.x) || !isFinite(hp.y) || !isFinite(hp.z)) { stop(); return; }
       player.position.x = hp.x;
@@ -333,6 +480,8 @@
       syncBones(playerRd);
     }
     if (npcRd) {
+      clampWaist(npcRd);
+      clampLimbs(npcRd);
       const nh = npcRd.bodies.hips.position;
       if (!isFinite(nh.x) || !isFinite(nh.y) || !isFinite(nh.z)) { stop(); return; }
       if (npcIsLuna) {
