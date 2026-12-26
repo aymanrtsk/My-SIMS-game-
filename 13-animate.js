@@ -709,7 +709,7 @@ function animate() {
     }
   }
 
-  // ===================== DOGGY STYLE SEQUENCE UPDATE =====================
+  // ===================== Sync Force SEQUENCE UPDATE =====================
   if (typeof doggyActive !== 'undefined' && doggyActive) {
     doggyTime += dt;
 

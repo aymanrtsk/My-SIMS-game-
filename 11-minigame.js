@@ -46,12 +46,12 @@
   const _bhHipN = new THREE.Vector3();
   const _bhFwd = new THREE.Vector3();
 
-  // ---- Doggy style pose state ----
+  // ---- Sync Force pose state ----
   const dgHandA = { pos: new THREE.Vector3(), vel: new THREE.Vector3(), init: false };
   const dgHandB = { pos: new THREE.Vector3(), vel: new THREE.Vector3(), init: false };
   const _dgTmp = new THREE.Vector3();
 
-  // ---- Doggy style motion state (slider, auto beat, contact physics) ----
+  // ---- Sync Force motion state (slider, auto beat, contact physics) ----
   let dgLeanShift = 0;
   let dgLeanVel = 0;
   let dgAutoPhase = 0;
@@ -519,7 +519,7 @@
       bhHandB.init = false;
     }
 
-    // ---- Doggy style pose (player kneeling on both knees behind her, NPC on all fours) ----
+    // ---- Sync Force pose (player kneeling on both knees behind her, NPC on all fours) ----
     const dgP = (typeof doggyBlend !== 'undefined') ? doggyBlend : 0;
     if (dgP > 0.001) {
       const dgBreath = Math.sin(doggyTime * 2.2) * 0.012;

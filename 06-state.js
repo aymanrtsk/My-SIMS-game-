@@ -48,7 +48,7 @@ let syncDanceClosing = false;
 let syncStartNX = 0, syncStartNZ = 0, syncStartNYaw = 0;
 let syncTargetNX = 0, syncTargetNZ = 0, syncTargetNYaw = 0;
 
-// Doggy Style state
+// Sync Force state
 let doggyActive = false;
 let doggyTime = 0;
 let doggyBlend = 0;
