@@ -594,42 +594,56 @@
       legL.ankle.rotation.x = THREE.MathUtils.lerp(legL.ankle.rotation.x, 1.45, dgP);
       legR.ankle.rotation.x = THREE.MathUtils.lerp(legR.ankle.rotation.x, 1.45, dgP);
 
-      // ---------- NPC pose: on all fours, hands and knees pinned to the floor ----------
-      // Her pelvis tips forward so the skirt hangs from her waist over her hips.
+      // ---------- NPC pose ----------
+      // Chloe and Luna are on all fours: hands and knees on the floor.
+      // Mia (child, activeNpc 3) stands on her feet and bends over at the waist.
       const DG_NPC_TILT = 1.35;
       const DG_NPC_SPINE_X = 0.35;   // spine bend: arch her back a little
       const DG_NPC_KNEE_Y = 0.0539;  // knee joint height: knees stay on the floor
       const DG_NPC_KNEE_Z = -0.0770; // knee joint z: knees stay in place
       const DG_NPC_SHIN = 1.55;      // shin angle: flat on the floor
-      const dgNpcHipRot = DG_NPC_TILT + dgNpcPitch.x;
+      const DG_MIA_HIP_X = 0.10;     // small pelvis tip: her hips go back a little
+      const DG_MIA_SPINE_X = 1.38;   // waist bend: her chest goes down and forward
+      const DG_MIA_HEAD_X = -1.02;   // head lifts, so she looks forward
+      const dgIsMia = (typeof activeNpc !== 'undefined' && activeNpc === 3);
       const dgNpcZ = THREE.MathUtils.clamp(dgNpcShift, -0.02, 0.10);
       const dgKneeDz = THREE.MathUtils.clamp(DG_NPC_KNEE_Z - dgNpcZ, -0.20, 0.20);
       const dgLegDrop = Math.sqrt(Math.max(0.0001, 0.43 * 0.43 - dgKneeDz * dgKneeDz));
       const dgThighWorld = Math.atan2(-dgKneeDz, dgLegDrop);
+      // Standing legs: tilt the straight legs back, so her feet stay on the floor.
+      const dgMiaLegA = Math.asin(THREE.MathUtils.clamp(dgNpcZ / NPC3_HIP_Y, -0.25, 0.25));
+      const dgNpcHipRot = dgIsMia ? (DG_MIA_HIP_X + dgNpcPitch.x) : (DG_NPC_TILT + dgNpcPitch.x);
+      const dgNpcHipY = dgIsMia ? (NPC3_HIP_Y * Math.cos(dgMiaLegA)) : (DG_NPC_KNEE_Y + dgLegDrop);
+      const dgNpcLegX = dgIsMia ? (dgMiaLegA - dgNpcHipRot) : (dgThighWorld - dgNpcHipRot);
+      const dgNpcKneeX = dgIsMia ? 0.04 : (DG_NPC_SHIN - dgThighWorld);
+      const dgNpcAnkleX = dgIsMia ? (-0.04 - dgMiaLegA) : 1.55;
+      const dgNpcSpineX = dgIsMia ? (DG_MIA_SPINE_X + dgNpcTorso.x + dgBreath) : (DG_NPC_SPINE_X + dgNpcTorso.x + dgBreath);
+      const dgNpcHeadX = dgIsMia ? (DG_MIA_HEAD_X + dgNpcHead.x + dgBreath) : (-0.45 + dgNpcHead.x + dgBreath);
+      const dgNpcLegZ = dgIsMia ? 0.02 : 0.05;
 
-      _npcHips.position.y = THREE.MathUtils.lerp(_npcHips.position.y, DG_NPC_KNEE_Y + dgLegDrop, dgP);
+      _npcHips.position.y = THREE.MathUtils.lerp(_npcHips.position.y, dgNpcHipY, dgP);
       _npcHips.position.z = THREE.MathUtils.lerp(_npcHips.position.z, dgNpcZ, dgP);
       _npcHips.rotation.x = THREE.MathUtils.lerp(_npcHips.rotation.x, dgNpcHipRot, dgP);
       _npcHips.rotation.y = THREE.MathUtils.lerp(_npcHips.rotation.y, 0, dgP);
       _npcHips.rotation.z = THREE.MathUtils.lerp(_npcHips.rotation.z, 0, dgP);
 
-      _npcSpine.rotation.x = THREE.MathUtils.lerp(_npcSpine.rotation.x, DG_NPC_SPINE_X + dgNpcTorso.x + dgBreath, dgP);
+      _npcSpine.rotation.x = THREE.MathUtils.lerp(_npcSpine.rotation.x, dgNpcSpineX, dgP);
       _npcSpine.rotation.y = THREE.MathUtils.lerp(_npcSpine.rotation.y, 0, dgP);
       _npcSpine.rotation.z = THREE.MathUtils.lerp(_npcSpine.rotation.z, 0, dgP);
 
       _npcHeadGroup.position.x = 0;
-      _npcHeadGroup.rotation.x = THREE.MathUtils.lerp(_npcHeadGroup.rotation.x, -0.45 + dgNpcHead.x + dgBreath, dgP);
+      _npcHeadGroup.rotation.x = THREE.MathUtils.lerp(_npcHeadGroup.rotation.x, dgNpcHeadX, dgP);
       _npcHeadGroup.rotation.y = THREE.MathUtils.lerp(_npcHeadGroup.rotation.y, 0, dgP);
       _npcHeadGroup.rotation.z = THREE.MathUtils.lerp(_npcHeadGroup.rotation.z, 0, dgP);
 
-      _npcLegL.hip.rotation.x = THREE.MathUtils.lerp(_npcLegL.hip.rotation.x, dgThighWorld - dgNpcHipRot, dgP);
-      _npcLegR.hip.rotation.x = THREE.MathUtils.lerp(_npcLegR.hip.rotation.x, dgThighWorld - dgNpcHipRot, dgP);
-      _npcLegL.hip.rotation.z = THREE.MathUtils.lerp(_npcLegL.hip.rotation.z, -0.05, dgP);
-      _npcLegR.hip.rotation.z = THREE.MathUtils.lerp(_npcLegR.hip.rotation.z,  0.05, dgP);
-      _npcLegL.knee.rotation.x = THREE.MathUtils.lerp(_npcLegL.knee.rotation.x, DG_NPC_SHIN - dgThighWorld, dgP);
-      _npcLegR.knee.rotation.x = THREE.MathUtils.lerp(_npcLegR.knee.rotation.x, DG_NPC_SHIN - dgThighWorld, dgP);
-      _npcLegL.ankle.rotation.x = THREE.MathUtils.lerp(_npcLegL.ankle.rotation.x, 1.55, dgP);
-      _npcLegR.ankle.rotation.x = THREE.MathUtils.lerp(_npcLegR.ankle.rotation.x, 1.55, dgP);
+      _npcLegL.hip.rotation.x = THREE.MathUtils.lerp(_npcLegL.hip.rotation.x, dgNpcLegX, dgP);
+      _npcLegR.hip.rotation.x = THREE.MathUtils.lerp(_npcLegR.hip.rotation.x, dgNpcLegX, dgP);
+      _npcLegL.hip.rotation.z = THREE.MathUtils.lerp(_npcLegL.hip.rotation.z, -dgNpcLegZ, dgP);
+      _npcLegR.hip.rotation.z = THREE.MathUtils.lerp(_npcLegR.hip.rotation.z,  dgNpcLegZ, dgP);
+      _npcLegL.knee.rotation.x = THREE.MathUtils.lerp(_npcLegL.knee.rotation.x, dgNpcKneeX, dgP);
+      _npcLegR.knee.rotation.x = THREE.MathUtils.lerp(_npcLegR.knee.rotation.x, dgNpcKneeX, dgP);
+      _npcLegL.ankle.rotation.x = THREE.MathUtils.lerp(_npcLegL.ankle.rotation.x, dgNpcAnkleX, dgP);
+      _npcLegR.ankle.rotation.x = THREE.MathUtils.lerp(_npcLegR.ankle.rotation.x, dgNpcAnkleX, dgP);
 
       _npcArmL.shoulder.rotation.x = THREE.MathUtils.lerp(_npcArmL.shoulder.rotation.x, -1.35, dgP);
       _npcArmR.shoulder.rotation.x = THREE.MathUtils.lerp(_npcArmR.shoulder.rotation.x, -1.35, dgP);
