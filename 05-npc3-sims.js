@@ -187,7 +187,8 @@ const HAIR_GEO_V3 = 40;
 const HAIR_GEO_ROW3 = HAIR_GEO_V3 + 1;
 
 const hair3PosAttr = npc3HairMesh.geometry.attributes.position;
-const innerHair2PosAttr = npc3HairInnerMesh.geometry.attributes.position;
+const innerHair3PosAttr = npc3HairInnerMesh.geometry.attributes.position;
+const playerHair3PosAttr = npc3PlayerHairMesh.geometry.attributes.position;
 
 const hair3RestLocal = [];
 const hair3RingRestLocal = [];
@@ -198,6 +199,13 @@ const hair3VertLen = [];
 const hair3HorizLen = [];
 const hair3Pinned = [];
 const hair3RootW = [];
+const hair3DispWorld = [];
+const playerHair3RestLocal = [];
+const playerHair3MapSi = [];
+const playerHair3MapK0 = [];
+const playerHair3MapK1 = [];
+const playerHair3MapFrac = [];
+let playerHair3Init = false;
 
 // Scalp lock: rows above PIN_Y move fully with the head tilt.
 // Rows below LOOSE_Y hang in the yaw-only frame. In between, the rest frame
@@ -229,6 +237,7 @@ const _hair3HeadRestM = new THREE.Matrix4();
 const _hair3YawQ = new THREE.Quaternion();
 const _hair3FwdTmp = new THREE.Vector3();
 const _hair3UpAxis = new THREE.Vector3(0, 1, 0);
+const _hair3HeadScale = new THREE.Vector3();
 
 // Hair rest frame: head position and facing (yaw) only, no head tilt.
 // This keeps the hair hanging down her back when her head tilts up or forward.
@@ -238,11 +247,14 @@ function getHairRestMatrix3(out, isRagdoll) {
     return out;
   }
   npc3HeadGroup.getWorldQuaternion(_hair3Q);
+  // Mia's head group has its own scale (big child head) on top of the rig
+  // scale. The rest frame must include that scale, or the hair rest shape
+  // and the constraint lengths will not match.
+  npc3HeadGroup.getWorldScale(_hair3HeadScale);
   _hair3FwdTmp.set(0, 0, 1).applyQuaternion(_hair3Q);
   const yaw = Math.atan2(_hair3FwdTmp.x, _hair3FwdTmp.z);
   _hair3YawQ.setFromAxisAngle(_hair3UpAxis, yaw);
-  out.makeRotationFromQuaternion(_hair3YawQ);
-  out.setPosition(_hair3HeadPos);
+  out.compose(_hair3HeadPos, _hair3YawQ, _hair3HeadScale);
   return out;
 }
 
@@ -258,6 +270,7 @@ function initHairSim3() {
   hair3HorizLen.length = 0;
   hair3Pinned.length = 0;
   hair3RootW.length = 0;
+  hair3DispWorld.length = 0;
 
   for (let si = 0; si < HAIR_AZ3; si++) {
     const gi = Math.round((si / HAIR_AZ3) * HAIR_GEO_AZ3) % HAIR_GEO_AZ3;
@@ -269,6 +282,7 @@ function initHairSim3() {
     hair3Prev[si] = [];
     hair3Pinned[si] = [];
     hair3RootW[si] = [];
+    hair3DispWorld[si] = [];
 
     for (let k = 0; k < HAIR_K3; k++) {
       const v = k / (HAIR_K3 - 1);
@@ -292,6 +306,7 @@ function initHairSim3() {
       hair3Pinned[si][k] = rl.y >= HAIR_PIN_Y3 || isFront3;
       const w = (rl.y - HAIR_LOOSE_Y3) / (HAIR_PIN_Y3 - HAIR_LOOSE_Y3);
       hair3RootW[si][k] = w < 0 ? 0 : (w > 1 ? 1 : w);
+      hair3DispWorld[si][k] = new THREE.Vector3();
     }
   }
 
@@ -309,6 +324,62 @@ function initHairSim3() {
   npc3HeadGroup.getWorldPosition(_hair3LastHeadPos);
   hair3HasLastHead = true;
   hair3Init = true;
+  playerHair3Init = false;
+  initPlayerHairMap3();
+}
+
+// Map every vertex of the player-style base hair to the hair sim grid so the
+// whole hairstyle (not just the outer bob) follows the physics.
+function initPlayerHairMap3() {
+  if (playerHair3Init) return;
+  playerHair3RestLocal.length = 0;
+  playerHair3MapSi.length = 0;
+  playerHair3MapK0.length = 0;
+  playerHair3MapK1.length = 0;
+  playerHair3MapFrac.length = 0;
+
+  const count = playerHair3PosAttr.count;
+  for (let vi = 0; vi < count; vi++) {
+    const x = playerHair3PosAttr.getX(vi);
+    const y = playerHair3PosAttr.getY(vi);
+    const z = playerHair3PosAttr.getZ(vi);
+    playerHair3RestLocal.push(new THREE.Vector3(x, y, z));
+
+    let a = Math.atan2(x, z);
+    let si = Math.round((a + Math.PI) / (Math.PI * 2) * HAIR_AZ3);
+    if (si >= HAIR_AZ3) si -= HAIR_AZ3;
+    if (si < 0) si += HAIR_AZ3;
+
+    const yBot = hair3RestLocal[si][0].y;
+    const yTop = hair3RestLocal[si][HAIR_K3 - 1].y;
+    let kf;
+    if (y <= yBot) {
+      kf = 0;
+    } else if (y >= yTop) {
+      kf = HAIR_K3 - 1;
+    } else {
+      kf = 0;
+      for (let k = 0; k < HAIR_K3 - 1; k++) {
+        const y0 = hair3RestLocal[si][k].y;
+        const y1 = hair3RestLocal[si][k + 1].y;
+        if (y >= y0 && y <= y1) {
+          kf = k + (y - y0) / Math.max(1e-6, y1 - y0);
+          break;
+        }
+      }
+    }
+    let k0 = Math.floor(kf);
+    if (k0 >= HAIR_K3 - 1) k0 = HAIR_K3 - 2;
+    if (k0 < 0) k0 = 0;
+    const k1 = k0 + 1;
+    const frac = kf - k0;
+
+    playerHair3MapSi.push(si);
+    playerHair3MapK0.push(k0);
+    playerHair3MapK1.push(k1);
+    playerHair3MapFrac.push(frac);
+  }
+  playerHair3Init = true;
 }
 
 // Rest positions: blend from the hanging (yaw-only) frame at the tips to the
@@ -394,7 +465,7 @@ function updateNpc3Hair(dt) {
   const stepDt = Math.min(dt, 0.033);
   const dt2 = stepDt * stepDt;
 
-  let hgx = 0, hgy = -2.0 * dt2, hgz = 0;
+  let hgx = 0, hgy = -3.6 * dt2, hgz = 0;
   if (isRagdoll) {
     npc3HeadGroup.getWorldQuaternion(_hair3Q);
     _hair3GravVec.set(0, -1, 0).applyQuaternion(_hair3Q);
@@ -418,7 +489,7 @@ function updateNpc3Hair(dt) {
       }
 
       const tk = k / (HAIR_K3 - 1);
-      const damp = isRagdoll ? 0.88 : (0.84 + 0.05 * tk);
+      const damp = isRagdoll ? 0.91 : (0.90 + 0.045 * tk);
 
       const vx = (p.x - pr.x) * damp;
       const vy = (p.y - pr.y) * damp;
@@ -437,10 +508,12 @@ function updateNpc3Hair(dt) {
     }
   }
 
-  const headR = 0.22;
+  // Mia is small (rig scale ~0.54), so these world radii must be small too.
+  // They come from her skull and torso size, not the adult sizes.
+  const headR = 0.124;
   npc3Spine.localToWorld(_hair3SpineA.set(0, 0.08, 0));
   npc3Spine.localToWorld(_hair3SpineB.set(0, 0.40, 0));
-  const torsoR = 0.12;
+  const torsoR = 0.082;
 
   const ITERS = 5;
   for (let iter = 0; iter < ITERS; iter++) {
@@ -449,8 +522,8 @@ function updateNpc3Hair(dt) {
         if (hair3Pinned[si][k]) continue;
         const tk = k / (HAIR_K3 - 1);
         const shapeK = isRagdoll
-          ? (0.018 + 0.085 * tk * tk)
-          : (0.012 + 0.075 * tk * tk);
+          ? (0.008 + 0.040 * tk * tk)
+          : (0.004 + 0.028 * tk * tk);
         hair3Pos[si][k].lerp(hair3RestWorld[si][k], shapeK);
       }
     }
@@ -569,7 +642,7 @@ function updateNpc3Hair(dt) {
       hair3PosAttr.setXYZ(idx, _hair3LocalTmp.x, _hair3LocalTmp.y, _hair3LocalTmp.z);
 
       const thick = 0.93;
-      innerHair2PosAttr.setXYZ(
+      innerHair3PosAttr.setXYZ(
         idx,
         _hair3LocalTmp.x * thick,
         _hair3LocalTmp.y,
@@ -579,9 +652,32 @@ function updateNpc3Hair(dt) {
   }
 
   hair3PosAttr.needsUpdate = true;
-  innerHair2PosAttr.needsUpdate = true;
+  innerHair3PosAttr.needsUpdate = true;
   npc3HairMesh.geometry.computeVertexNormals();
   npc3HairInnerMesh.geometry.computeVertexNormals();
+
+  // Drive the player-style base hair with the same physics displacement field.
+  if (!playerHair3Init) initPlayerHairMap3();
+  for (let si = 0; si < HAIR_AZ3; si++) {
+    for (let k = 0; k < HAIR_K3; k++) {
+      hair3DispWorld[si][k].subVectors(hair3Pos[si][k], hair3RestWorld[si][k]);
+    }
+  }
+  const headM = npc3HeadGroup.matrixWorld;
+  for (let vi = 0; vi < playerHair3RestLocal.length; vi++) {
+    const si = playerHair3MapSi[vi];
+    const k0 = playerHair3MapK0[vi];
+    const k1 = playerHair3MapK1[vi];
+    const frac = playerHair3MapFrac[vi];
+
+    _hair3V1.copy(hair3DispWorld[si][k0]).lerp(hair3DispWorld[si][k1], frac);
+    _hair3WorldTmp.copy(playerHair3RestLocal[vi]).applyMatrix4(headM);
+    _hair3WorldTmp.add(_hair3V1);
+    _hair3LocalTmp.copy(_hair3WorldTmp).applyMatrix4(_hair3InvHead);
+    playerHair3PosAttr.setXYZ(vi, _hair3LocalTmp.x, _hair3LocalTmp.y, _hair3LocalTmp.z);
+  }
+  playerHair3PosAttr.needsUpdate = true;
+  npc3PlayerHairMesh.geometry.computeVertexNormals();
 }
 
 
@@ -798,7 +894,7 @@ function updateNpc3Skirt(dt) {
   npc3Skirt.geometry.computeVertexNormals();
   npc3Skirt.geometry.computeBoundingSphere();
 
-  // Short bob hair: static, no physics.
+  // Short bob hair: full physics is handled in updateNpc3Hair.
 }
 
 window.updateNpc3Hair = updateNpc3Hair;

@@ -2059,6 +2059,7 @@ function animate() {
       const _sdNpcLegL = activeNpcPick('LegL');
       const _sdNpcLegR = activeNpcPick('LegR');
       const _sdNpcBlushMat = activeNpcPick('BlushMat');
+      const sdIsMia = (typeof activeNpc !== 'undefined' && activeNpc === 3);
       const syncP = syncDanceBlend;
       const syncSway = Math.sin(syncDanceTime * 1.8) * 0.006 * syncP;
       const syncBreath = Math.sin(syncDanceTime * 2.2) * 0.01 * syncP;
@@ -2128,24 +2129,31 @@ function animate() {
       syncPrevShift = syncBodyShift;
       const sj = syncJelly.x * syncP;
 
-      // Sit back on heels — hips low, bottom resting on heels/ankles
+      // Mia (child, activeNpc 3) stands upright. The others sit back on their heels.
       const kneeHipY = 0.26;
-      _sdNpcHips.position.y = THREE.MathUtils.lerp(_sdNpcHips.position.y, kneeHipY + sj * 0.018, syncP);
-      _sdNpcHips.position.z = THREE.MathUtils.lerp(_sdNpcHips.position.z, -0.15 + sj * 0.04, syncP);
-      _sdNpcHips.rotation.x = THREE.MathUtils.lerp(_sdNpcHips.rotation.x, -0.06 + sj * 0.09, syncP);
+      const sdHipY = sdIsMia ? (NPC3_HIP_Y + sj * 0.010) : (kneeHipY + sj * 0.018);
+      const sdHipZ = sdIsMia ? (sj * 0.02) : (-0.15 + sj * 0.04);
+      const sdHipRX = sdIsMia ? (0.02 + sj * 0.05) : (-0.06 + sj * 0.09);
+      _sdNpcHips.position.y = THREE.MathUtils.lerp(_sdNpcHips.position.y, sdHipY, syncP);
+      _sdNpcHips.position.z = THREE.MathUtils.lerp(_sdNpcHips.position.z, sdHipZ, syncP);
+      _sdNpcHips.rotation.x = THREE.MathUtils.lerp(_sdNpcHips.rotation.x, sdHipRX, syncP);
       _sdNpcHips.rotation.y = THREE.MathUtils.lerp(_sdNpcHips.rotation.y, 0, syncP);
       _sdNpcHips.rotation.z = THREE.MathUtils.lerp(_sdNpcHips.rotation.z, syncSway * 0.3, syncP);
 
-      _sdNpcLegL.hip.rotation.x = THREE.MathUtils.lerp(_sdNpcLegL.hip.rotation.x, -1.05 + sj * 0.07, syncP);
-      _sdNpcLegR.hip.rotation.x = THREE.MathUtils.lerp(_sdNpcLegR.hip.rotation.x, -1.05 + sj * 0.07, syncP);
-      _sdNpcLegL.hip.rotation.z = THREE.MathUtils.lerp(_sdNpcLegL.hip.rotation.z, -0.06, syncP);
-      _sdNpcLegR.hip.rotation.z = THREE.MathUtils.lerp(_sdNpcLegR.hip.rotation.z, 0.06, syncP);
+      const sdHipLegX = sdIsMia ? (-0.02 + sj * 0.03) : (-1.05 + sj * 0.07);
+      const sdHipLegZ = sdIsMia ? 0.02 : 0.06;
+      const sdKneeX = sdIsMia ? (0.04 - sj * 0.03) : (2.62 - sj * 0.14);
+      const sdAnkleX = sdIsMia ? (-0.02 + sj * 0.02) : (1.55 + sj * 0.06);
+      _sdNpcLegL.hip.rotation.x = THREE.MathUtils.lerp(_sdNpcLegL.hip.rotation.x, sdHipLegX, syncP);
+      _sdNpcLegR.hip.rotation.x = THREE.MathUtils.lerp(_sdNpcLegR.hip.rotation.x, sdHipLegX, syncP);
+      _sdNpcLegL.hip.rotation.z = THREE.MathUtils.lerp(_sdNpcLegL.hip.rotation.z, -sdHipLegZ, syncP);
+      _sdNpcLegR.hip.rotation.z = THREE.MathUtils.lerp(_sdNpcLegR.hip.rotation.z, sdHipLegZ, syncP);
 
-      _sdNpcLegL.knee.rotation.x = THREE.MathUtils.lerp(_sdNpcLegL.knee.rotation.x, 2.62 - sj * 0.14, syncP);
-      _sdNpcLegR.knee.rotation.x = THREE.MathUtils.lerp(_sdNpcLegR.knee.rotation.x, 2.62 - sj * 0.14, syncP);
+      _sdNpcLegL.knee.rotation.x = THREE.MathUtils.lerp(_sdNpcLegL.knee.rotation.x, sdKneeX, syncP);
+      _sdNpcLegR.knee.rotation.x = THREE.MathUtils.lerp(_sdNpcLegR.knee.rotation.x, sdKneeX, syncP);
 
-      _sdNpcLegL.ankle.rotation.x = THREE.MathUtils.lerp(_sdNpcLegL.ankle.rotation.x, 1.55 + sj * 0.06, syncP);
-      _sdNpcLegR.ankle.rotation.x = THREE.MathUtils.lerp(_sdNpcLegR.ankle.rotation.x, 1.55 + sj * 0.06, syncP);
+      _sdNpcLegL.ankle.rotation.x = THREE.MathUtils.lerp(_sdNpcLegL.ankle.rotation.x, sdAnkleX, syncP);
+      _sdNpcLegR.ankle.rotation.x = THREE.MathUtils.lerp(_sdNpcLegR.ankle.rotation.x, sdAnkleX, syncP);
 
       // Torso slightly forward to keep hands on player's hips
       _sdNpcSpine.rotation.x = THREE.MathUtils.lerp(_sdNpcSpine.rotation.x, 0.45 + syncBreath + sj * 0.05, syncP);
