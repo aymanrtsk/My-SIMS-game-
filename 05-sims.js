@@ -308,6 +308,52 @@ const _jkGravVec = new THREE.Vector3();
 const _jkSpinePos = new THREE.Vector3();
 const _jkFollowDir = new THREE.Vector3();
 const _jkHipsQ = new THREE.Quaternion();
+const _jkInvHips = new THREE.Matrix4();
+const _jkCapA = new THREE.Vector3();
+const _jkCapB = new THREE.Vector3();
+const _jkCapP = new THREE.Vector3();
+// Torso and pelvis capsules in the body's own local space.
+// The torso is thin along local Z, so the capsule must rotate with the player.
+const _jkTorsoLocalA = new THREE.Vector3(0, 0.10, 0);
+const _jkTorsoLocalB = new THREE.Vector3(0, 0.43, 0);
+const _jkPelvisLocalA = new THREE.Vector3(0, -0.09, 0);
+const _jkPelvisLocalB = new THREE.Vector3(0, 0.08, 0);
+
+// Same capsule push as collideJacketCapsule, but done in the local space of a
+// moving body part (spine or hips). p is world space; invFrame/frame convert.
+function collideJacketCapsuleInFrame(p, a, b, radius, zRatio, invFrame, frame) {
+  const zr = zRatio || 1.0;
+
+  // a and b are already in local space. Only p comes from world space.
+  _jkCapA.copy(a);
+  _jkCapB.copy(b);
+  _jkCapP.copy(p).applyMatrix4(invFrame);
+
+  _jkV1.subVectors(_jkCapB, _jkCapA);
+  _jkV2.subVectors(_jkCapP, _jkCapA);
+  const lenSq = _jkV1.lengthSq();
+  let t = lenSq > 1e-8 ? _jkV2.dot(_jkV1) / lenSq : 0;
+  if (t < 0) t = 0;
+  else if (t > 1) t = 1;
+
+  _jkV3.copy(_jkCapA).addScaledVector(_jkV1, t);
+  _jkV4.subVectors(_jkCapP, _jkV3);
+
+  const dzS = _jkV4.z / zr;
+  const distSq = _jkV4.x * _jkV4.x + _jkV4.y * _jkV4.y + dzS * dzS;
+
+  if (distSq < radius * radius) {
+    const dist = Math.sqrt(distSq);
+    if (dist > 1e-5) {
+      _jkV4.multiplyScalar((radius - dist) / dist);
+      _jkCapP.add(_jkV4);
+    } else {
+      _jkV4.set(1, 0, 0).multiplyScalar(radius);
+      _jkCapP.copy(_jkV3).add(_jkV4);
+    }
+    p.copy(_jkCapP).applyMatrix4(frame);
+  }
+}
 
 function collideJacketCapsule(p, a, b, radius, zRatio) {
   const zr = zRatio || 1.0;
@@ -514,15 +560,12 @@ function updatePlayerJacket(dt) {
   }
 
   spine.getWorldPosition(_jkSpinePos);
-  spine.localToWorld(_jkSpineWorldA.set(0, 0.10, 0));
-  spine.localToWorld(_jkSpineWorldB.set(0, 0.43, 0));
-  const torsoR = isRagdoll ? 0.186 : 0.180;
-
-  hips.getWorldPosition(_jkHipsA);
-  _jkHipsA.y -= 0.09;
-  hips.getWorldPosition(_jkHipsB);
-  _jkHipsB.y += 0.08;
-  const pelvisR = isRagdoll ? 0.160 : 0.152;
+  _jkInvSpine.copy(spine.matrixWorld).invert();
+  _jkInvHips.copy(hips.matrixWorld).invert();
+  // The torso mesh breathes and squashes, so its capsule radius must follow
+  // torso.scale.x. Spine scale is handled by the local-space conversion.
+  const torsoR = (isRagdoll ? 0.186 : 0.180) * torso.scale.x;
+  const pelvisR = isRagdoll ? 0.168 : 0.160;
 
   legL.hip.getWorldPosition(_jkLLegA);
   legL.knee.getWorldPosition(_jkLLegB);
@@ -613,8 +656,8 @@ function updatePlayerJacket(dt) {
         if (jkPinned[i][j]) continue;
         const p = jkPos[i][j];
 
-        collideJacketCapsule(p, _jkSpineWorldA, _jkSpineWorldB, torsoR, JACKET_Z_SCALE);
-        collideJacketCapsule(p, _jkHipsA, _jkHipsB, pelvisR, JACKET_Z_SCALE);
+        collideJacketCapsuleInFrame(p, _jkTorsoLocalA, _jkTorsoLocalB, torsoR, JACKET_Z_SCALE, _jkInvSpine, spine.matrixWorld);
+        collideJacketCapsuleInFrame(p, _jkPelvisLocalA, _jkPelvisLocalB, pelvisR, JACKET_Z_SCALE, _jkInvHips, hips.matrixWorld);
 
         collideJacketCapsule(p, _jkLLegA, _jkLLegB, thighR, 1.0);
         collideJacketCapsule(p, _jkRLegA, _jkRLegB, thighR, 1.0);
@@ -623,8 +666,6 @@ function updatePlayerJacket(dt) {
       }
     }
   }
-
-  _jkInvSpine.copy(spine.matrixWorld).invert();
 
   for (let i = 0; i < JK_AZ; i++) {
     for (let j = 0; j < JK_ROW; j++) {

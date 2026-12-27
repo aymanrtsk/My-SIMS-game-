@@ -271,12 +271,12 @@ npc3Rig.add(npc3Hips);
 
 const npc3PelvisPts = [
   [0.0001, -0.105],
-  [0.078, -0.100],
-  [0.124, -0.058],
-  [0.158, -0.010],
-  [0.168, 0.045],
-  [0.156, 0.095],
-  [0.132, 0.135],
+  [0.086, -0.100],
+  [0.137, -0.058],
+  [0.174, -0.010],
+  [0.186, 0.045],
+  [0.172, 0.095],
+  [0.145, 0.135],
   [0.0001, 0.145]
 ];
 const npc3Pelvis = addMesh(npc3Hips, makeProfileGeo(npc3PelvisPts, 24), npc3TightsMat);
@@ -284,7 +284,7 @@ npc3Pelvis.scale.z = 0.74;
 
 function buildNpc3Leg(side) {
   const hip = new THREE.Group();
-  hip.position.set(side * 0.076, 0, 0);
+  hip.position.set(side * 0.086, 0, 0);
   hip.rotation.z = side * 0.02;
   npc3Hips.add(hip);
 
@@ -323,11 +323,11 @@ const npc3TorsoPts = [
   [0.114 * NPC3_TORSO, 0.055],
   [0.104 * NPC3_TORSO, 0.130],
   [0.112 * NPC3_TORSO, 0.195],
-  [0.128 * NPC3_TORSO, 0.275],
-  [0.136 * NPC3_TORSO, 0.340],
-  [0.130 * NPC3_TORSO, 0.400],
-  [0.088 * NPC3_TORSO, 0.442],
-  [0.060 * NPC3_TORSO, 0.474],
+  [0.120 * NPC3_TORSO, 0.275],
+  [0.114 * NPC3_TORSO, 0.340],
+  [0.102 * NPC3_TORSO, 0.400],
+  [0.074 * NPC3_TORSO, 0.442],
+  [0.054 * NPC3_TORSO, 0.474],
   [0.0001, 0.488]
 ];
 const npc3Torso = addMesh(npc3Spine, makeProfileGeo(npc3TorsoPts, 28), npc3TopMat);
@@ -501,7 +501,7 @@ npc3PlayerHairMesh.frustumCulled = false;
 
 function buildNpc3Arm(side) {
   const shoulder = new THREE.Group();
-  shoulder.position.set(side * 0.125, 0.392, 0);
+  shoulder.position.set(side * 0.096, 0.392, 0);
   shoulder.rotation.z = side * 0.08;
   npc3Spine.add(shoulder);
 

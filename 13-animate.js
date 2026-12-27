@@ -1904,15 +1904,16 @@ function animate() {
     npc3ArmR.shoulder.rotation.x = -npcArmWalk * nswArm * nStride + (-0.03 + 0.022 * Math.sin(npc3IdlePhase * 0.75 + 1.6)) * nIdleW;
     npc3ArmL.shoulder.rotation.y = 0;
     npc3ArmR.shoulder.rotation.y = 0;
-    npc3ArmL.shoulder.rotation.z = -0.09 - 0.010 * nSway * nIdleW - 0.12 * nStepEnv;
-    npc3ArmR.shoulder.rotation.z =  0.09 - 0.010 * nSway * nIdleW + 0.12 * nStepEnv;
+    npc3ArmL.shoulder.rotation.z = -0.20 - 0.010 * nSway * nIdleW - 0.12 * nStepEnv;
+    npc3ArmR.shoulder.rotation.z =  0.20 - 0.010 * nSway * nIdleW + 0.12 * nStepEnv;
 
     npc3ArmL.elbow.rotation.x = -(0.15 + 0.45 * npcArmWalk * Math.max(0, -nswElbow) * nStride + 0.05 * nIdleW + 0.14 * nStepEnv);
     npc3ArmR.elbow.rotation.x = -(0.15 + 0.45 * npcArmWalk * Math.max(0,  nswElbow) * nStride + 0.05 * nIdleW + 0.14 * nStepEnv);
     npc3ArmL.elbow.rotation.y = 0;
     npc3ArmR.elbow.rotation.y = 0;
-    npc3ArmL.elbow.rotation.z = 0;
-    npc3ArmR.elbow.rotation.z = 0;
+    // Angle the lower arms out so the hands clear her wider hips and legs.
+    npc3ArmL.elbow.rotation.z = -0.18;
+    npc3ArmR.elbow.rotation.z =  0.18;
 
     npc3ArmL.wrist.rotation.x =  0.08 * npcArmWalk * Math.sin(npc3WalkPhase - 0.45) * nStride + 0.04 * nIdleW * Math.sin(npc3IdlePhase * 0.7);
     npc3ArmR.wrist.rotation.x = -0.08 * npcArmWalk * Math.sin(npc3WalkPhase - 0.45) * nStride + 0.04 * nIdleW * Math.sin(npc3IdlePhase * 0.7 + 1.2);

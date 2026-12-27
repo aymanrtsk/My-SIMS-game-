@@ -34,7 +34,7 @@ const glintMat     = new THREE.MeshBasicMaterial({ color: 0xffffff });
 const FEMALE_BODY_TYPES = {
   adult: { scale: 0.92, headScale: 1.04, limb: 1.15, torso: 1.10 },
   teen:  { scale: 0.87, headScale: 1.06, limb: 1.26, torso: 1.18 },
-  child: { scale: 0.54, headScale: 1.36, limb: 1.28, torso: 1.20 }
+  child: { scale: 0.54, headScale: 1.36, limb: 1.45, torso: 1.34 }
 };
 
 // ============ GEOMETRY HELPERS ============
