@@ -311,16 +311,16 @@ npcRig.add(npcHips);
 
 const npcPelvisPts = [
   [0.0001, -0.105],
-  [0.091, -0.100],
-  [0.146, -0.058],
-  [0.185, -0.010],
-  [0.195, 0.045],
-  [0.182, 0.095],
-  [0.153, 0.135],
+  [0.070, -0.100],
+  [0.112, -0.058],
+  [0.142, -0.010],
+  [0.150, 0.045],
+  [0.140, 0.095],
+  [0.118, 0.135],
   [0.0001, 0.145]
 ];
 const npcPelvis = addMesh(npcHips, makeProfileGeo(npcPelvisPts, 24), npcTightsMat);
-npcPelvis.scale.z = 0.74;
+npcPelvis.scale.set(1.40, 1.0, 0.74);
 
 const npcSkirt = addMesh(npcHips, createSkirtGeo(), npcSkirtMat);
 npcSkirt.receiveShadow = false;
