@@ -238,6 +238,13 @@ const _hair3YawQ = new THREE.Quaternion();
 const _hair3FwdTmp = new THREE.Vector3();
 const _hair3UpAxis = new THREE.Vector3(0, 1, 0);
 const _hair3HeadScale = new THREE.Vector3();
+const _hair3ArmLS = new THREE.Vector3();
+const _hair3ArmLE = new THREE.Vector3();
+const _hair3ArmLW = new THREE.Vector3();
+const _hair3ArmRS = new THREE.Vector3();
+const _hair3ArmRE = new THREE.Vector3();
+const _hair3ArmRW = new THREE.Vector3();
+const _hair3PelvisPos = new THREE.Vector3();
 
 // Hair rest frame: head position and facing (yaw) only, no head tilt.
 // This keeps the hair hanging down her back when her head tilts up or forward.
@@ -510,10 +517,20 @@ function updateNpc3Hair(dt) {
 
   // Mia is small (rig scale ~0.54), so these world radii must be small too.
   // They come from her skull and torso size, not the adult sizes.
-  const headR = 0.124;
+  const headR = 0.132;
   npc3Spine.localToWorld(_hair3SpineA.set(0, 0.08, 0));
   npc3Spine.localToWorld(_hair3SpineB.set(0, 0.40, 0));
-  const torsoR = 0.082;
+  const torsoR = 0.086;
+  npc3Hips.getWorldPosition(_hair3PelvisPos);
+  npc3ArmL.shoulder.getWorldPosition(_hair3ArmLS);
+  npc3ArmL.elbow.getWorldPosition(_hair3ArmLE);
+  npc3ArmL.wrist.getWorldPosition(_hair3ArmLW);
+  npc3ArmR.shoulder.getWorldPosition(_hair3ArmRS);
+  npc3ArmR.elbow.getWorldPosition(_hair3ArmRE);
+  npc3ArmR.wrist.getWorldPosition(_hair3ArmRW);
+  const armUpperR = 0.052;
+  const armLowerR = 0.040;
+  const pelvisR = 0.105;
 
   const ITERS = 5;
   for (let iter = 0; iter < ITERS; iter++) {
@@ -610,6 +627,11 @@ function updateNpc3Hair(dt) {
         }
 
         collideHairCapsule3(p, _hair3SpineA, _hair3SpineB, torsoR);
+        collideHairCapsule3(p, _hair3PelvisPos, _hair3SpineA, pelvisR);
+        collideHairCapsule3(p, _hair3ArmLS, _hair3ArmLE, armUpperR);
+        collideHairCapsule3(p, _hair3ArmLE, _hair3ArmLW, armLowerR);
+        collideHairCapsule3(p, _hair3ArmRS, _hair3ArmRE, armUpperR);
+        collideHairCapsule3(p, _hair3ArmRE, _hair3ArmRW, armLowerR);
 
         if (p.y < 0.02) p.y = 0.02;
       }

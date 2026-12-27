@@ -477,17 +477,20 @@ function updatePlayerJacket(dt) {
   }
   jkWasRagdoll = isRagdoll;
 
-  // Partial follow: cloth lags behind movement (more visible at slow walking)
+  // Partial follow: the top rows move fully with the body. The lower rows
+  // move less, so the hem trails back when you walk and swings when you stop.
   if (_jkDelta.lengthSq() > 0) {
     const invDt = 1 / Math.max(dt, 0.0001);
     const rootSpeed = Math.sqrt(_jkDelta.lengthSq()) * invDt;
     const speedNorm = THREE.MathUtils.clamp(rootSpeed / 4.0, 0, 1);
-    const followAmt = THREE.MathUtils.lerp(0.66, 0.96, smoothstep(0.12, 0.85, speedNorm));
-
-    _jkFollowDelta.copy(_jkDelta).multiplyScalar(followAmt);
+    const followLow = THREE.MathUtils.lerp(0.52, 0.94, smoothstep(0.12, 0.85, speedNorm));
 
     for (let i = 0; i < JK_AZ; i++) {
       for (let j = 0; j < JK_ROW; j++) {
+        const tk = j / JK_V;
+        const topStiff = smoothstep(0.20, 0.55, tk);
+        const fAmt = THREE.MathUtils.lerp(followLow, 1.0, topStiff);
+        _jkFollowDelta.copy(_jkDelta).multiplyScalar(fAmt);
         jkPos[i][j].add(_jkFollowDelta);
         jkPrev[i][j].add(_jkFollowDelta);
       }
@@ -580,9 +583,10 @@ function updatePlayerJacket(dt) {
       for (let j = 0; j < JK_ROW; j++) {
         if (jkPinned[i][j]) continue;
         const tk = j / JK_V;
+        // Firm enough to return the hem quickly after it swings back.
         const shapeK = isRagdoll
           ? (0.012 + 0.06 * tk * tk)
-          : (0.0015 + 0.028 * tk * tk);
+          : (0.0028 + 0.030 * tk * tk);
         jkPos[i][j].lerp(jkRestWorld[i][j], shapeK);
       }
     }
