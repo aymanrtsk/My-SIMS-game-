@@ -120,14 +120,14 @@ function createFemaleHairGeo2(yCut) {
       yBottom = 0.100 + partLift + sweepDip + scallop;
     } else if (absA < 1.16) {
       const t = smoothstep(0.76, 1.16, absA);
-      yBottom = 0.100 + (-0.180 - 0.100) * t;
+      yBottom = 0.100 + (-0.260 - 0.100) * t;
     } else if (absA < 1.85) {
       const t = smoothstep(1.16, 1.85, absA);
-      yBottom = -0.180 + (-0.305 - (-0.180)) * t;
+      yBottom = -0.260 + (-0.420 - (-0.260)) * t;
     } else {
       const t = smoothstep(1.85, Math.PI, absA);
-      const backHem = -0.325 + 0.008 * Math.cos(a * 8.0);
-      yBottom = -0.305 + (backHem - (-0.305)) * t;
+      const backHem = -0.460 + 0.008 * Math.cos(a * 8.0);
+      yBottom = -0.420 + (backHem - (-0.420)) * t;
     }
 
     // Optional shorter hem for inner static layer
@@ -149,7 +149,7 @@ function createFemaleHairGeo2(yCut) {
 
       const below = Math.max(0, 0.035 - y);
       if (below > 0) {
-        const tDown = Math.min(1, below / 0.365);
+        const tDown = Math.min(1, below / 0.480);
         const blend = smoothstep(0.0, 0.14, tDown);
 
         const sidePuff = 0.016 * (sinA * sinA);
@@ -189,7 +189,7 @@ function createFemaleHairGeo2(yCut) {
       const lockWave = Math.pow(lockRaw, 0.66);
 
       const bottomEnv = smoothstep(0.0, 0.10, v) * (1 - 0.30 * smoothstep(0.88, 1.0, v));
-      const lockAmp = 0.018 * (0.68 + 0.32 * below / 0.32);
+      const lockAmp = 0.018 * (0.68 + 0.32 * below / 0.48);
       const lockDisp = (lockWave - 0.5) * lockAmp * bottomEnv;
 
       const bottomTuck = -0.009 * (1 - smoothstep(0.0, 0.08, v));
