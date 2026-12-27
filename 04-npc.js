@@ -320,7 +320,7 @@ const npcPelvisPts = [
   [0.0001, 0.145]
 ];
 const npcPelvis = addMesh(npcHips, makeProfileGeo(npcPelvisPts, 24), npcTightsMat);
-npcPelvis.scale.set(1.40, 1.0, 0.74);
+npcPelvis.scale.set(1.20, 1.0, 0.74);
 
 const npcSkirt = addMesh(npcHips, createSkirtGeo(), npcSkirtMat);
 npcSkirt.receiveShadow = false;
@@ -329,7 +329,7 @@ npcSkirt.visible = false;
 
 const npcWaistBand = addMesh(
   npcHips,
-  new THREE.CylinderGeometry(0.158, 0.160, 0.034, 28),
+  new THREE.CylinderGeometry(0.140, 0.142, 0.034, 28),
   npcWaistMat
 );
 npcWaistBand.position.set(0, 0.106, 0);
