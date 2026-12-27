@@ -249,7 +249,7 @@ function createFemaleHairGeo2(yCut) {
 
 // ============ NATURAL TEARDROP CHEST GEOMETRY ============
 function createBoobGeo2(side) {
-  const R = 0.058;
+  const R = 0.072;
   const geo = new THREE.SphereGeometry(R, 30, 24);
   const pos = geo.attributes.position;
 
@@ -391,11 +391,11 @@ npc2Torso.scale.z = 0.76;
 // ---- Teen modest chest (jiggle meshes) ----
 const npc2BoobL = addMesh(npc2Spine, createBoobGeo2(-1), npc2TopMat);
 const npc2BoobR = addMesh(npc2Spine, createBoobGeo2( 1), npc2TopMat);
-npc2BoobL.scale.setScalar(0.68);
-npc2BoobR.scale.setScalar(0.68);
+npc2BoobL.scale.setScalar(0.82);
+npc2BoobR.scale.setScalar(0.82);
 
-const npc2BoobBaseL = new THREE.Vector3(-0.060, 0.350, 0.092);
-const npc2BoobBaseR = new THREE.Vector3( 0.060, 0.350, 0.092);
+const npc2BoobBaseL = new THREE.Vector3(-0.068, 0.340, 0.105);
+const npc2BoobBaseR = new THREE.Vector3( 0.068, 0.340, 0.105);
 
 npc2BoobL.position.copy(npc2BoobBaseL);
 npc2BoobR.position.copy(npc2BoobBaseR);
