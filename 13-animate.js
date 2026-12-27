@@ -123,6 +123,29 @@ const _syncTarget = new THREE.Vector3();
 const _lookTarget = new THREE.Vector3();
 const _lookLocal = new THREE.Vector3();
 
+// ---- Closest-character lookup for mutual head look ----
+const _lookChars = [];
+let _lookPickHead = null;
+let _lookPickDist = Infinity;
+function _lookPickClosest(fromRoot, fromX, fromZ) {
+  if (_lookChars.length === 0) {
+    if (typeof player !== 'undefined' && typeof headGroup !== 'undefined') _lookChars.push({ root: player, head: headGroup });
+    if (typeof npc !== 'undefined' && typeof npcHeadGroup !== 'undefined') _lookChars.push({ root: npc, head: npcHeadGroup });
+    if (typeof npc2 !== 'undefined' && typeof npc2HeadGroup !== 'undefined') _lookChars.push({ root: npc2, head: npc2HeadGroup });
+    if (typeof npc3 !== 'undefined' && typeof npc3HeadGroup !== 'undefined') _lookChars.push({ root: npc3, head: npc3HeadGroup });
+  }
+  let best = null;
+  let bestD = Infinity;
+  for (let i = 0; i < _lookChars.length; i++) {
+    const c = _lookChars[i];
+    if (c.root === fromRoot) continue;
+    const d = Math.hypot(c.root.position.x - fromX, c.root.position.z - fromZ);
+    if (d < bestD) { bestD = d; best = c; }
+  }
+  _lookPickHead = best ? best.head : null;
+  _lookPickDist = bestD;
+}
+
 const squash = { x: 0, v: 0 };
 const lean   = { x: 0, v: 0 };
 const npcLean = { x: 0, v: 0 };
@@ -428,10 +451,10 @@ function animate() {
   spine.scale.set(1 + sq * 0.5, 1 - sq, 1 + sq * 0.5);
   spine.position.z = 0;
 
-  // ---- Player head look at NPC face ----
-  const pdx = npc.position.x - player.position.x;
-  const pdz = npc.position.z - player.position.z;
-  const pdist = Math.hypot(pdx, pdz);
+  // ---- Player head look at the closest character ----
+  _lookPickClosest(player, player.position.x, player.position.z);
+  const pdist = _lookPickDist;
+  const pLookHead = _lookPickHead;
 
   const idlePYaw = 0.07 * pStride * sw + 0.075 * idleW * Math.sin(idlePhase * 0.43);
   const idlePPitch = hsx + 0.018 * idleW * Math.sin(idlePhase * 0.7) - 0.02 * idleW;
@@ -439,10 +462,10 @@ function animate() {
   let pTargetYaw = idlePYaw;
   let pTargetPitch = idlePPitch;
 
-  if (!anyHug && !handHolding && !npcInRagdoll && pdist < 5.2 && pdist > 0.15) {
+  if (!anyHug && !handHolding && !npcInRagdoll && pLookHead && pdist < 5.2 && pdist > 0.15) {
     const pLookW = smoothstep(5.2, 2.8, pdist) * (1 - 0.35 * pStride) * (1 - 0.9 * pTurnEnv);
 
-    npcHeadGroup.localToWorld(_lookTarget.set(0, 0.018, 0.160));
+    pLookHead.localToWorld(_lookTarget.set(0, 0.018, 0.160));
     spine.updateWorldMatrix(true, false);
     spine.worldToLocal(_lookLocal.copy(_lookTarget));
 
@@ -1193,14 +1216,20 @@ function animate() {
     let targetHeadPitch = idleNPitch;
     let nLookW = 0;
 
-    if (!anyHug && !handHolding && ((distP < 5.2 && distP > 0.15) || npcPanelOpen)) {
-      nLookW = npcPanelOpen ? 1 : (smoothstep(5.2, 2.8, distP) * (1 - 0.35 * nStride) * (1 - 0.9 * nTurnEnv));
-      if (!npcPanelOpen) {
+    _lookPickClosest(npc, npc.position.x, npc.position.z);
+    let nLookHead = _lookPickHead;
+    let nLookDist = _lookPickDist;
+    if (npcPanelOpen) { nLookHead = headGroup; nLookDist = distP; }
+    const nLookIsPlayer = nLookHead === headGroup;
+
+    if (!anyHug && !handHolding && nLookHead && nLookDist < 5.2 && nLookDist > 0.15) {
+      nLookW = npcPanelOpen ? 1 : (smoothstep(5.2, 2.8, nLookDist) * (1 - 0.35 * nStride) * (1 - 0.9 * nTurnEnv));
+      if (!npcPanelOpen && nLookIsPlayer) {
         if (npcFollowMode === 'hang') nLookW *= 0.45;
         else if (npcFollowMode === 'wander') nLookW *= 0.35;
       }
 
-      headGroup.localToWorld(_lookTarget.set(0, 0.016, 0.160));
+      nLookHead.localToWorld(_lookTarget.set(0, 0.016, 0.160));
       npcSpine.updateWorldMatrix(true, false);
       npcSpine.worldToLocal(_lookLocal.copy(_lookTarget));
 
@@ -1579,7 +1608,30 @@ function animate() {
     let targetHeadPitch = idleNPitch;
     let nLookW = 0;
 
+    _lookPickClosest(npc2, npc2.position.x, npc2.position.z);
+    const n2LookDist = _lookPickDist;
+    const n2LookHead = _lookPickHead;
 
+    if (!anyHug && !handHolding && n2LookHead && n2LookDist < 5.2 && n2LookDist > 0.15) {
+      nLookW = smoothstep(5.2, 2.8, n2LookDist) * (1 - 0.35 * nStride) * (1 - 0.9 * nTurnEnv);
+
+      n2LookHead.localToWorld(_lookTarget.set(0, 0.018, 0.160));
+      npc2Spine.updateWorldMatrix(true, false);
+      npc2Spine.worldToLocal(_lookLocal.copy(_lookTarget));
+
+      const ndx = _lookLocal.x - npc2HeadGroup.position.x;
+      const ndy = _lookLocal.y - npc2HeadGroup.position.y;
+      const ndz = _lookLocal.z - npc2HeadGroup.position.z;
+
+      const yawToFace = Math.atan2(ndx, ndz);
+      const pitchToFace = -Math.atan2(ndy, Math.hypot(ndx, ndz));
+
+      const clampedYaw = THREE.MathUtils.clamp(yawToFace, -0.88, 0.88);
+      const clampedPitch = THREE.MathUtils.clamp(pitchToFace, -0.45, 0.45);
+
+      targetHeadYaw = THREE.MathUtils.lerp(idleNYaw, clampedYaw, nLookW);
+      targetHeadPitch = THREE.MathUtils.lerp(idleNPitch, clampedPitch, nLookW);
+    }
 
     const lookAroundW = 1 - smoothstep(0.35, 0.85, nLookW);
     targetHeadYaw += npcLookAroundYaw * lookAroundW;
@@ -1944,7 +1996,30 @@ function animate() {
     let targetHeadPitch = idleNPitch;
     let nLookW = 0;
 
+    _lookPickClosest(npc3, npc3.position.x, npc3.position.z);
+    const n3LookDist = _lookPickDist;
+    const n3LookHead = _lookPickHead;
 
+    if (!anyHug && !handHolding && n3LookHead && n3LookDist < 5.2 && n3LookDist > 0.15) {
+      nLookW = smoothstep(5.2, 2.8, n3LookDist) * (1 - 0.35 * nStride) * (1 - 0.9 * nTurnEnv);
+
+      n3LookHead.localToWorld(_lookTarget.set(0, 0.018, 0.160));
+      npc3Spine.updateWorldMatrix(true, false);
+      npc3Spine.worldToLocal(_lookLocal.copy(_lookTarget));
+
+      const ndx = _lookLocal.x - npc3HeadGroup.position.x;
+      const ndy = _lookLocal.y - npc3HeadGroup.position.y;
+      const ndz = _lookLocal.z - npc3HeadGroup.position.z;
+
+      const yawToFace = Math.atan2(ndx, ndz);
+      const pitchToFace = -Math.atan2(ndy, Math.hypot(ndx, ndz));
+
+      const clampedYaw = THREE.MathUtils.clamp(yawToFace, -0.88, 0.88);
+      const clampedPitch = THREE.MathUtils.clamp(pitchToFace, -0.45, 0.45);
+
+      targetHeadYaw = THREE.MathUtils.lerp(idleNYaw, clampedYaw, nLookW);
+      targetHeadPitch = THREE.MathUtils.lerp(idleNPitch, clampedPitch, nLookW);
+    }
 
     const lookAroundW = 1 - smoothstep(0.35, 0.85, nLookW);
     targetHeadYaw += npcLookAroundYaw * lookAroundW;
