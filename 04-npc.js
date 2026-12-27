@@ -311,12 +311,12 @@ npcRig.add(npcHips);
 
 const npcPelvisPts = [
   [0.0001, -0.105],
-  [0.070, -0.100],
-  [0.112, -0.058],
-  [0.142, -0.010],
-  [0.150, 0.045],
-  [0.140, 0.095],
-  [0.118, 0.135],
+  [0.091, -0.100],
+  [0.146, -0.058],
+  [0.185, -0.010],
+  [0.195, 0.045],
+  [0.182, 0.095],
+  [0.153, 0.135],
   [0.0001, 0.145]
 ];
 const npcPelvis = addMesh(npcHips, makeProfileGeo(npcPelvisPts, 24), npcTightsMat);
@@ -329,7 +329,7 @@ npcSkirt.visible = false;
 
 const npcWaistBand = addMesh(
   npcHips,
-  new THREE.CylinderGeometry(0.122, 0.124, 0.034, 28),
+  new THREE.CylinderGeometry(0.158, 0.160, 0.034, 28),
   npcWaistMat
 );
 npcWaistBand.position.set(0, 0.106, 0);
@@ -337,7 +337,7 @@ npcWaistBand.scale.z = 0.78;
 
 function buildNpcLeg(side) {
   const hip = new THREE.Group();
-  hip.position.set(side * 0.076, 0, 0);
+  hip.position.set(side * 0.092, 0, 0);
   hip.rotation.z = side * 0.02;
   npcHips.add(hip);
 
@@ -562,7 +562,7 @@ addHairClip(-0.046, 0.140, 0.164, 0.62, 0.20);
 
 function buildNpcArm(side) {
   const shoulder = new THREE.Group();
-  shoulder.position.set(side * 0.148, 0.392, 0);
+  shoulder.position.set(side * 0.162, 0.392, 0);
   shoulder.rotation.z = side * 0.08;
   npcSpine.add(shoulder);
 
