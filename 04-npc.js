@@ -325,6 +325,7 @@ npcPelvis.scale.z = 0.74;
 const npcSkirt = addMesh(npcHips, createSkirtGeo(), npcSkirtMat);
 npcSkirt.receiveShadow = false;
 npcSkirt.frustumCulled = false;
+npcSkirt.visible = false;
 
 const npcWaistBand = addMesh(
   npcHips,
