@@ -1469,8 +1469,8 @@ function animate() {
     const npcIdleBend = 0.18 * nIdleW;
     npc2Hips.position.y = NPC2_HIP_Y - 0.0033 * nIdleW + 0.016 * nStride * Math.cos(2 * npc2WalkPhase) + 0.005 * nBreath * nIdleW - nTurnCrouch;
     npc2Hips.position.z = 0;
-    npc2Hips.rotation.y = 0.16 * nStride * nsw + 0.026 * nSway2 * nIdleW;
-    npc2Hips.rotation.z = 0.075 * nStride * ncw + 0.032 * nSway * nIdleW + 0.020 * nIdleW * Math.sin(npc2IdlePhase * 0.35);
+    npc2Hips.rotation.y = 0.22 * nStride * nsw + 0.030 * nSway2 * nIdleW;
+    npc2Hips.rotation.z = 0.110 * nStride * ncw + 0.040 * nSway * nIdleW + 0.025 * nIdleW * Math.sin(npc2IdlePhase * 0.35);
 
     const npcDirX = Math.sin(npc2.rotation.y);
     const npcDirZ = Math.cos(npc2.rotation.y);
