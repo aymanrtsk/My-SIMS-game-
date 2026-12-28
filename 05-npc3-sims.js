@@ -207,11 +207,13 @@ const playerHair3MapK1 = [];
 const playerHair3MapFrac = [];
 let playerHair3Init = false;
 
-// Scalp lock: rows above PIN_Y move fully with the head tilt.
-// Rows below LOOSE_Y hang in the yaw-only frame. In between, the rest frame
-// blends smoothly so the top of the hair cannot fight the tilt and shake.
-const HAIR_PIN_Y3 = 0.04;
-const HAIR_LOOSE_Y3 = -0.09;
+// Scalp lock: rows above PIN_Y3 are fixed to the head and move fully with the
+// head tilt. Rows below LOOSE_Y3 are free and can swing. Mia has a short bob
+// that sits on her big head, so the pin line is low: most of the bob turns
+// with the head and only the lower hem is loose. A high pin line made the bob
+// slide on her head when she tilted her head up to look at someone.
+const HAIR_PIN_Y3 = -0.06;
+const HAIR_LOOSE_Y3 = -0.19;
 
 let hair3Init = false;
 let hair3WasRagdoll = false;
@@ -246,22 +248,12 @@ const _hair3ArmRE = new THREE.Vector3();
 const _hair3ArmRW = new THREE.Vector3();
 const _hair3PelvisPos = new THREE.Vector3();
 
-// Hair rest frame: head position and facing (yaw) only, no head tilt.
-// This keeps the hair hanging down her back when her head tilts up or forward.
+// Hair rest frame: the full head frame, tilt included.
+// Mia has a short bob that sits on her head. A yaw-only frame (used for long
+// hair) made the bob slide on her head and shake when she tilted her head up,
+// so her hair rests on the tilted head and only wobbles a little by inertia.
 function getHairRestMatrix3(out, isRagdoll) {
-  if (isRagdoll) {
-    out.copy(npc3HeadGroup.matrixWorld);
-    return out;
-  }
-  npc3HeadGroup.getWorldQuaternion(_hair3Q);
-  // Mia's head group has its own scale (big child head) on top of the rig
-  // scale. The rest frame must include that scale, or the hair rest shape
-  // and the constraint lengths will not match.
-  npc3HeadGroup.getWorldScale(_hair3HeadScale);
-  _hair3FwdTmp.set(0, 0, 1).applyQuaternion(_hair3Q);
-  const yaw = Math.atan2(_hair3FwdTmp.x, _hair3FwdTmp.z);
-  _hair3YawQ.setFromAxisAngle(_hair3UpAxis, yaw);
-  out.compose(_hair3HeadPos, _hair3YawQ, _hair3HeadScale);
+  out.copy(npc3HeadGroup.matrixWorld);
   return out;
 }
 
@@ -471,6 +463,10 @@ function updateNpc3Hair(dt) {
 
   const stepDt = Math.min(dt, 0.033);
   const dt2 = stepDt * stepDt;
+  // Normalize per-step damping and shape pull to 60 fps steps so the hair
+  // acts the same at low frame rates. Without this the hair sags more and
+  // shakes when the frame rate drops (for example while looking up).
+  const fpsScale = Math.min(3, Math.max(0.25, stepDt * 60));
 
   let hgx = 0, hgy = -3.6 * dt2, hgz = 0;
   if (isRagdoll) {
@@ -496,7 +492,7 @@ function updateNpc3Hair(dt) {
       }
 
       const tk = k / (HAIR_K3 - 1);
-      const damp = isRagdoll ? 0.91 : (0.90 + 0.045 * tk);
+      const damp = Math.pow(isRagdoll ? 0.91 : (0.90 + 0.045 * tk), fpsScale);
 
       const vx = (p.x - pr.x) * damp;
       const vy = (p.y - pr.y) * damp;
@@ -538,9 +534,10 @@ function updateNpc3Hair(dt) {
       for (let k = 0; k < HAIR_K3; k++) {
         if (hair3Pinned[si][k]) continue;
         const tk = k / (HAIR_K3 - 1);
-        const shapeK = isRagdoll
-          ? (0.008 + 0.040 * tk * tk)
-          : (0.004 + 0.028 * tk * tk);
+        const shapeBase = isRagdoll
+          ? (0.012 + 0.050 * tk * tk)
+          : (0.010 + 0.060 * tk * tk);
+        const shapeK = 1 - Math.pow(1 - shapeBase, fpsScale);
         hair3Pos[si][k].lerp(hair3RestWorld[si][k], shapeK);
       }
     }
