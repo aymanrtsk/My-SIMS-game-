@@ -200,19 +200,31 @@ const torsoPts = [
   [0.095, 0.478],
   [0.0001, 0.49]
 ];
+
+// One whole torso mesh on the spine. It bends above the waist in animate().
+// The chest group carries the arms, neck and head, so they follow the turn.
+const PLAYER_CHEST_Y = 0.20;
+const chest = new THREE.Group();
+chest.position.set(0, PLAYER_CHEST_Y, 0);
+spine.add(chest);
+
 const torso = addMesh(spine, makeProfileGeo(torsoPts, 28), shirtMat);
 torso.scale.z = 0.70;
 
+// Neck pivots at its base so it bends with the head look.
+const neckGroup = new THREE.Group();
+neckGroup.position.set(0, 0.450 - PLAYER_CHEST_Y, 0);
+chest.add(neckGroup);
 const neck = addMesh(
-  spine,
+  neckGroup,
   new THREE.CylinderGeometry(0.050, 0.058, 0.09, 16),
   skinMat
 );
-neck.position.y = 0.495;
+neck.position.y = 0.045;
 
 const headGroup = new THREE.Group();
-headGroup.position.set(0, 0.695, 0);
-spine.add(headGroup);
+headGroup.position.set(0, 0.695 - PLAYER_CHEST_Y, 0);
+chest.add(headGroup);
 
 const head = addMesh(headGroup, createSculptedHeadGeometry(0.22), skinMat);
 head.receiveShadow = false;
@@ -349,8 +361,8 @@ hairMesh.receiveShadow = false;
 
 function buildArm(side) {
   const shoulder = new THREE.Group();
-  shoulder.position.set(side * 0.195, 0.40, 0);
-  spine.add(shoulder);
+  shoulder.position.set(side * 0.195, 0.40 - PLAYER_CHEST_Y, 0);
+  chest.add(shoulder);
 
   addMesh(shoulder, makeLimbGeo(0.068, 0.064, 0.06), shirtMat);
   addMesh(shoulder, makeLimbGeo(0.053, 0.047, 0.30), skinMat);

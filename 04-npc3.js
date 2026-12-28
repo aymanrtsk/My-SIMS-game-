@@ -330,6 +330,13 @@ const npc3TorsoPts = [
   [0.054 * NPC3_TORSO, 0.474],
   [0.0001, 0.488]
 ];
+// One whole torso mesh on the spine. It bends above the waist in animate().
+// The chest group carries the arms, neck and head, so they follow the turn.
+const NPC3_CHEST_Y = 0.195;
+const npc3Chest = new THREE.Group();
+npc3Chest.position.set(0, NPC3_CHEST_Y, 0);
+npc3Spine.add(npc3Chest);
+
 const npc3Torso = addMesh(npc3Spine, makeProfileGeo(npc3TorsoPts, 28), npc3TopMat);
 npc3Torso.scale.z = 0.76;
 
@@ -350,25 +357,29 @@ npc3WaistBand.scale.z = 0.78;
 npc3WaistBand.visible = false;
 
 const npc3Collar = addMesh(
-  npc3Spine,
+  npc3Chest,
   new THREE.TorusGeometry(0.056, 0.011, 10, 24),
   npc3CollarMat
 );
 npc3Collar.rotation.x = Math.PI / 2;
-npc3Collar.position.set(0, 0.497, 0.004);
+npc3Collar.position.set(0, 0.497 - NPC3_CHEST_Y, 0.004);
 npc3Collar.scale.set(1.0, 0.85, 1.0);
 
+// Neck pivots at its base so it bends with the head look.
+const npc3NeckGroup = new THREE.Group();
+npc3NeckGroup.position.set(0, 0.450 - NPC3_CHEST_Y, 0);
+npc3Chest.add(npc3NeckGroup);
 const npc3Neck = addMesh(
-  npc3Spine,
+  npc3NeckGroup,
   new THREE.CylinderGeometry(0.041, 0.048, 0.12, 16),
   skinMat
 );
-npc3Neck.position.y = 0.513;
+npc3Neck.position.y = 0.063;
 
 const npc3HeadGroup = new THREE.Group();
-npc3HeadGroup.position.set(0, 0.730, 0);
+npc3HeadGroup.position.set(0, 0.730 - NPC3_CHEST_Y, 0);
 npc3HeadGroup.scale.setScalar(NPC3_HEAD_SCALE);
-npc3Spine.add(npc3HeadGroup);
+npc3Chest.add(npc3HeadGroup);
 
 const npc3Head = addMesh(npc3HeadGroup, createSculptedHeadGeometry(0.27), skinMat);
 npc3Head.receiveShadow = false;
@@ -501,9 +512,9 @@ npc3PlayerHairMesh.frustumCulled = false;
 
 function buildNpc3Arm(side) {
   const shoulder = new THREE.Group();
-  shoulder.position.set(side * 0.096, 0.392, 0);
+  shoulder.position.set(side * 0.096, 0.392 - NPC3_CHEST_Y, 0);
   shoulder.rotation.z = side * 0.08;
-  npc3Spine.add(shoulder);
+  npc3Chest.add(shoulder);
 
   addMesh(shoulder, makeLimbGeo(0.048 * NPC3_LIMB, 0.044 * NPC3_LIMB, 0.068), npc3TopMat);
   addMesh(shoulder, makeLimbGeo(0.039 * NPC3_LIMB, 0.034 * NPC3_LIMB, 0.285), skinMat);

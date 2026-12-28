@@ -415,6 +415,7 @@ function initJacketSim() {
       jkRestWorld[i][j] = rw.clone();
       jkPos[i][j] = rw.clone();
       jkPrev[i][j] = rw.clone();
+      // Back to the old jacket (before version 16): only the top rows stay fixed.
       jkPinned[i][j] = (j >= JACKET_BODY_V - 1);
     }
   }
@@ -439,11 +440,43 @@ function initJacketSim() {
   jkInit = true;
 }
 
+// Bend a jacket point in spine-local space the same way the torso mesh bends:
+// the hem stays still and the upper part follows the chest turn.
+const JACKET_BEND_FROM = 0.10;
+const JACKET_BEND_TO = 0.28;
+function bentJacketLocal(src, out) {
+  const yaw = (typeof chest !== 'undefined') ? chest.rotation.y : 0;
+  const pitch = (typeof chest !== 'undefined') ? chest.rotation.x : 0;
+  if (typeof PLAYER_CHEST_Y === 'undefined' || (yaw === 0 && pitch === 0)) {
+    return out.copy(src);
+  }
+  let t = (src.y - JACKET_BEND_FROM) / (JACKET_BEND_TO - JACKET_BEND_FROM);
+  if (t <= 0) return out.copy(src);
+  if (t > 1) t = 1;
+  t = t * t * (3 - 2 * t);
+  const a = yaw * t;
+  const p = pitch * t;
+  let x = src.x, y = src.y, z = src.z;
+  if (a !== 0) {
+    const cy = Math.cos(a), sy = Math.sin(a);
+    const nx = x * cy + z * sy;
+    const nz = -x * sy + z * cy;
+    x = nx; z = nz;
+  }
+  if (p !== 0) {
+    const cp = Math.cos(p), sp = Math.sin(p);
+    const yy = y - PLAYER_CHEST_Y;
+    y = yy * cp - z * sp + PLAYER_CHEST_Y;
+    z = yy * sp + z * cp;
+  }
+  return out.set(x, y, z);
+}
+
 function resetJacketToRest() {
   player.updateMatrixWorld(true);
   for (let i = 0; i < JK_AZ; i++) {
     for (let j = 0; j < JK_ROW; j++) {
-      _jkWorldTmp.copy(jkRingRestLocal[i][j]).applyMatrix4(spine.matrixWorld);
+      bentJacketLocal(jkRingRestLocal[i][j], _jkWorldTmp).applyMatrix4(spine.matrixWorld);
       jkPos[i][j].copy(_jkWorldTmp);
       jkPrev[i][j].copy(_jkWorldTmp);
     }
@@ -489,7 +522,8 @@ function updatePlayerJacket(dt) {
       for (let j = 0; j < JK_ROW; j++) {
         const tk = j / JK_V;
         const topStiff = smoothstep(0.20, 0.55, tk);
-        const fAmt = THREE.MathUtils.lerp(followLow, 1.0, topStiff);
+        // Lower jacket is completely free: no direct drag with the body move.
+        const fAmt = THREE.MathUtils.lerp(followLow, 1.0, topStiff) * smoothstep(0.16, 0.30, jkRingRestLocal[i][j].y);
         _jkFollowDelta.copy(_jkDelta).multiplyScalar(fAmt);
         jkPos[i][j].add(_jkFollowDelta);
         jkPrev[i][j].add(_jkFollowDelta);
@@ -506,17 +540,22 @@ function updatePlayerJacket(dt) {
 
   for (let i = 0; i < JK_AZ; i++) {
     for (let j = 0; j < JK_ROW; j++) {
-      _jkWorldTmp.copy(jkRingRestLocal[i][j]).applyMatrix4(spine.matrixWorld);
+      // The jacket rest shape turns with the torso, so the cloth follows the upper body.
+      bentJacketLocal(jkRingRestLocal[i][j], _jkWorldTmp).applyMatrix4(spine.matrixWorld);
       if (hasHipShift) {
         const yL = jkRingRestLocal[i][j].y;
-        const follow = 1 - smoothstep(-0.06, 0.40, yL);
+        const follow = (1 - smoothstep(-0.06, 0.40, yL)) * smoothstep(0.16, 0.30, yL);
         _jkWorldTmp.addScaledVector(_jkFollowDir, follow);
       }
       jkRestWorld[i][j].copy(_jkWorldTmp);
     }
   }
 
-  const stepDt = Math.min(dt, 0.033);
+  // Short sub-steps keep the cloth speed the same on fast and slow devices.
+  const subSteps = Math.max(1, Math.min(4, Math.ceil(dt / 0.017)));
+  const stepDt = Math.min(dt / subSteps, 0.025);
+
+  for (let sub = 0; sub < subSteps; sub++) {
   const dt2 = stepDt * stepDt;
 
   let gx = 0, gy = -2.4 * dt2, gz = 0;
@@ -543,7 +582,7 @@ function updatePlayerJacket(dt) {
       }
 
       const tk = j / JK_V;
-      const damp = isRagdoll ? 0.90 : (0.86 + 0.08 * tk);
+      const damp = Math.pow(isRagdoll ? 0.90 : (0.86 + 0.08 * tk), stepDt * 60);
 
       const vx = (p.x - pr.x) * damp;
       const vy = (p.y - pr.y) * damp;
@@ -576,17 +615,18 @@ function updatePlayerJacket(dt) {
   legR.knee.getWorldPosition(_jkRLegB);
   const thighR = isRagdoll ? 0.100 : 0.096;
 
-  const ITERS = isRagdoll ? 6 : 5;
+  const ITERS = isRagdoll ? 6 : 12;
 
   for (let iter = 0; iter < ITERS; iter++) {
     for (let i = 0; i < JK_AZ; i++) {
       for (let j = 0; j < JK_ROW; j++) {
         if (jkPinned[i][j]) continue;
         const tk = j / JK_V;
-        // Firm enough to return the hem quickly after it swings back.
+        // Soft shape hold: the hem moves freely with cloth physics, while the
+        // length limits below still stop any stretch.
         const shapeK = isRagdoll
-          ? (0.012 + 0.06 * tk * tk)
-          : (0.0028 + 0.030 * tk * tk);
+          ? (0.010 + 0.06 * tk * tk)
+          : (0.0012 + 0.025 * tk * tk);
         jkPos[i][j].lerp(jkRestWorld[i][j], shapeK);
       }
     }
@@ -601,7 +641,8 @@ function updatePlayerJacket(dt) {
         const pB = jkPos[i][j + 1];
         _jkV1.subVectors(pB, pA);
         const distV = _jkV1.length();
-        const restV = jkVertLen[i][j];
+        // Rest length follows the bent rest shape, so constraints and shape never fight.
+        const restV = jkRestWorld[i][j].distanceTo(jkRestWorld[i][j + 1]);
 
         if (distV > 1e-5) {
           const diffV = (distV - restV) / distV;
@@ -627,11 +668,11 @@ function updatePlayerJacket(dt) {
         const hB = jkPos[i + 1][j];
         _jkV2.subVectors(hB, hA);
         const distH = _jkV2.length();
-        const restH = jkHorizLen[i][j];
+        const restH = jkRestWorld[i][j].distanceTo(jkRestWorld[i + 1][j]);
 
         if (distH > 1e-5) {
-          if (distH > restH * 1.05) {
-            const corr = (distH - restH * 1.05) / distH * 0.5;
+          if (distH > restH * 1.005) {
+            const corr = (distH - restH * 1.005) / distH * 0.5;
             if (pinA) {
               hB.addScaledVector(_jkV2, -corr * 2);
             } else if (pinB) {
@@ -670,6 +711,7 @@ function updatePlayerJacket(dt) {
       }
     }
   }
+  } // end of sub-step loop
 
   for (let i = 0; i < JK_AZ; i++) {
     for (let j = 0; j < JK_ROW; j++) {
@@ -891,7 +933,7 @@ let boobInit = false;
 
 function updateNpcBoobs(dt) {
   if (!boobInit) {
-    npcSpine.getWorldPosition(_boobPosPrev);
+    npcChest.getWorldPosition(_boobPosPrev);
     _boobVelPrev.set(0, 0, 0);
     _boobAccSmooth.set(0, 0, 0);
     boobInit = true;
@@ -901,7 +943,7 @@ function updateNpcBoobs(dt) {
   const safeDt = Math.max(dt, 0.001);
   const stepDt = Math.min(dt, 0.033);
 
-  npcSpine.getWorldPosition(_boobPosNow);
+  npcChest.getWorldPosition(_boobPosNow);
   _boobVelNow.subVectors(_boobPosNow, _boobPosPrev).divideScalar(safeDt);
   _boobPosPrev.copy(_boobPosNow);
 
@@ -915,7 +957,7 @@ function updateNpcBoobs(dt) {
   const smooth = 1 - Math.exp(-stepDt * 22);
   _boobAccSmooth.lerp(_boobAcc, smooth);
 
-  npcSpine.getWorldQuaternion(_boobQ);
+  npcChest.getWorldQuaternion(_boobQ);
   _boobInvQ.copy(_boobQ).invert();
 
   _boobAccLocal.copy(_boobAccSmooth).applyQuaternion(_boobInvQ);

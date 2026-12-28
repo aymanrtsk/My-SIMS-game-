@@ -383,15 +383,22 @@ const npcTorsoPts = [
   [0.070 * NPC_TORSO, 0.474],
   [0.0001, 0.488]
 ];
+// One whole torso mesh on the spine. It bends above the waist in animate().
+// The chest group carries the arms, neck and head, so they follow the turn.
+const NPC_CHEST_Y = 0.195;
+const npcChest = new THREE.Group();
+npcChest.position.set(0, NPC_CHEST_Y, 0);
+npcSpine.add(npcChest);
+
 const npcTorso = addMesh(npcSpine, makeProfileGeo(npcTorsoPts, 28), npcTopMat);
 npcTorso.scale.z = 0.76;
 
 // ---- Natural Big Chest (jiggle meshes) ----
-const npcBoobL = addMesh(npcSpine, createBoobGeo(-1), npcTopMat);
-const npcBoobR = addMesh(npcSpine, createBoobGeo( 1), npcTopMat);
+const npcBoobL = addMesh(npcChest, createBoobGeo(-1), npcTopMat);
+const npcBoobR = addMesh(npcChest, createBoobGeo( 1), npcTopMat);
 
-const npcBoobBaseL = new THREE.Vector3(-0.060, 0.352, 0.078);
-const npcBoobBaseR = new THREE.Vector3( 0.060, 0.352, 0.078);
+const npcBoobBaseL = new THREE.Vector3(-0.060, 0.352 - NPC_CHEST_Y, 0.078);
+const npcBoobBaseR = new THREE.Vector3( 0.060, 0.352 - NPC_CHEST_Y, 0.078);
 
 npcBoobL.position.copy(npcBoobBaseL);
 npcBoobR.position.copy(npcBoobBaseR);
@@ -399,25 +406,29 @@ npcBoobL.rotation.set(-0.05,  0.14, -0.05);
 npcBoobR.rotation.set(-0.05, -0.14,  0.05);
 
 const npcCollar = addMesh(
-  npcSpine,
+  npcChest,
   new THREE.TorusGeometry(0.056, 0.011, 10, 24),
   npcCollarMat
 );
 npcCollar.rotation.x = Math.PI / 2;
-npcCollar.position.set(0, 0.482, 0.004);
+npcCollar.position.set(0, 0.482 - NPC_CHEST_Y, 0.004);
 npcCollar.scale.set(1.0, 0.85, 1.0);
 
+// Neck pivots at its base so it bends with the head look.
+const npcNeckGroup = new THREE.Group();
+npcNeckGroup.position.set(0, 0.450 - NPC_CHEST_Y, 0);
+npcChest.add(npcNeckGroup);
 const npcNeck = addMesh(
-  npcSpine,
+  npcNeckGroup,
   new THREE.CylinderGeometry(0.041, 0.048, 0.09, 16),
   skinMat
 );
-npcNeck.position.y = 0.498;
+npcNeck.position.y = 0.048;
 
 const npcHeadGroup = new THREE.Group();
-npcHeadGroup.position.set(0, 0.700, 0);
+npcHeadGroup.position.set(0, 0.700 - NPC_CHEST_Y, 0);
 npcHeadGroup.scale.setScalar(FEMALE_BODY_TYPES.adult.headScale);
-npcSpine.add(npcHeadGroup);
+npcChest.add(npcHeadGroup);
 
 const npcHead = addMesh(npcHeadGroup, createSculptedHeadGeometry(0.27), skinMat);
 npcHead.receiveShadow = false;
@@ -562,9 +573,9 @@ addHairClip(-0.046, 0.140, 0.164, 0.62, 0.20);
 
 function buildNpcArm(side) {
   const shoulder = new THREE.Group();
-  shoulder.position.set(side * 0.148, 0.392, 0);
+  shoulder.position.set(side * 0.148, 0.392 - NPC_CHEST_Y, 0);
   shoulder.rotation.z = side * 0.08;
-  npcSpine.add(shoulder);
+  npcChest.add(shoulder);
 
   addMesh(shoulder, makeLimbGeo(0.048 * NPC_LIMB, 0.044 * NPC_LIMB, 0.068), npcTopMat);
   addMesh(shoulder, makeLimbGeo(0.039 * NPC_LIMB, 0.034 * NPC_LIMB, 0.285), skinMat);

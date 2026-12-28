@@ -15,6 +15,10 @@ let npc2IdlePhase = 0.3;
 let npc3IdlePhase = 0.9;
 let npcBlinkTimer = 1.8;
 let npcBlinkT = 0;
+let npc2BlinkTimer = 2.4;
+let npc2BlinkT = 0;
+let npc3BlinkTimer = 2.0;
+let npc3BlinkT = 0;
 let npcHeadYaw = 0;
 let npcHeadPitch = 0;
 let npcTurnRate = 0;
@@ -110,6 +114,16 @@ let npc3HeadPitch = 0;
 let npcLookAroundYawTarget = 0;
 let npcLookAroundPitchTarget = 0;
 let npcLookAroundTimer = 2.0;
+let npc2LookAroundYaw = 0;
+let npc2LookAroundPitch = 0;
+let npc2LookAroundYawTarget = 0;
+let npc2LookAroundPitchTarget = 0;
+let npc2LookAroundTimer = 2.6;
+let npc3LookAroundYaw = 0;
+let npc3LookAroundPitch = 0;
+let npc3LookAroundYawTarget = 0;
+let npc3LookAroundPitchTarget = 0;
+let npc3LookAroundTimer = 3.1;
 
 // Walking slow-stop state
 let moveBrake = 0;
@@ -609,8 +623,8 @@ function animate() {
     const pLookW = smoothstep(5.2, 2.8, pdist) * (1 - 0.35 * pStride) * (1 - 0.9 * pTurnEnv);
 
     pLookHead.localToWorld(_lookTarget.set(0, 0.018, 0.160));
-    spine.updateWorldMatrix(true, false);
-    spine.worldToLocal(_lookLocal.copy(_lookTarget));
+    chest.updateWorldMatrix(true, false);
+    chest.worldToLocal(_lookLocal.copy(_lookTarget));
 
     const dx = _lookLocal.x - headGroup.position.x;
     const dy = _lookLocal.y - headGroup.position.y;
@@ -625,8 +639,8 @@ function animate() {
     pTargetYaw = THREE.MathUtils.lerp(idlePYaw, clampedYaw, pLookW);
     pTargetPitch = THREE.MathUtils.lerp(idlePPitch, clampedPitch, pLookW);
     // Upper body tilts a little with the head look.
-    pBodyTargetYaw = clampedYaw * pLookW * 0.22;
-    pBodyTargetPitch = clampedPitch * pLookW * 0.18;
+    pBodyTargetYaw = clampedYaw * pLookW * 0.60;
+    pBodyTargetPitch = clampedPitch * pLookW * 0.24;
   }
 
   const pHeadLerp = 1 - Math.exp(-dt * 6.0);
@@ -634,11 +648,12 @@ function animate() {
   playerHeadPitch += (pTargetPitch - playerHeadPitch) * pHeadLerp;
   playerBodyYaw += (pBodyTargetYaw - playerBodyYaw) * pHeadLerp;
   playerBodyPitch += (pBodyTargetPitch - playerBodyPitch) * pHeadLerp;
-  spine.rotation.y += playerBodyYaw;
-  spine.rotation.x += playerBodyPitch;
+  // The turn goes to the upper torso only. The lower torso stays with the hips.
+  chest.rotation.y = playerBodyYaw;
+  chest.rotation.x = playerBodyPitch;
 
   headGroup.position.x = 0;
-  headGroup.position.y = HEAD_Y + 0.011 * pStride * stepBobLag;
+  headGroup.position.y = (HEAD_Y - PLAYER_CHEST_Y) + 0.011 * pStride * stepBobLag;
   headGroup.scale.set(1 / (1 + sq * 0.5), 1 / (1 - sq), 1 / (1 + sq * 0.5));
   headGroup.rotation.x = playerHeadPitch - playerBodyPitch + pTurnCrouch * 0.8 + 0.022 * pStride * stepBobLag + 0.09 * brk;
   headGroup.rotation.y = playerHeadYaw - playerBodyYaw + (pTurnLead - pTurnSpineLead) - 0.05 * pStride * sw;
@@ -1382,8 +1397,8 @@ function animate() {
       }
 
       nLookHead.localToWorld(_lookTarget.set(0, 0.016, 0.160));
-      npcSpine.updateWorldMatrix(true, false);
-      npcSpine.worldToLocal(_lookLocal.copy(_lookTarget));
+      npcChest.updateWorldMatrix(true, false);
+      npcChest.worldToLocal(_lookLocal.copy(_lookTarget));
 
       const ndx = _lookLocal.x - npcHeadGroup.position.x;
       const ndy = _lookLocal.y - npcHeadGroup.position.y;
@@ -1397,8 +1412,8 @@ function animate() {
 
       targetHeadYaw = THREE.MathUtils.lerp(idleNYaw, clampedYaw, nLookW);
       targetHeadPitch = THREE.MathUtils.lerp(idleNPitch, clampedPitch, nLookW);
-      nBodyTargetYaw = clampedYaw * nLookW * 0.22;
-      nBodyTargetPitch = clampedPitch * nLookW * 0.18;
+      nBodyTargetYaw = clampedYaw * nLookW * 0.60;
+      nBodyTargetPitch = clampedPitch * nLookW * 0.24;
     }
 
     const lookAroundW = 1 - smoothstep(0.35, 0.85, nLookW);
@@ -1410,8 +1425,8 @@ function animate() {
     npcHeadPitch += (targetHeadPitch - npcHeadPitch) * npcHeadLerp;
     npcBodyYaw += (nBodyTargetYaw - npcBodyYaw) * npcHeadLerp;
     npcBodyPitch += (nBodyTargetPitch - npcBodyPitch) * npcHeadLerp;
-    npcSpine.rotation.y += npcBodyYaw;
-    npcSpine.rotation.x += npcBodyPitch;
+    npcChest.rotation.y = npcBodyYaw;
+    npcChest.rotation.x = npcBodyPitch;
 
     npcHeadGroup.position.x = 0;
     npcHeadGroup.rotation.y = npcHeadYaw - npcBodyYaw + (nTurnLead - nTurnSpineLead);
@@ -1748,21 +1763,21 @@ function animate() {
     npc2ArmL.wrist.rotation.z = 0;
     npc2ArmR.wrist.rotation.z = 0;
 
-    // ---- Natural look-around when not focused on player ----
-    npcLookAroundTimer -= dt;
-    if (npcLookAroundTimer <= 0) {
-      npcLookAroundTimer = 1.4 + Math.random() * 2.6;
+    // ---- Natural look-around when not focused on player (Luna's own timer) ----
+    npc2LookAroundTimer -= dt;
+    if (npc2LookAroundTimer <= 0) {
+      npc2LookAroundTimer = 1.4 + Math.random() * 2.6;
       if (Math.random() < 0.60) {
-        npcLookAroundYawTarget = (Math.random() - 0.5) * 1.5;
-        npcLookAroundPitchTarget = (Math.random() - 0.5) * 0.30;
+        npc2LookAroundYawTarget = (Math.random() - 0.5) * 1.5;
+        npc2LookAroundPitchTarget = (Math.random() - 0.5) * 0.30;
       } else {
-        npcLookAroundYawTarget = 0;
-        npcLookAroundPitchTarget = 0;
+        npc2LookAroundYawTarget = 0;
+        npc2LookAroundPitchTarget = 0;
       }
     }
     const laLerp = 1 - Math.exp(-dt * 2.4);
-    npcLookAroundYaw += (npcLookAroundYawTarget - npcLookAroundYaw) * laLerp;
-    npcLookAroundPitch += (npcLookAroundPitchTarget - npcLookAroundPitch) * laLerp;
+    npc2LookAroundYaw += (npc2LookAroundYawTarget - npc2LookAroundYaw) * laLerp;
+    npc2LookAroundPitch += (npc2LookAroundPitchTarget - npc2LookAroundPitch) * laLerp;
 
     // ---- NPC head look at Player face ----
     const idleNYaw = 0.05 * Math.sin(npc2IdlePhase * 0.36) * nIdleW;
@@ -1782,8 +1797,8 @@ function animate() {
       nLookW = smoothstep(5.2, 2.8, n2LookDist) * (1 - 0.35 * nStride) * (1 - 0.9 * nTurnEnv);
 
       n2LookHead.localToWorld(_lookTarget.set(0, 0.018, 0.160));
-      npc2Spine.updateWorldMatrix(true, false);
-      npc2Spine.worldToLocal(_lookLocal.copy(_lookTarget));
+      npc2Chest.updateWorldMatrix(true, false);
+      npc2Chest.worldToLocal(_lookLocal.copy(_lookTarget));
 
       const ndx = _lookLocal.x - npc2HeadGroup.position.x;
       const ndy = _lookLocal.y - npc2HeadGroup.position.y;
@@ -1797,56 +1812,51 @@ function animate() {
 
       targetHeadYaw = THREE.MathUtils.lerp(idleNYaw, clampedYaw, nLookW);
       targetHeadPitch = THREE.MathUtils.lerp(idleNPitch, clampedPitch, nLookW);
-      nBodyTargetYaw = clampedYaw * nLookW * 0.22;
-      nBodyTargetPitch = clampedPitch * nLookW * 0.18;
+      nBodyTargetYaw = clampedYaw * nLookW * 0.60;
+      nBodyTargetPitch = clampedPitch * nLookW * 0.24;
     }
 
     const lookAroundW = 1 - smoothstep(0.35, 0.85, nLookW);
-    targetHeadYaw += npcLookAroundYaw * lookAroundW;
-    targetHeadPitch += npcLookAroundPitch * lookAroundW;
+    targetHeadYaw += npc2LookAroundYaw * lookAroundW;
+    targetHeadPitch += npc2LookAroundPitch * lookAroundW;
 
     const npcHeadLerp = 1 - Math.exp(-dt * 6.0);
     npc2HeadYaw += (targetHeadYaw - npc2HeadYaw) * npcHeadLerp;
     npc2HeadPitch += (targetHeadPitch - npc2HeadPitch) * npcHeadLerp;
     npc2BodyYaw += (nBodyTargetYaw - npc2BodyYaw) * npcHeadLerp;
     npc2BodyPitch += (nBodyTargetPitch - npc2BodyPitch) * npcHeadLerp;
-    npc2Spine.rotation.y += npc2BodyYaw;
-    npc2Spine.rotation.x += npc2BodyPitch;
+    npc2Chest.rotation.y = npc2BodyYaw;
+    npc2Chest.rotation.x = npc2BodyPitch;
 
     npc2HeadGroup.position.x = 0;
     npc2HeadGroup.rotation.y = npc2HeadYaw - npc2BodyYaw + (nTurnLead - nTurnSpineLead);
     npc2HeadGroup.rotation.x = npc2HeadPitch - npc2BodyPitch + 0.008 * Math.sin(npc2IdlePhase * 0.6) * nIdleW * (1 - nLookW) + talkBounce * 0.12 - 0.015 * nIdleW * (1 - nLookW) - nln * 0.45 + nTurnCrouch * 0.8;
     npc2HeadGroup.rotation.z = nhsz - 0.032 * nStride * ncw - 0.022 * nSway * nIdleW + 0.015 * Math.sin(npc2IdlePhase * 0.4) * nIdleW;
 
-    // ---- NPC Hit Reaction Overlay ----
-    if (typeof npcHitTime !== 'undefined' && npcHitTime > 0) {
-      npcHitTime -= dt;
-      const k = Math.max(0, npcHitTime / NPC_HIT_DUR);
-      const s = Math.sin(k * Math.PI);
-
-      const cy = Math.cos(npc2.rotation.y), sy = Math.sin(npc2.rotation.y);
-      const lx = npcHitDirX * cy - npcHitDirZ * sy;
-      const lz = npcHitDirX * sy + npcHitDirZ * cy;
-
-      npc2Spine.rotation.x += s * lz * 0.38;
-      npc2Spine.rotation.z += s * lx * 0.28;
-
-      npc2HeadGroup.rotation.x += s * lz * 0.30;
-      npc2HeadGroup.rotation.z += s * lx * 0.22;
-
-      npc2ArmL.shoulder.rotation.x -= s * 0.32;
-      npc2ArmR.shoulder.rotation.x -= s * 0.32;
-      npc2ArmL.shoulder.rotation.z -= s * 0.22;
-      npc2ArmR.shoulder.rotation.z += s * 0.22;
-      npc2ArmL.elbow.rotation.x -= s * 0.50;
-      npc2ArmR.elbow.rotation.x -= s * 0.50;
-
-      npc2LegL.knee.rotation.x += s * 0.22;
-      npc2LegR.knee.rotation.x += s * 0.22;
-
-      npc2Hips.position.y -= s * 0.02;
+    // ---- Luna eyes: her own blink and her own mini-game eye close ----
+    npc2BlinkTimer -= dt;
+    if (npc2BlinkTimer <= 0) {
+      npc2BlinkTimer = 2.2 + Math.random() * 2.8;
+      npc2BlinkT = 0.14;
     }
-
+    let npc2Blink = 0;
+    if (npc2BlinkT > 0) {
+      npc2BlinkT -= dt;
+      const k2 = Math.max(0, npc2BlinkT) / 0.14;
+      npc2Blink = Math.sin(k2 * Math.PI);
+    }
+    const npc2Minigame = (typeof activeNpc !== 'undefined' && activeNpc === 2)
+      ? Math.max((typeof syncDanceBlend !== 'undefined' ? syncDanceBlend : 0), (typeof doggyBlend !== 'undefined' ? doggyBlend : 0))
+      : 0;
+    const npc2EyeSY = Math.max(0.10, 1 - npc2Blink * 0.90);
+    const npc2FinalEyeSY = Math.max(0.10, npc2EyeSY * (1 - npc2Minigame) + 0.11 * npc2Minigame);
+    for (const eye of [npc2EyeL, npc2EyeR]) {
+      eye.eyeball.scale.y = npc2FinalEyeSY;
+      eye.lash.position.y = eye.baseLashY - (npc2Blink * 0.012 * (1 - npc2Minigame) + 0.010 * npc2Minigame);
+      const gs2 = Math.max(0, (1 - npc2Blink * 1.5) * (1 - npc2Minigame));
+      eye.glint1.scale.setScalar(gs2);
+      eye.glint2.scale.setScalar(gs2);
+    }
   }
   if (typeof npc3 !== 'undefined' && typeof npc3Hips !== 'undefined' && !npc3InRagdoll) {
 
@@ -2144,21 +2154,21 @@ function animate() {
     npc3ArmL.wrist.rotation.z = 0;
     npc3ArmR.wrist.rotation.z = 0;
 
-    // ---- Natural look-around when not focused on player ----
-    npcLookAroundTimer -= dt;
-    if (npcLookAroundTimer <= 0) {
-      npcLookAroundTimer = 1.4 + Math.random() * 2.6;
+    // ---- Natural look-around when not focused on player (Mia's own timer) ----
+    npc3LookAroundTimer -= dt;
+    if (npc3LookAroundTimer <= 0) {
+      npc3LookAroundTimer = 1.4 + Math.random() * 2.6;
       if (Math.random() < 0.60) {
-        npcLookAroundYawTarget = (Math.random() - 0.5) * 1.5;
-        npcLookAroundPitchTarget = (Math.random() - 0.5) * 0.30;
+        npc3LookAroundYawTarget = (Math.random() - 0.5) * 1.5;
+        npc3LookAroundPitchTarget = (Math.random() - 0.5) * 0.30;
       } else {
-        npcLookAroundYawTarget = 0;
-        npcLookAroundPitchTarget = 0;
+        npc3LookAroundYawTarget = 0;
+        npc3LookAroundPitchTarget = 0;
       }
     }
     const laLerp = 1 - Math.exp(-dt * 2.4);
-    npcLookAroundYaw += (npcLookAroundYawTarget - npcLookAroundYaw) * laLerp;
-    npcLookAroundPitch += (npcLookAroundPitchTarget - npcLookAroundPitch) * laLerp;
+    npc3LookAroundYaw += (npc3LookAroundYawTarget - npc3LookAroundYaw) * laLerp;
+    npc3LookAroundPitch += (npc3LookAroundPitchTarget - npc3LookAroundPitch) * laLerp;
 
     // ---- NPC head look at Player face ----
     const idleNYaw = 0.05 * Math.sin(npc3IdlePhase * 0.36) * nIdleW;
@@ -2178,8 +2188,8 @@ function animate() {
       nLookW = smoothstep(5.2, 2.8, n3LookDist) * (1 - 0.35 * nStride) * (1 - 0.9 * nTurnEnv);
 
       n3LookHead.localToWorld(_lookTarget.set(0, 0.018, 0.160));
-      npc3Spine.updateWorldMatrix(true, false);
-      npc3Spine.worldToLocal(_lookLocal.copy(_lookTarget));
+      npc3Chest.updateWorldMatrix(true, false);
+      npc3Chest.worldToLocal(_lookLocal.copy(_lookTarget));
 
       const ndx = _lookLocal.x - npc3HeadGroup.position.x;
       const ndy = _lookLocal.y - npc3HeadGroup.position.y;
@@ -2193,56 +2203,51 @@ function animate() {
 
       targetHeadYaw = THREE.MathUtils.lerp(idleNYaw, clampedYaw, nLookW);
       targetHeadPitch = THREE.MathUtils.lerp(idleNPitch, clampedPitch, nLookW);
-      nBodyTargetYaw = clampedYaw * nLookW * 0.22;
-      nBodyTargetPitch = clampedPitch * nLookW * 0.18;
+      nBodyTargetYaw = clampedYaw * nLookW * 0.60;
+      nBodyTargetPitch = clampedPitch * nLookW * 0.24;
     }
 
     const lookAroundW = 1 - smoothstep(0.35, 0.85, nLookW);
-    targetHeadYaw += npcLookAroundYaw * lookAroundW;
-    targetHeadPitch += npcLookAroundPitch * lookAroundW;
+    targetHeadYaw += npc3LookAroundYaw * lookAroundW;
+    targetHeadPitch += npc3LookAroundPitch * lookAroundW;
 
     const npcHeadLerp = 1 - Math.exp(-dt * 6.0);
     npc3HeadYaw += (targetHeadYaw - npc3HeadYaw) * npcHeadLerp;
     npc3HeadPitch += (targetHeadPitch - npc3HeadPitch) * npcHeadLerp;
     npc3BodyYaw += (nBodyTargetYaw - npc3BodyYaw) * npcHeadLerp;
     npc3BodyPitch += (nBodyTargetPitch - npc3BodyPitch) * npcHeadLerp;
-    npc3Spine.rotation.y += npc3BodyYaw;
-    npc3Spine.rotation.x += npc3BodyPitch;
+    npc3Chest.rotation.y = npc3BodyYaw;
+    npc3Chest.rotation.x = npc3BodyPitch;
 
     npc3HeadGroup.position.x = 0;
     npc3HeadGroup.rotation.y = npc3HeadYaw - npc3BodyYaw + (nTurnLead - nTurnSpineLead);
     npc3HeadGroup.rotation.x = npc3HeadPitch - npc3BodyPitch + 0.008 * Math.sin(npc3IdlePhase * 0.6) * nIdleW * (1 - nLookW) + talkBounce * 0.12 - 0.015 * nIdleW * (1 - nLookW) - nln * 0.45 + nTurnCrouch * 0.8;
     npc3HeadGroup.rotation.z = nhsz - 0.020 * nStride * ncw - 0.015 * nSway * nIdleW + 0.015 * Math.sin(npc3IdlePhase * 0.4) * nIdleW;
 
-    // ---- NPC Hit Reaction Overlay ----
-    if (typeof activeNpc !== 'undefined' && activeNpc === 3 && typeof npcHitTime !== 'undefined' && npcHitTime > 0) {
-      npcHitTime -= dt;
-      const k = Math.max(0, npcHitTime / NPC_HIT_DUR);
-      const s = Math.sin(k * Math.PI);
-
-      const cy = Math.cos(npc3.rotation.y), sy = Math.sin(npc3.rotation.y);
-      const lx = npcHitDirX * cy - npcHitDirZ * sy;
-      const lz = npcHitDirX * sy + npcHitDirZ * cy;
-
-      npc3Spine.rotation.x += s * lz * 0.38;
-      npc3Spine.rotation.z += s * lx * 0.28;
-
-      npc3HeadGroup.rotation.x += s * lz * 0.30;
-      npc3HeadGroup.rotation.z += s * lx * 0.22;
-
-      npc3ArmL.shoulder.rotation.x -= s * 0.32;
-      npc3ArmR.shoulder.rotation.x -= s * 0.32;
-      npc3ArmL.shoulder.rotation.z -= s * 0.22;
-      npc3ArmR.shoulder.rotation.z += s * 0.22;
-      npc3ArmL.elbow.rotation.x -= s * 0.50;
-      npc3ArmR.elbow.rotation.x -= s * 0.50;
-
-      npc3LegL.knee.rotation.x += s * 0.22;
-      npc3LegR.knee.rotation.x += s * 0.22;
-
-      npc3Hips.position.y -= s * 0.02;
+    // ---- Mia eyes: her own blink and her own mini-game eye close ----
+    npc3BlinkTimer -= dt;
+    if (npc3BlinkTimer <= 0) {
+      npc3BlinkTimer = 2.2 + Math.random() * 2.8;
+      npc3BlinkT = 0.14;
     }
-
+    let npc3Blink = 0;
+    if (npc3BlinkT > 0) {
+      npc3BlinkT -= dt;
+      const k3 = Math.max(0, npc3BlinkT) / 0.14;
+      npc3Blink = Math.sin(k3 * Math.PI);
+    }
+    const npc3Minigame = (typeof activeNpc !== 'undefined' && activeNpc === 3)
+      ? Math.max((typeof syncDanceBlend !== 'undefined' ? syncDanceBlend : 0), (typeof doggyBlend !== 'undefined' ? doggyBlend : 0))
+      : 0;
+    const npc3EyeSY = Math.max(0.10, 1 - npc3Blink * 0.90);
+    const npc3FinalEyeSY = Math.max(0.10, npc3EyeSY * (1 - npc3Minigame) + 0.11 * npc3Minigame);
+    for (const eye of [npc3EyeL, npc3EyeR]) {
+      eye.eyeball.scale.y = npc3FinalEyeSY;
+      eye.lash.position.y = eye.baseLashY - (npc3Blink * 0.012 * (1 - npc3Minigame) + 0.010 * npc3Minigame);
+      const gs3 = Math.max(0, (1 - npc3Blink * 1.5) * (1 - npc3Minigame));
+      eye.glint1.scale.setScalar(gs3);
+      eye.glint3.scale.setScalar(gs3);
+    }
   }
 
     // ---- Apply NPC Front Hug Pose Blend ----
@@ -2525,7 +2530,11 @@ function animate() {
       npcBlink = Math.sin(k * Math.PI);
     }
     const npcEyeSY = Math.max(0.10, 1 - npcBlink * 0.90);
-    const npcHugBlock = Math.max(hugBlend, backHugBlend, (typeof syncDanceBlend !== 'undefined' ? syncDanceBlend : 0), (typeof doggyBlend !== 'undefined' ? doggyBlend : 0));
+    // Only Chloe's own poses close Chloe's eyes. A mini-game with Luna or Mia does not.
+    const npc1Minigame = (typeof activeNpc !== 'undefined' && activeNpc === 1)
+      ? Math.max((typeof syncDanceBlend !== 'undefined' ? syncDanceBlend : 0), (typeof doggyBlend !== 'undefined' ? doggyBlend : 0))
+      : 0;
+    const npcHugBlock = Math.max(hugBlend, backHugBlend, npc1Minigame);
     const npcFinalEyeSY = Math.max(0.10, npcEyeSY * (1 - npcHugBlock) + 0.11 * npcHugBlock);
     for (const eye of [npcEyeL, npcEyeR]) {
       eye.eyeball.scale.y = npcFinalEyeSY;
@@ -2688,6 +2697,35 @@ function animate() {
   if (window.updateNpc3Skirt) window.updateNpc3Skirt(dt);
   if (window.updatePlayerJacket) window.updatePlayerJacket(dt);
 
+  // ===================== NECK FOLLOW =====================
+  // The neck takes part of the head turn, so it bends along with the head.
+  const NECK_YAW_SHARE = 0.35;
+  const NECK_PITCH_SHARE = 0.30;
+  const NECK_ROLL_SHARE = 0.15;
+  if (typeof neckGroup !== 'undefined' && typeof headGroup !== 'undefined') {
+    neckGroup.rotation.y = headGroup.rotation.y * NECK_YAW_SHARE;
+    neckGroup.rotation.x = headGroup.rotation.x * NECK_PITCH_SHARE;
+    neckGroup.rotation.z = headGroup.rotation.z * NECK_ROLL_SHARE;
+  }
+  if (typeof npcNeckGroup !== 'undefined' && typeof npcHeadGroup !== 'undefined') {
+    npcNeckGroup.rotation.y = npcHeadGroup.rotation.y * NECK_YAW_SHARE;
+    npcNeckGroup.rotation.x = npcHeadGroup.rotation.x * NECK_PITCH_SHARE;
+    npcNeckGroup.rotation.z = npcHeadGroup.rotation.z * NECK_ROLL_SHARE;
+  }
+  if (typeof npc2NeckGroup !== 'undefined' && typeof npc2HeadGroup !== 'undefined') {
+    npc2NeckGroup.rotation.y = npc2HeadGroup.rotation.y * NECK_YAW_SHARE;
+    npc2NeckGroup.rotation.x = npc2HeadGroup.rotation.x * NECK_PITCH_SHARE;
+    npc2NeckGroup.rotation.z = npc2HeadGroup.rotation.z * NECK_ROLL_SHARE;
+  }
+  if (typeof npc3NeckGroup !== 'undefined' && typeof npc3HeadGroup !== 'undefined') {
+    npc3NeckGroup.rotation.y = npc3HeadGroup.rotation.y * NECK_YAW_SHARE;
+    npc3NeckGroup.rotation.x = npc3HeadGroup.rotation.x * NECK_PITCH_SHARE;
+    npc3NeckGroup.rotation.z = npc3HeadGroup.rotation.z * NECK_ROLL_SHARE;
+  }
+
+  // ===================== TORSO BEND =====================
+  updateTorsoBends();
+
   // ===================== CAMERA FOLLOW =====================
   camLookTarget.set(
     player.position.x + velX * 0.06,
@@ -2699,4 +2737,56 @@ function animate() {
 
   renderer.render(scene, camera);
 }
+// ===================== ONE-PIECE TORSO BEND =====================
+// Each torso is one mesh. Above the waist it bends smoothly to follow the chest turn.
+const TORSO_BENDS = [
+  { mesh: torso, chest, pivotY: PLAYER_CHEST_Y, fromY: 0.10, toY: 0.28 },
+  { mesh: npcTorso, chest: npcChest, pivotY: NPC_CHEST_Y, fromY: 0.09, toY: 0.275 },
+  { mesh: npc2Torso, chest: npc2Chest, pivotY: NPC2_CHEST_Y, fromY: 0.09, toY: 0.275 },
+  { mesh: npc3Torso, chest: npc3Chest, pivotY: NPC3_CHEST_Y, fromY: 0.09, toY: 0.275 }
+];
+for (const tb of TORSO_BENDS) {
+  tb.pos = tb.mesh.geometry.attributes.position;
+  tb.base = Float32Array.from(tb.pos.array);
+  tb.mesh.frustumCulled = false;
+}
+function updateTorsoBends() {
+  for (const tb of TORSO_BENDS) {
+    const yaw = tb.chest.rotation.y;
+    const pitch = tb.chest.rotation.x;
+    const arr = tb.pos.array;
+    const base = tb.base;
+    for (let i = 0; i < base.length; i += 3) {
+      const x0 = base[i];
+      const y0 = base[i + 1];
+      const z0 = base[i + 2];
+      let t = (y0 - tb.fromY) / (tb.toY - tb.fromY);
+      if (t <= 0) { arr[i] = x0; arr[i + 1] = y0; arr[i + 2] = z0; continue; }
+      if (t > 1) t = 1;
+      t = t * t * (3 - 2 * t);
+      const a = yaw * t;
+      const p = pitch * t;
+      let x = x0;
+      let y = y0;
+      let z = z0;
+      if (a !== 0) {
+        const cy = Math.cos(a), sy = Math.sin(a);
+        const nx = x0 * cy + z0 * sy;
+        const nz = -x0 * sy + z0 * cy;
+        x = nx;
+        z = nz;
+      }
+      if (p !== 0) {
+        const cp = Math.cos(p), sp = Math.sin(p);
+        const yy = y - tb.pivotY;
+        y = yy * cp - z * sp + tb.pivotY;
+        z = yy * sp + z * cp;
+      }
+      arr[i] = x; arr[i + 1] = y; arr[i + 2] = z;
+    }
+    tb.pos.needsUpdate = true;
+    tb.mesh.geometry.computeVertexNormals();
+  }
+}
+
 animate();

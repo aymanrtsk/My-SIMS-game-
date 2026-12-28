@@ -594,13 +594,13 @@
 
       hips.position.set(0, HIP_Y, 0);
       spine.position.set(0, 0.03, 0);
-      headGroup.position.set(0, 0.695, 0);
+      headGroup.position.set(0, 0.695 - PLAYER_CHEST_Y, 0);
       legL.hip.position.set(-0.085, 0, 0);
       legR.hip.position.set( 0.085, 0, 0);
       legL.knee.position.set(0, -0.44, 0);
       legR.knee.position.set(0, -0.44, 0);
-      armL.shoulder.position.set(-0.195, 0.40, 0);
-      armR.shoulder.position.set( 0.195, 0.40, 0);
+      armL.shoulder.position.set(-0.195, 0.40 - PLAYER_CHEST_Y, 0);
+      armR.shoulder.position.set( 0.195, 0.40 - PLAYER_CHEST_Y, 0);
       armL.elbow.position.set(0, -0.30, 0);
       armR.elbow.position.set(0, -0.30, 0);
 
@@ -623,13 +623,13 @@
 
         npc3Hips.position.set(0, NPC3_HIP_Y, 0);
         npc3Spine.position.set(0, 0.03, 0);
-        npc3HeadGroup.position.set(0, 0.700, 0);
+        npc3HeadGroup.position.set(0, 0.730 - NPC3_CHEST_Y, 0);
         npc3LegL.hip.position.set(-0.076, 0, 0);
         npc3LegR.hip.position.set( 0.076, 0, 0);
         npc3LegL.knee.position.set(0, -NPC3_UPLEG, 0);
         npc3LegR.knee.position.set(0, -NPC3_UPLEG, 0);
-        npc3ArmL.shoulder.position.set(-0.148, 0.392, 0);
-        npc3ArmR.shoulder.position.set( 0.148, 0.392, 0);
+        npc3ArmL.shoulder.position.set(-0.096, 0.392 - NPC3_CHEST_Y, 0);
+        npc3ArmR.shoulder.position.set( 0.096, 0.392 - NPC3_CHEST_Y, 0);
         npc3ArmL.elbow.position.set(0, -0.285, 0);
         npc3ArmR.elbow.position.set(0, -0.285, 0);
 
@@ -650,13 +650,13 @@
 
         npc2Hips.position.set(0, NPC2_HIP_Y, 0);
         npc2Spine.position.set(0, 0.03, 0);
-        npc2HeadGroup.position.set(0, 0.700, 0);
+        npc2HeadGroup.position.set(0, 0.700 - NPC2_CHEST_Y, 0);
         npc2LegL.hip.position.set(-0.076, 0, 0);
         npc2LegR.hip.position.set( 0.076, 0, 0);
         npc2LegL.knee.position.set(0, -NPC2_UPLEG, 0);
         npc2LegR.knee.position.set(0, -NPC2_UPLEG, 0);
-        npc2ArmL.shoulder.position.set(-0.148, 0.392, 0);
-        npc2ArmR.shoulder.position.set( 0.148, 0.392, 0);
+        npc2ArmL.shoulder.position.set(-0.148, 0.392 - NPC2_CHEST_Y, 0);
+        npc2ArmR.shoulder.position.set( 0.148, 0.392 - NPC2_CHEST_Y, 0);
         npc2ArmL.elbow.position.set(0, -0.285, 0);
         npc2ArmR.elbow.position.set(0, -0.285, 0);
 
@@ -677,13 +677,13 @@
 
         npcHips.position.set(0, NPC_HIP_Y, 0);
         npcSpine.position.set(0, 0.03, 0);
-        npcHeadGroup.position.set(0, 0.700, 0);
+        npcHeadGroup.position.set(0, 0.700 - NPC_CHEST_Y, 0);
         npcLegL.hip.position.set(-0.076, 0, 0);
         npcLegR.hip.position.set( 0.076, 0, 0);
         npcLegL.knee.position.set(0, -0.43, 0);
         npcLegR.knee.position.set(0, -0.43, 0);
-        npcArmL.shoulder.position.set(-0.148, 0.392, 0);
-        npcArmR.shoulder.position.set( 0.148, 0.392, 0);
+        npcArmL.shoulder.position.set(-0.148, 0.392 - NPC_CHEST_Y, 0);
+        npcArmR.shoulder.position.set( 0.148, 0.392 - NPC_CHEST_Y, 0);
         npcArmL.elbow.position.set(0, -0.285, 0);
         npcArmR.elbow.position.set(0, -0.285, 0);
 

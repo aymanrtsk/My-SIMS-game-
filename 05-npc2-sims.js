@@ -201,7 +201,7 @@ let boob2Init = false;
 
 function updateNpc2Boobs(dt) {
   if (!boob2Init) {
-    npc2Spine.getWorldPosition(_boob2PosPrev);
+    npc2Chest.getWorldPosition(_boob2PosPrev);
     _boob2VelPrev.set(0, 0, 0);
     _boob2AccSmooth.set(0, 0, 0);
     boob2Init = true;
@@ -211,7 +211,7 @@ function updateNpc2Boobs(dt) {
   const safeDt = Math.max(dt, 0.001);
   const stepDt = Math.min(dt, 0.033);
 
-  npc2Spine.getWorldPosition(_boob2PosNow);
+  npc2Chest.getWorldPosition(_boob2PosNow);
   _boob2VelNow.subVectors(_boob2PosNow, _boob2PosPrev).divideScalar(safeDt);
   _boob2PosPrev.copy(_boob2PosNow);
 
@@ -225,7 +225,7 @@ function updateNpc2Boobs(dt) {
   const smooth = 1 - Math.exp(-stepDt * 22);
   _boob2AccSmooth.lerp(_boob2Acc, smooth);
 
-  npc2Spine.getWorldQuaternion(_boob2Q);
+  npc2Chest.getWorldQuaternion(_boob2Q);
   _boob2InvQ.copy(_boob2Q).invert();
 
   _boob2AccLocal.copy(_boob2AccSmooth).applyQuaternion(_boob2InvQ);

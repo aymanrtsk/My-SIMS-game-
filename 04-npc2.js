@@ -386,17 +386,24 @@ const npc2TorsoPts = [
   [0.070 * NPC2_TORSO, 0.474],
   [0.0001, 0.488]
 ];
+// One whole torso mesh on the spine. It bends above the waist in animate().
+// The chest group carries the arms, neck and head, so they follow the turn.
+const NPC2_CHEST_Y = 0.195;
+const npc2Chest = new THREE.Group();
+npc2Chest.position.set(0, NPC2_CHEST_Y, 0);
+npc2Spine.add(npc2Chest);
+
 const npc2Torso = addMesh(npc2Spine, makeProfileGeo(npc2TorsoPts, 28), npc2TopMat);
 npc2Torso.scale.z = 0.76;
 
 // ---- Teen modest chest (jiggle meshes) ----
-const npc2BoobL = addMesh(npc2Spine, createBoobGeo2(-1), npc2TopMat);
-const npc2BoobR = addMesh(npc2Spine, createBoobGeo2( 1), npc2TopMat);
+const npc2BoobL = addMesh(npc2Chest, createBoobGeo2(-1), npc2TopMat);
+const npc2BoobR = addMesh(npc2Chest, createBoobGeo2( 1), npc2TopMat);
 npc2BoobL.scale.setScalar(0.82);
 npc2BoobR.scale.setScalar(0.82);
 
-const npc2BoobBaseL = new THREE.Vector3(-0.068, 0.340, 0.105);
-const npc2BoobBaseR = new THREE.Vector3( 0.068, 0.340, 0.105);
+const npc2BoobBaseL = new THREE.Vector3(-0.068, 0.340 - NPC2_CHEST_Y, 0.105);
+const npc2BoobBaseR = new THREE.Vector3( 0.068, 0.340 - NPC2_CHEST_Y, 0.105);
 
 npc2BoobL.position.copy(npc2BoobBaseL);
 npc2BoobR.position.copy(npc2BoobBaseR);
@@ -404,25 +411,29 @@ npc2BoobL.rotation.set(-0.05,  0.14, -0.05);
 npc2BoobR.rotation.set(-0.05, -0.14,  0.05);
 
 const npc2Collar = addMesh(
-  npc2Spine,
+  npc2Chest,
   new THREE.TorusGeometry(0.056, 0.011, 10, 24),
   npc2CollarMat
 );
 npc2Collar.rotation.x = Math.PI / 2;
-npc2Collar.position.set(0, 0.482, 0.004);
+npc2Collar.position.set(0, 0.482 - NPC2_CHEST_Y, 0.004);
 npc2Collar.scale.set(1.0, 0.85, 1.0);
 
+// Neck pivots at its base so it bends with the head look.
+const npc2NeckGroup = new THREE.Group();
+npc2NeckGroup.position.set(0, 0.450 - NPC2_CHEST_Y, 0);
+npc2Chest.add(npc2NeckGroup);
 const npc2Neck = addMesh(
-  npc2Spine,
+  npc2NeckGroup,
   new THREE.CylinderGeometry(0.041, 0.048, 0.09, 16),
   skinMat
 );
-npc2Neck.position.y = 0.498;
+npc2Neck.position.y = 0.048;
 
 const npc2HeadGroup = new THREE.Group();
-npc2HeadGroup.position.set(0, 0.700, 0);
+npc2HeadGroup.position.set(0, 0.700 - NPC2_CHEST_Y, 0);
 npc2HeadGroup.scale.setScalar(FEMALE_BODY_TYPES.teen.headScale);
-npc2Spine.add(npc2HeadGroup);
+npc2Chest.add(npc2HeadGroup);
 
 const npc2Head = addMesh(npc2HeadGroup, createSculptedHeadGeometry(0.27), skinMat);
 npc2Head.receiveShadow = false;
@@ -567,9 +578,9 @@ addHairClip2(-0.046, 0.140, 0.164, 0.62, 0.20);
 
 function buildNpc2Arm(side) {
   const shoulder = new THREE.Group();
-  shoulder.position.set(side * 0.148, 0.392, 0);
+  shoulder.position.set(side * 0.148, 0.392 - NPC2_CHEST_Y, 0);
   shoulder.rotation.z = side * 0.08;
-  npc2Spine.add(shoulder);
+  npc2Chest.add(shoulder);
 
   addMesh(shoulder, makeLimbGeo(0.048 * NPC2_LIMB, 0.044 * NPC2_LIMB, 0.068), npc2TopMat);
   addMesh(shoulder, makeLimbGeo(0.039 * NPC2_LIMB, 0.034 * NPC2_LIMB, 0.285), skinMat);
