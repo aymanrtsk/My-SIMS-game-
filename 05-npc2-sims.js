@@ -231,7 +231,7 @@ function updateNpc2Boobs(dt) {
   _boob2AccLocal.copy(_boob2AccSmooth).applyQuaternion(_boob2InvQ);
   _boob2GravLocal.set(0, -1, 0).applyQuaternion(_boob2InvQ);
 
-  const isRagdoll = !!(window.Ragdoll && window.Ragdoll.npcActive && window.Ragdoll.npcActive());
+  const isRagdoll = !!(window.Ragdoll && window.Ragdoll.npcActive && window.Ragdoll.npcActive() && window.Ragdoll.npcIsLuna && window.Ragdoll.npcIsLuna());
 
   const springK = isRagdoll ? 44 : 52;
   const damping = isRagdoll ? 4.2 : 5.0;
@@ -312,6 +312,12 @@ const _hair2HeadPos = new THREE.Vector3();
 const _hair2LastHeadPos = new THREE.Vector3();
 const _hair2SpineA = new THREE.Vector3();
 const _hair2SpineB = new THREE.Vector3();
+const _hair2ArmLS = new THREE.Vector3();
+const _hair2ArmLE = new THREE.Vector3();
+const _hair2ArmLW = new THREE.Vector3();
+const _hair2ArmRS = new THREE.Vector3();
+const _hair2ArmRE = new THREE.Vector3();
+const _hair2ArmRW = new THREE.Vector3();
 const _hair2WorldTmp1 = new THREE.Vector3();
 const _hair2WorldTmp2 = new THREE.Vector3();
 const _hair2WorldTmp = new THREE.Vector3();
@@ -420,7 +426,7 @@ function buildHairRestPositions2() {
 function resetHairToRest2() {
   npc2.updateMatrixWorld(true);
   npc2HeadGroup.getWorldPosition(_hair2HeadPos);
-  const isRagdoll = !!(window.Ragdoll && window.Ragdoll.npcActive && window.Ragdoll.npcActive());
+  const isRagdoll = !!(window.Ragdoll && window.Ragdoll.npcActive && window.Ragdoll.npcActive() && window.Ragdoll.npcIsLuna && window.Ragdoll.npcIsLuna());
   getHairRestMatrix2(_hair2RestM, isRagdoll);
   buildHairRestPositions2();
   for (let si = 0; si < HAIR_AZ2; si++) {
@@ -463,7 +469,7 @@ function updateNpc2Hair(dt) {
 
   npc2.updateMatrixWorld(true);
 
-  const isRagdoll = !!(window.Ragdoll && window.Ragdoll.npcActive && window.Ragdoll.npcActive());
+  const isRagdoll = !!(window.Ragdoll && window.Ragdoll.npcActive && window.Ragdoll.npcActive() && window.Ragdoll.npcIsLuna && window.Ragdoll.npcIsLuna());
 
   npc2HeadGroup.getWorldPosition(_hair2HeadPos);
 
@@ -534,6 +540,14 @@ function updateNpc2Hair(dt) {
   npc2Spine.localToWorld(_hair2SpineA.set(0, 0.08, 0));
   npc2Spine.localToWorld(_hair2SpineB.set(0, 0.40, 0));
   const torsoR = 0.145;
+  npc2ArmL.shoulder.getWorldPosition(_hair2ArmLS);
+  npc2ArmL.elbow.getWorldPosition(_hair2ArmLE);
+  npc2ArmL.wrist.getWorldPosition(_hair2ArmLW);
+  npc2ArmR.shoulder.getWorldPosition(_hair2ArmRS);
+  npc2ArmR.elbow.getWorldPosition(_hair2ArmRE);
+  npc2ArmR.wrist.getWorldPosition(_hair2ArmRW);
+  const armUpperR = 0.062;
+  const armLowerR = 0.050;
 
   const ITERS = 5;
   for (let iter = 0; iter < ITERS; iter++) {
@@ -630,6 +644,10 @@ function updateNpc2Hair(dt) {
         }
 
         collideHairCapsule2(p, _hair2SpineA, _hair2SpineB, torsoR);
+        collideHairCapsule2(p, _hair2ArmLS, _hair2ArmLE, armUpperR);
+        collideHairCapsule2(p, _hair2ArmLE, _hair2ArmLW, armLowerR);
+        collideHairCapsule2(p, _hair2ArmRS, _hair2ArmRE, armUpperR);
+        collideHairCapsule2(p, _hair2ArmRE, _hair2ArmRW, armLowerR);
 
         if (p.y < 0.02) p.y = 0.02;
       }
@@ -682,7 +700,7 @@ function updateNpc2Skirt(dt) {
 
   npc2.updateMatrixWorld(true);
 
-  const isRagdoll = !!(window.Ragdoll && window.Ragdoll.npcActive && window.Ragdoll.npcActive());
+  const isRagdoll = !!(window.Ragdoll && window.Ragdoll.npcActive && window.Ragdoll.npcActive() && window.Ragdoll.npcIsLuna && window.Ragdoll.npcIsLuna());
 
   npc2Hips.getWorldPosition(_sk2Pelvis);
 

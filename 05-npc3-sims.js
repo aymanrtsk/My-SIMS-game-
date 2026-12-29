@@ -397,7 +397,7 @@ function buildHairRestPositions3() {
 function resetHairToRest3() {
   npc3.updateMatrixWorld(true);
   npc3HeadGroup.getWorldPosition(_hair3HeadPos);
-  const isRagdoll = !!(window.Ragdoll && window.Ragdoll.npcActive && window.Ragdoll.npcActive());
+  const isRagdoll = !!(window.Ragdoll && window.Ragdoll.npcActive && window.Ragdoll.npcActive() && window.Ragdoll.npcIsMia && window.Ragdoll.npcIsMia());
   getHairRestMatrix3(_hair3RestM, isRagdoll);
   buildHairRestPositions3();
   for (let si = 0; si < HAIR_AZ3; si++) {
@@ -440,7 +440,7 @@ function updateNpc3Hair(dt) {
 
   npc3.updateMatrixWorld(true);
 
-  const isRagdoll = !!(window.Ragdoll && window.Ragdoll.npcActive && window.Ragdoll.npcActive());
+  const isRagdoll = !!(window.Ragdoll && window.Ragdoll.npcActive && window.Ragdoll.npcActive() && window.Ragdoll.npcIsMia && window.Ragdoll.npcIsMia());
 
   npc3HeadGroup.getWorldPosition(_hair3HeadPos);
 
@@ -612,25 +612,31 @@ function updateNpc3Hair(dt) {
 
     for (let si = 0; si < HAIR_AZ3; si++) {
       for (let k = 0; k < HAIR_K3; k++) {
-        if (hair3Pinned[si][k]) continue;
         const p = hair3Pos[si][k];
+        const pinned = hair3Pinned[si][k];
 
-        _hair3V1.subVectors(p, _hair3HeadPos);
-        const dHead = _hair3V1.length();
-        if (dHead < headR && dHead > 1e-5) {
-          p.addScaledVector(_hair3V1, (headR - dHead) / dHead);
-        } else if (dHead <= 1e-5) {
-          p.z += headR;
+        if (!pinned) {
+          _hair3V1.subVectors(p, _hair3HeadPos);
+          const dHead = _hair3V1.length();
+          if (dHead < headR && dHead > 1e-5) {
+            p.addScaledVector(_hair3V1, (headR - dHead) / dHead);
+          } else if (dHead <= 1e-5) {
+            p.z += headR;
+          }
+
+          collideHairCapsule3(p, _hair3SpineA, _hair3SpineB, torsoR);
+          collideHairCapsule3(p, _hair3PelvisPos, _hair3SpineA, pelvisR);
         }
 
-        collideHairCapsule3(p, _hair3SpineA, _hair3SpineB, torsoR);
-        collideHairCapsule3(p, _hair3PelvisPos, _hair3SpineA, pelvisR);
+        // Arms push every hair point, also the pinned front and top rows.
+        // The pinned bob rows must make room for the arms or the arms pass
+        // through them.
         collideHairCapsule3(p, _hair3ArmLS, _hair3ArmLE, armUpperR);
         collideHairCapsule3(p, _hair3ArmLE, _hair3ArmLW, armLowerR);
         collideHairCapsule3(p, _hair3ArmRS, _hair3ArmRE, armUpperR);
         collideHairCapsule3(p, _hair3ArmRE, _hair3ArmRW, armLowerR);
 
-        if (p.y < 0.02) p.y = 0.02;
+        if (!pinned && p.y < 0.02) p.y = 0.02;
       }
     }
   }
@@ -705,7 +711,7 @@ function updateNpc3Skirt(dt) {
 
   npc3.updateMatrixWorld(true);
 
-  const isRagdoll = !!(window.Ragdoll && window.Ragdoll.npcActive && window.Ragdoll.npcActive());
+  const isRagdoll = !!(window.Ragdoll && window.Ragdoll.npcActive && window.Ragdoll.npcActive() && window.Ragdoll.npcIsMia && window.Ragdoll.npcIsMia());
 
   npc3Hips.getWorldPosition(_sk3Pelvis);
 

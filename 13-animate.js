@@ -270,9 +270,11 @@ function lunaFootTarget(q, step, liftAmt, out, duty, ankleY) {
   return pitch;
 }
 
-function lunaLegIK(side, q, step, liftAmt, footX, hipsPos, hipsInvQ, hipsRotX, leg, upleg, loleg, duty, ankleY) {
+function lunaLegIK(side, q, step, liftAmt, footX, hipsPos, hipsInvQ, hipsRotX, leg, upleg, loleg, duty, ankleY, offX, offZ, offY) {
   const pitch = lunaFootTarget(q, step, liftAmt, _lunaFoot, duty, ankleY);
-  _lunaFoot.x = side * footX;
+  _lunaFoot.x = side * footX + (offX || 0);
+  _lunaFoot.z += (offZ || 0);
+  _lunaFoot.y += (offY || 0);
   _lunaFoot.sub(hipsPos).applyQuaternion(hipsInvQ);
   const dx = _lunaFoot.x - side * 0.076;
   const dy = _lunaFoot.y;
@@ -295,8 +297,19 @@ function lunaLegIK(side, q, step, liftAmt, footX, hipsPos, hipsInvQ, hipsRotX, l
 const clock = new THREE.Clock();
 const HEAD_Y = 0.695;
 
+const fpsEl = document.getElementById('fps');
+let fpsFrames = 0;
+let fpsStart = performance.now();
+
 function animate() {
   requestAnimationFrame(animate);
+  fpsFrames++;
+  const fpsNow = performance.now();
+  if (fpsNow - fpsStart >= 500) {
+    fpsEl.textContent = Math.round(fpsFrames * 1000 / (fpsNow - fpsStart)) + ' FPS';
+    fpsFrames = 0;
+    fpsStart = fpsNow;
+  }
   const dt = Math.min(clock.getDelta(), 0.05);
 
   // ===================== RAGDOLL MODE =====================
@@ -319,6 +332,7 @@ function animate() {
   const npcInRagdoll = !!(window.Ragdoll && window.Ragdoll.npcActive && window.Ragdoll.npcActive());
   const npc2InRagdoll = !!(window.Ragdoll && window.Ragdoll.npcActive && window.Ragdoll.npcActive() && window.Ragdoll.npcIsLuna && window.Ragdoll.npcIsLuna());
   const npc3InRagdoll = !!(window.Ragdoll && window.Ragdoll.npcActive && window.Ragdoll.npcActive() && window.Ragdoll.npcIsMia && window.Ragdoll.npcIsMia());
+  if (window.BumpBalance) window.BumpBalance.update(dt);
   const anyHug = (typeof hugActive !== 'undefined' && hugActive)
               || (typeof backHugActive !== 'undefined' && backHugActive)
               || (typeof syncDanceActive !== 'undefined' && syncDanceActive)
@@ -424,6 +438,10 @@ function animate() {
       const lz = px * sy + pz * cy;
       npcPush.leanZ.v -= lx * 30;
       npcPush.leanX.v += lz * 30;
+
+      // Bump reaction: a fast bump starts the half-ragdoll balance.
+      const bbClose = Math.max(0, -(velX * nx + velZ * nz));
+      if (window.BumpBalance) window.BumpBalance.bump(0, -nx, -nz, bbClose, npc.rotation.y);
     }
   }
 
@@ -447,6 +465,9 @@ function animate() {
 
       npc2Push.slideX += px * 14;
       npc2Push.slideZ += pz * 14;
+
+      const bbClose2 = Math.max(0, -(velX * nx + velZ * nz));
+      if (window.BumpBalance) window.BumpBalance.bump(1, -nx, -nz, bbClose2, npc2.rotation.y);
     }
   }
 
@@ -470,6 +491,9 @@ function animate() {
 
       npc3Push.slideX += px * 14;
       npc3Push.slideZ += pz * 14;
+
+      const bbClose3 = Math.max(0, -(velX * nx + velZ * nz));
+      if (window.BumpBalance) window.BumpBalance.bump(2, -nx, -nz, bbClose3, npc3.rotation.y);
     }
   }
 
@@ -1154,6 +1178,7 @@ function animate() {
     }
 
     const npcVelLerp = 1 - Math.exp(-dt * 9);
+    if (window.BumpBalance && window.BumpBalance.isStunned(0)) { npcTVX = 0; npcTVZ = 0; }
     npcVelX += (npcTVX - npcVelX) * npcVelLerp;
     npcVelZ += (npcTVZ - npcVelZ) * npcVelLerp;
 
@@ -1301,10 +1326,15 @@ function animate() {
     npcSpine.rotation.y = -0.20 * nStride * ncw + 0.06 * nStride * nsw + nTurnSpineLead;
     npcSpine.rotation.z = nbk + 0.030 * npcSwayL - 0.014 * nSway * nIdleW;
 
+    const bb0 = (window.BumpBalance) ? window.BumpBalance.offsets(0) : null;
     spring(npcPush.leanX, 0, 90, 8, dt);
     spring(npcPush.leanZ, 0, 90, 8, dt);
     npcSpine.rotation.x += THREE.MathUtils.clamp(npcPush.leanX.x, -0.25, 0.25);
     npcSpine.rotation.z += THREE.MathUtils.clamp(npcPush.leanZ.x, -0.25, 0.25);
+    if (bb0) {
+      npcSpine.rotation.x += bb0.leanX * 0.55;
+      npcSpine.rotation.z += bb0.leanZ * 0.70;
+    }
 
     const nbs = 1 + 0.015 * nBreath * nIdleW;
     npcTorso.scale.set(nbs, 1 + 0.007 * nBreath * nIdleW, 0.76 * nbs);
@@ -1314,12 +1344,17 @@ function animate() {
 
     npcHips.rotation.x = -balX * 0.30;
     npcHips.rotation.z += -balZ * 0.25;
+    if (bb0) {
+      npcHips.position.y -= bb0.dip;
+      npcHips.rotation.x += bb0.leanX * 0.55;
+      npcHips.rotation.z += bb0.leanZ * 0.45;
+    }
 
     // ---- Chloe legs: two-bone IK keeps each planted foot flat on the ground ----
     _lunaHipsQ.setFromEuler(npcHips.rotation).invert();
     const npcFootX = 0.058 - 0.010 * nStride;
-    lunaLegIK(-1, npcWalkPhase, npcStep, nStride, npcFootX, npcHips.position, _lunaHipsQ, npcHips.rotation.x, npcLegL, NPC_UPLEG, NPC_LOLEG, LUNA_DUTY, NPC_ANKLE_Y);
-    lunaLegIK( 1, npcWalkPhase + Math.PI, npcStep, nStride, npcFootX, npcHips.position, _lunaHipsQ, npcHips.rotation.x, npcLegR, NPC_UPLEG, NPC_LOLEG, LUNA_DUTY, NPC_ANKLE_Y);
+    lunaLegIK(-1, npcWalkPhase, npcStep, nStride, npcFootX, npcHips.position, _lunaHipsQ, npcHips.rotation.x, npcLegL, NPC_UPLEG, NPC_LOLEG, LUNA_DUTY, NPC_ANKLE_Y, bb0 ? bb0.fLX : 0, bb0 ? bb0.fLZ : 0, bb0 ? bb0.fLL : 0);
+    lunaLegIK( 1, npcWalkPhase + Math.PI, npcStep, nStride, npcFootX, npcHips.position, _lunaHipsQ, npcHips.rotation.x, npcLegR, NPC_UPLEG, NPC_LOLEG, LUNA_DUTY, NPC_ANKLE_Y, bb0 ? bb0.fRX : 0, bb0 ? bb0.fRZ : 0, bb0 ? bb0.fRL : 0);
 
     if (nStepEnv > 0.001) {
       const leadL = npcTurnSign > 0;
@@ -1356,6 +1391,15 @@ function animate() {
     npcArmR.wrist.rotation.x = -0.08 * npcArmWalk * Math.sin(npcWalkPhase - 0.45) * nStride + 0.04 * nIdleW * Math.sin(npcIdlePhase * 0.7 + 1.2);
     npcArmL.wrist.rotation.z = 0;
     npcArmR.wrist.rotation.z = 0;
+    if (bb0) {
+      const ba = bb0.arm;
+      npcArmL.shoulder.rotation.z -= ba * 0.95;
+      npcArmR.shoulder.rotation.z += ba * 0.95;
+      npcArmL.shoulder.rotation.x -= ba * 0.55;
+      npcArmR.shoulder.rotation.x -= ba * 0.55;
+      npcArmL.elbow.rotation.x -= ba * 0.65;
+      npcArmR.elbow.rotation.x -= ba * 0.65;
+    }
 
     // ---- Natural look-around when not focused on player ----
     npcLookAroundTimer -= dt;
@@ -1554,6 +1598,7 @@ function animate() {
     }
 
     const npcVelLerp = 1 - Math.exp(-dt * 9);
+    if (window.BumpBalance && window.BumpBalance.isStunned(1)) { npcTVX = 0; npcTVZ = 0; }
     npc2VelX += (npcTVX - npc2VelX) * npcVelLerp;
     npc2VelZ += (npcTVZ - npc2VelZ) * npcVelLerp;
 
@@ -1703,10 +1748,15 @@ function animate() {
     npc2Spine.rotation.y = -0.44 * nStride * ncw + 0.10 * nStride * nsw + nTurnSpineLead;
     npc2Spine.rotation.z = nbk + 0.070 * lunaSwayL - 0.020 * nSway * nIdleW;
 
+    const bb2 = (window.BumpBalance) ? window.BumpBalance.offsets(1) : null;
     spring(npc2Push.leanX, 0, 90, 8, dt);
     spring(npc2Push.leanZ, 0, 90, 8, dt);
     npc2Spine.rotation.x += THREE.MathUtils.clamp(npc2Push.leanX.x, -0.25, 0.25);
     npc2Spine.rotation.z += THREE.MathUtils.clamp(npc2Push.leanZ.x, -0.25, 0.25);
+    if (bb2) {
+      npc2Spine.rotation.x += bb2.leanX * 0.55;
+      npc2Spine.rotation.z += bb2.leanZ * 0.70;
+    }
 
     const nbs = 1 + 0.015 * nBreath * nIdleW;
     npcTorso.scale.set(nbs, 1 + 0.007 * nBreath * nIdleW, 0.76 * nbs);
@@ -1718,13 +1768,18 @@ function animate() {
 
     npc2Hips.rotation.x = -balX * 0.30;
     npc2Hips.rotation.z += -balZ * 0.25;
+    if (bb2) {
+      npc2Hips.position.y -= bb2.dip;
+      npc2Hips.rotation.x += bb2.leanX * 0.55;
+      npc2Hips.rotation.z += bb2.leanZ * 0.45;
+    }
 
     // ---- Luna legs: two-bone IK keeps each planted foot flat on the ground ----
     _lunaHipsQ.setFromEuler(npc2Hips.rotation).invert();
     const lunaFootX = 0.052 - 0.024 * nStride;
     const lunaHipRX = npc2Hips.rotation.x;
-    lunaLegIK(-1, npc2WalkPhase, lunaStep, nStride, lunaFootX, npc2Hips.position, _lunaHipsQ, lunaHipRX, npc2LegL);
-    lunaLegIK( 1, npc2WalkPhase + Math.PI, lunaStep, nStride, lunaFootX, npc2Hips.position, _lunaHipsQ, lunaHipRX, npc2LegR);
+    lunaLegIK(-1, npc2WalkPhase, lunaStep, nStride, lunaFootX, npc2Hips.position, _lunaHipsQ, lunaHipRX, npc2LegL, undefined, undefined, undefined, undefined, bb2 ? bb2.fLX : 0, bb2 ? bb2.fLZ : 0, bb2 ? bb2.fLL : 0);
+    lunaLegIK( 1, npc2WalkPhase + Math.PI, lunaStep, nStride, lunaFootX, npc2Hips.position, _lunaHipsQ, lunaHipRX, npc2LegR, undefined, undefined, undefined, undefined, bb2 ? bb2.fRX : 0, bb2 ? bb2.fRZ : 0, bb2 ? bb2.fRL : 0);
     const npcWalkP = nStride * (1 - 0.75 * nStepEnv);
 
     if (nStepEnv > 0.001) {
@@ -1762,6 +1817,15 @@ function animate() {
     npc2ArmR.wrist.rotation.x = -0.08 * npcArmWalk * Math.sin(npc2WalkPhase - 0.45) * nStride + 0.04 * nIdleW * Math.sin(npc2IdlePhase * 0.7 + 1.2);
     npc2ArmL.wrist.rotation.z = 0;
     npc2ArmR.wrist.rotation.z = 0;
+    if (bb2) {
+      const ba = bb2.arm;
+      npc2ArmL.shoulder.rotation.z -= ba * 0.95;
+      npc2ArmR.shoulder.rotation.z += ba * 0.95;
+      npc2ArmL.shoulder.rotation.x -= ba * 0.55;
+      npc2ArmR.shoulder.rotation.x -= ba * 0.55;
+      npc2ArmL.elbow.rotation.x -= ba * 0.65;
+      npc2ArmR.elbow.rotation.x -= ba * 0.65;
+    }
 
     // ---- Natural look-around when not focused on player (Luna's own timer) ----
     npc2LookAroundTimer -= dt;
@@ -1950,6 +2014,7 @@ function animate() {
     }
 
     const npcVelLerp = 1 - Math.exp(-dt * 9);
+    if (window.BumpBalance && window.BumpBalance.isStunned(2)) { npcTVX = 0; npcTVZ = 0; }
     npc3VelX += (npcTVX - npc3VelX) * npcVelLerp;
     npc3VelZ += (npcTVZ - npc3VelZ) * npcVelLerp;
 
@@ -2087,10 +2152,15 @@ function animate() {
     npc3Spine.rotation.y = -0.15 * nStride * nsw + nTurnSpineLead;
     npc3Spine.rotation.z = nbk - 0.030 * nStride * ncw - 0.014 * nSway * nIdleW;
 
+    const bb3 = (window.BumpBalance) ? window.BumpBalance.offsets(2) : null;
     spring(npc3Push.leanX, 0, 90, 8, dt);
     spring(npc3Push.leanZ, 0, 90, 8, dt);
     npc3Spine.rotation.x += THREE.MathUtils.clamp(npc3Push.leanX.x, -0.25, 0.25);
     npc3Spine.rotation.z += THREE.MathUtils.clamp(npc3Push.leanZ.x, -0.25, 0.25);
+    if (bb3) {
+      npc3Spine.rotation.x += bb3.leanX * 0.55;
+      npc3Spine.rotation.z += bb3.leanZ * 0.70;
+    }
 
     const nbs = 1 + 0.015 * nBreath * nIdleW;
     npc3Torso.scale.set(nbs, 1 + 0.007 * nBreath * nIdleW, 0.76 * nbs);
@@ -2102,6 +2172,11 @@ function animate() {
 
     npc3Hips.rotation.x = -balX * 0.30;
     npc3Hips.rotation.z += -balZ * 0.25;
+    if (bb3) {
+      npc3Hips.position.y -= bb3.dip * 0.5;
+      npc3Hips.rotation.x += bb3.leanX * 0.55;
+      npc3Hips.rotation.z += bb3.leanZ * 0.45;
+    }
 
     const npcWalkP = nStride * (1 - 0.75 * nStepEnv);
     const npcLegAmp = 0.46;
@@ -2116,6 +2191,27 @@ function animate() {
 
     npc3LegL.ankle.rotation.x = -0.14 * nsw * npcWalkP + balX * 0.45 - npcIdleBend * 0.55;
     npc3LegR.ankle.rotation.x =  0.14 * nsw * npcWalkP + balX * 0.45 - npcIdleBend * 0.55;
+    if (bb3) {
+      const dk = Math.min(0.85, bb3.dip * 14);
+      npc3LegL.knee.rotation.x += dk;
+      npc3LegR.knee.rotation.x += dk;
+      npc3LegL.hip.rotation.x -= dk * 0.45;
+      npc3LegR.hip.rotation.x -= dk * 0.45;
+      npc3LegL.ankle.rotation.x += dk * 0.25;
+      npc3LegR.ankle.rotation.x += dk * 0.25;
+
+      // Stepping and lifting legs for balance (Mia uses joint angles).
+      npc3LegL.hip.rotation.x -= bb3.fLZ * 1.20;
+      npc3LegR.hip.rotation.x -= bb3.fRZ * 1.20;
+      npc3LegL.hip.rotation.z += bb3.fLX * 1.40;
+      npc3LegR.hip.rotation.z += bb3.fRX * 1.40;
+      npc3LegL.hip.rotation.x -= bb3.fLZ * 6.5 * bb3.fLL;
+      npc3LegR.hip.rotation.x -= bb3.fRZ * 6.5 * bb3.fRL;
+      npc3LegL.knee.rotation.x += bb3.fLL * 7.0;
+      npc3LegR.knee.rotation.x += bb3.fRL * 7.0;
+      npc3LegL.ankle.rotation.x -= bb3.fLL * 4.0;
+      npc3LegR.ankle.rotation.x -= bb3.fRL * 4.0;
+    }
 
     if (nStepEnv > 0.001) {
       const leadL = npc3TurnSign > 0;
@@ -2153,6 +2249,15 @@ function animate() {
     npc3ArmR.wrist.rotation.x = -0.08 * npcArmWalk * Math.sin(npc3WalkPhase - 0.45) * nStride + 0.04 * nIdleW * Math.sin(npc3IdlePhase * 0.7 + 1.2);
     npc3ArmL.wrist.rotation.z = 0;
     npc3ArmR.wrist.rotation.z = 0;
+    if (bb3) {
+      const ba = bb3.arm;
+      npc3ArmL.shoulder.rotation.z -= ba * 0.95;
+      npc3ArmR.shoulder.rotation.z += ba * 0.95;
+      npc3ArmL.shoulder.rotation.x -= ba * 0.55;
+      npc3ArmR.shoulder.rotation.x -= ba * 0.55;
+      npc3ArmL.elbow.rotation.x -= ba * 0.65;
+      npc3ArmR.elbow.rotation.x -= ba * 0.65;
+    }
 
     // ---- Natural look-around when not focused on player (Mia's own timer) ----
     npc3LookAroundTimer -= dt;
@@ -2247,6 +2352,47 @@ function animate() {
       const gs3 = Math.max(0, (1 - npc3Blink * 1.5) * (1 - npc3Minigame));
       eye.glint1.scale.setScalar(gs3);
       eye.glint3.scale.setScalar(gs3);
+    }
+  }
+
+  // ===================== NPC-NPC COLLISION =====================
+  // NPCs cannot walk through each other. Positions are final for this frame here.
+  if (typeof npc2 !== 'undefined' && typeof npc3 !== 'undefined' && !anyHug) {
+    const npcBodies = [
+      { obj: npc,  locked: handHolding || npcInRagdoll },
+      { obj: npc2, locked: npc2InRagdoll },
+      { obj: npc3, locked: npc3InRagdoll }
+    ];
+    const npcNpcMin = 0.42;
+    const npcBodyLim = LIMIT - 0.05;
+    for (let a = 0; a < 3; a++) {
+      for (let b = a + 1; b < 3; b++) {
+        const ba = npcBodies[a], bb = npcBodies[b];
+        if (ba.locked || bb.locked) continue;
+        const ddx = ba.obj.position.x - bb.obj.position.x;
+        const ddz = ba.obj.position.z - bb.obj.position.z;
+        const dd = Math.hypot(ddx, ddz);
+        if (dd >= npcNpcMin || dd <= 0.0001) continue;
+        const nx = ddx / dd, nz = ddz / dd;
+        const overlap = npcNpcMin - dd;
+        // Both share the push. The one that is moving takes more of it, so a
+        // follower cannot shove a standing NPC across the room.
+        const va = Math.hypot(a === 0 ? npcVelX : a === 1 ? npc2VelX : npc3VelX,
+                              a === 0 ? npcVelZ : a === 1 ? npc2VelZ : npc3VelZ);
+        const vb = Math.hypot(b === 0 ? npcVelX : b === 1 ? npc2VelX : npc3VelX,
+                              b === 0 ? npcVelZ : b === 1 ? npc2VelZ : npc3VelZ);
+        let wa = 0.5, wb = 0.5;
+        if (va > vb + 0.15) { wa = 0.7; wb = 0.3; }
+        else if (vb > va + 0.15) { wa = 0.3; wb = 0.7; }
+        ba.obj.position.x += nx * overlap * wa;
+        ba.obj.position.z += nz * overlap * wa;
+        bb.obj.position.x -= nx * overlap * wb;
+        bb.obj.position.z -= nz * overlap * wb;
+        ba.obj.position.x = THREE.MathUtils.clamp(ba.obj.position.x, -npcBodyLim, npcBodyLim);
+        ba.obj.position.z = THREE.MathUtils.clamp(ba.obj.position.z, -npcBodyLim, npcBodyLim);
+        bb.obj.position.x = THREE.MathUtils.clamp(bb.obj.position.x, -npcBodyLim, npcBodyLim);
+        bb.obj.position.z = THREE.MathUtils.clamp(bb.obj.position.z, -npcBodyLim, npcBodyLim);
+      }
     }
   }
 
@@ -2479,9 +2625,11 @@ function animate() {
       player.updateMatrixWorld(true);
       _sdNpc.updateMatrixWorld(true);
 
-      const syncGrabX = 0.16;
-      const syncGrabY = -0.03;
-      const syncGrabZ = 0.02;
+      // Mia is much shorter: his hips are at her head height, so her arms
+      // would cross her own hair. She holds his legs lower, under her bob.
+      const syncGrabX = sdIsMia ? 0.085 : 0.16;
+      const syncGrabY = sdIsMia ? -0.30 : -0.03;
+      const syncGrabZ = sdIsMia ? 0.105 : 0.02;
 
       hips.localToWorld(_hhTargetP.set( syncGrabX, syncGrabY, syncGrabZ));
       hips.localToWorld(_hhTargetN.set(-syncGrabX, syncGrabY, syncGrabZ));

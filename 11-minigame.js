@@ -494,6 +494,13 @@
           b.vel.z -= fwdAcc * dt * 0.45 * bhP;
           b.vel.y += approach * 3.0 * dt * bhP;
         }
+        // The same push makes her butt cheeks jiggle.
+        if (typeof buttStates !== 'undefined') {
+          for (const b of buttStates) {
+            b.vel.z -= fwdAcc * dt * 0.50 * bhP;
+            b.vel.y += approach * 2.4 * dt * bhP;
+          }
+        }
       }
 
       const bumpBlush = Math.min(0.78, 0.30 + nb * 5.0 + Math.max(0, bhLeanVel) * 0.06);
@@ -602,9 +609,11 @@
       const DG_NPC_KNEE_Y = 0.0539;  // knee joint height: knees stay on the floor
       const DG_NPC_KNEE_Z = -0.0770; // knee joint z: knees stay in place
       const DG_NPC_SHIN = 1.55;      // shin angle: flat on the floor
-      const DG_MIA_HIP_X = 0.10;     // small pelvis tip: her hips go back a little
-      const DG_MIA_SPINE_X = 1.38;   // waist bend: her chest goes down and forward
-      const DG_MIA_HEAD_X = -1.02;   // head lifts, so she looks forward
+      const DG_MIA_HIP_X = 0.06;     // small pelvis tip: her hips go back a little
+      // Gentle bend: hips tip + waist together are about 20 degrees.
+      // She stands and leans forward a little, and does not bend more.
+      const DG_MIA_BEND = 0.36;
+      const DG_MIA_HEAD_X = -0.22;   // head lifts, so she looks ahead
       const dgIsMia = (typeof activeNpc !== 'undefined' && activeNpc === 3);
       const dgNpcZ = THREE.MathUtils.clamp(dgNpcShift, -0.02, 0.10);
       const dgKneeDz = THREE.MathUtils.clamp(DG_NPC_KNEE_Z - dgNpcZ, -0.20, 0.20);
@@ -617,7 +626,9 @@
       const dgNpcLegX = dgIsMia ? (dgMiaLegA - dgNpcHipRot) : (dgThighWorld - dgNpcHipRot);
       const dgNpcKneeX = dgIsMia ? 0.04 : (DG_NPC_SHIN - dgThighWorld);
       const dgNpcAnkleX = dgIsMia ? (-0.04 - dgMiaLegA) : 1.55;
-      const dgNpcSpineX = dgIsMia ? (DG_MIA_SPINE_X + dgNpcTorso.x + dgBreath) : (DG_NPC_SPINE_X + dgNpcTorso.x + dgBreath);
+      // Mia stays at her gentle bend. The waist takes the rest of the angle,
+      // so a push rocks her hips but does not bend her torso more.
+      const dgNpcSpineX = dgIsMia ? Math.max(0.02, DG_MIA_BEND - dgNpcHipRot) : (DG_NPC_SPINE_X + dgNpcTorso.x + dgBreath);
       const dgNpcHeadX = dgIsMia ? (DG_MIA_HEAD_X + dgNpcHead.x + dgBreath) : (-0.45 + dgNpcHead.x + dgBreath);
       const dgNpcLegZ = dgIsMia ? 0.02 : 0.05;
 
@@ -645,6 +656,9 @@
       _npcLegL.ankle.rotation.x = THREE.MathUtils.lerp(_npcLegL.ankle.rotation.x, dgNpcAnkleX, dgP);
       _npcLegR.ankle.rotation.x = THREE.MathUtils.lerp(_npcLegR.ankle.rotation.x, dgNpcAnkleX, dgP);
 
+      // Chloe and Luna put their hands on the floor. Mia keeps her normal
+      // standing arms, so she just stands and bends a little.
+      if (!dgIsMia) {
       _npcArmL.shoulder.rotation.x = THREE.MathUtils.lerp(_npcArmL.shoulder.rotation.x, -1.35, dgP);
       _npcArmR.shoulder.rotation.x = THREE.MathUtils.lerp(_npcArmR.shoulder.rotation.x, -1.35, dgP);
       _npcArmL.shoulder.rotation.y = 0;
@@ -661,6 +675,7 @@
       _npcArmR.wrist.rotation.x = THREE.MathUtils.lerp(_npcArmR.wrist.rotation.x, 0, dgP);
       _npcArmL.wrist.rotation.z = THREE.MathUtils.lerp(_npcArmL.wrist.rotation.z, 0, dgP);
       _npcArmR.wrist.rotation.z = THREE.MathUtils.lerp(_npcArmR.wrist.rotation.z, 0, dgP);
+      }
 
       // ---------- Contact: his hips push her hips, and her body reacts by physics ----------
       player.updateMatrixWorld(true);
@@ -720,6 +735,13 @@
             b.vel.z -= dgFwdAcc * dt * 0.45 * dgP;
             b.vel.y += dgApproach * 3.0 * dt * dgP;
           }
+          // The same push makes her butt cheeks jiggle.
+          if (typeof buttStates !== 'undefined') {
+            for (const b of buttStates) {
+              b.vel.z -= dgFwdAcc * dt * 0.55 * dgP;
+              b.vel.y += dgApproach * 2.4 * dt * dgP;
+            }
+          }
         }
       }
 
@@ -730,8 +752,10 @@
       _dgPoleR.set( 1.0, 0.25, -0.55).applyQuaternion(_hhCharQ).normalize();
       _npc.localToWorld(_dgPalmL.set(-0.100, 0.060, 0.478));
       _npc.localToWorld(_dgPalmR.set( 0.100, 0.060, 0.478));
-      solveArmIK(_npcArmL.shoulder, _npcArmL.elbow, _dgPalmL, dgP, _dgPoleL, NPC_HAND_L1, NPC_HAND_L2);
-      solveArmIK(_npcArmR.shoulder, _npcArmR.elbow, _dgPalmR, dgP, _dgPoleR, NPC_HAND_L1, NPC_HAND_L2);
+      if (!dgIsMia) {
+        solveArmIK(_npcArmL.shoulder, _npcArmL.elbow, _dgPalmL, dgP, _dgPoleL, NPC_HAND_L1, NPC_HAND_L2);
+        solveArmIK(_npcArmR.shoulder, _npcArmR.elbow, _dgPalmR, dgP, _dgPoleR, NPC_HAND_L1, NPC_HAND_L2);
+      }
 
       // ---------- His hands grip her hips (IK) ----------
       _npc.updateMatrixWorld(true);

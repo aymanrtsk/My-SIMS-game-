@@ -28,10 +28,10 @@ const sun = new THREE.DirectionalLight(0xfff0d8, 1.45);
 sun.position.set(6, 12, 5);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
-sun.shadow.camera.left = -7;
-sun.shadow.camera.right = 7;
-sun.shadow.camera.top = 7;
-sun.shadow.camera.bottom = -7;
+sun.shadow.camera.left = -10;
+sun.shadow.camera.right = 10;
+sun.shadow.camera.top = 10;
+sun.shadow.camera.bottom = -10;
 sun.shadow.camera.near = 1;
 sun.shadow.camera.far = 40;
 sun.shadow.bias = -0.0006;
@@ -42,7 +42,7 @@ fill.position.set(-6, 8, -5);
 scene.add(fill);
 
 // ============ ROOM ============
-const ROOM = 10;
+const ROOM = 16;
 const HALF = ROOM / 2;
 const WALL_H = 2.4;
 const WALL_T = 0.22;

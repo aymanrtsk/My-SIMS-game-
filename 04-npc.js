@@ -291,6 +291,53 @@ function createBoobGeo(side) {
   return geo;
 }
 
+// ============ SOFT ROUND BUTT CHEEK GEOMETRY ============
+// One cheek: a wide, soft lobe that joins with the other cheek and the hips
+// into one smooth seat shape. It is much wider and taller than it is deep.
+function createButtGeo(side) {
+  const R = 0.160;
+  const geo = new THREE.SphereGeometry(R, 36, 28);
+  const pos = geo.attributes.position;
+
+  for (let i = 0; i < pos.count; i++) {
+    let x = pos.getX(i);
+    let y = pos.getY(i);
+    let z = pos.getZ(i);
+
+    const nx = x / R;
+    const ny = y / R;
+    const nz = z / R;
+
+    // Wide and tall, with a very soft narrowing near the top.
+    const topTaper = smoothstep(0.18, 1.0, ny);
+    x *= 0.84 * (1 - 0.16 * topTaper);
+    y *= 0.90;
+
+    if (nz > 0) {
+      // Front side sits deep inside the pelvis.
+      z *= 0.40;
+    } else {
+      // Back side: a round, full curve that fades into the hips at the top.
+      z *= 0.76 * (1 - 0.16 * topTaper);
+    }
+
+    // Inner side is a bit flatter, so the cheeks meet at the center and
+    // form a clear, soft cleft.
+    if (nx * side < 0) x *= 0.78;
+
+    // The lower part is a little fuller and softer.
+    const lower = smoothstep(0.10, -0.90, ny);
+    if (nz < 0) z *= 1 + 0.08 * lower;
+    x *= 1 + 0.05 * lower;
+    y -= 0.006 * lower;
+
+    pos.setXYZ(i, x, y, z);
+  }
+
+  geo.computeVertexNormals();
+  return geo;
+}
+
 // ============ NPC RIG ============
 const npc = new THREE.Group();
 npc.position.set(-1.85, 0, -1.55);
@@ -334,6 +381,15 @@ const npcWaistBand = addMesh(
 );
 npcWaistBand.position.set(0, 0.106, 0);
 npcWaistBand.scale.z = 0.78;
+
+// ---- Soft round butt cheeks (jiggle meshes) ----
+const npcButtL = addMesh(npcHips, createButtGeo(-1), npcTightsMat);
+const npcButtR = addMesh(npcHips, createButtGeo( 1), npcTightsMat);
+
+const npcButtBaseL = new THREE.Vector3(-0.076, -0.006, -0.028);
+const npcButtBaseR = new THREE.Vector3( 0.076, -0.006, -0.028);
+npcButtL.position.copy(npcButtBaseL);
+npcButtR.position.copy(npcButtBaseR);
 
 function buildNpcLeg(side) {
   const hip = new THREE.Group();

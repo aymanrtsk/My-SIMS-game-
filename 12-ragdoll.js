@@ -22,7 +22,9 @@
     w.gravity.set(0, -20.0, 0);
 
     w.broadphase = new CANNON.NaiveBroadphase();
-    w.solver.iterations = 30;
+    // 12 solver passes are enough for the joint limits and keep the phone fast.
+    // 30 passes made the frame rate drop while the ragdoll was active.
+    w.solver.iterations = 12;
 
     // Heavy, grounded contacts: high friction, near-zero bounce, soft contact
     w.defaultContactMaterial.friction = 0.48;
@@ -339,7 +341,7 @@
       playerKin.velocity.set(pvx, 0, pvz);
     }
 
-    world.step(1 / 60, Math.min(dt, 0.033), 4);
+    world.step(1 / 60, Math.min(dt, 0.033), 2);
 
     if (playerRd) {
       const hp = playerRd.bodies.hips.position;

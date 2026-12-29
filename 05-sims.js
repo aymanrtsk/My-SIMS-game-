@@ -114,7 +114,21 @@ function createJacketGeo() {
       const x = rX * Math.sin(a);
       const z = rZ * Math.cos(a);
 
-      positions.push(x, y, z);
+      // Give the shoulders and the collar a little extra room. The chest mesh
+      // squashes sideways after it turns, so without this gap the top of the
+      // chest can poke out of the jacket when the player turns to look around.
+      const jkW = smoothstep(0.40, 0.43, y) * (1 - smoothstep(0.492, 0.503, y));
+      if (jkW > 0.001) {
+        const jkR = Math.hypot(x, z);
+        if (jkR > 1e-4) {
+          const jkK = (jkR + 0.012 * jkW) / jkR;
+          positions.push(x * jkK, y, z * jkK);
+        } else {
+          positions.push(x, y, z);
+        }
+      } else {
+        positions.push(x, y, z);
+      }
 
       const c = Math.min(1, shade * 0.94);
       colors.push(c, c * 0.98, c * 0.96);
@@ -271,6 +285,10 @@ for (let i = 0; i < JK_AZ; i++) {
   }
 }
 
+// Height in spine-local space where the shoulders start. Rows at or above
+// this line stick to the body; all rows below it are free cloth.
+const JACKET_SHOULDER_Y = 0.39;
+
 const jkRestLocal = [];
 const jkRingRestLocal = [];
 const jkRestWorld = [];
@@ -415,8 +433,9 @@ function initJacketSim() {
       jkRestWorld[i][j] = rw.clone();
       jkPos[i][j] = rw.clone();
       jkPrev[i][j] = rw.clone();
-      // Back to the old jacket (before version 16): only the top rows stay fixed.
-      jkPinned[i][j] = (j >= JACKET_BODY_V - 1);
+      // Only the shoulders and the collar stay fixed. The rest of the jacket
+      // is free cloth that hangs and moves with physics.
+      jkPinned[i][j] = (j >= JACKET_BODY_V - 1) || (rl.y >= JACKET_SHOULDER_Y);
     }
   }
 
@@ -510,20 +529,26 @@ function updatePlayerJacket(dt) {
   }
   jkWasRagdoll = isRagdoll;
 
-  // Partial follow: the top rows move fully with the body. The lower rows
-  // move less, so the hem trails back when you walk and swings when you stop.
+  // The pinned shoulder rows move fully with the torso. The free cloth below
+  // them is carried only partly by the body move (like air drag): the hem the
+  // least, the cloth near the shoulders the most. When you stop or turn, the
+  // cloth keeps its own motion from physics, so it swings freely and settles.
   if (_jkDelta.lengthSq() > 0) {
     const invDt = 1 / Math.max(dt, 0.0001);
     const rootSpeed = Math.sqrt(_jkDelta.lengthSq()) * invDt;
     const speedNorm = THREE.MathUtils.clamp(rootSpeed / 4.0, 0, 1);
-    const followLow = THREE.MathUtils.lerp(0.52, 0.94, smoothstep(0.12, 0.85, speedNorm));
+    const followLow = THREE.MathUtils.lerp(0.42, 0.94, smoothstep(0.10, 0.80, speedNorm));
 
     for (let i = 0; i < JK_AZ; i++) {
       for (let j = 0; j < JK_ROW; j++) {
-        const tk = j / JK_V;
-        const topStiff = smoothstep(0.20, 0.55, tk);
-        // Lower jacket is completely free: no direct drag with the body move.
-        const fAmt = THREE.MathUtils.lerp(followLow, 1.0, topStiff) * smoothstep(0.16, 0.30, jkRingRestLocal[i][j].y);
+        let fAmt;
+        if (jkPinned[i][j]) {
+          fAmt = 1.0;
+        } else {
+          const yR = jkRingRestLocal[i][j].y;
+          const shoulderT = smoothstep(-0.02, JACKET_SHOULDER_Y - 0.02, yR);
+          fAmt = THREE.MathUtils.lerp(followLow * 0.45, 1.0, shoulderT);
+        }
         _jkFollowDelta.copy(_jkDelta).multiplyScalar(fAmt);
         jkPos[i][j].add(_jkFollowDelta);
         jkPrev[i][j].add(_jkFollowDelta);
@@ -558,7 +583,7 @@ function updatePlayerJacket(dt) {
   for (let sub = 0; sub < subSteps; sub++) {
   const dt2 = stepDt * stepDt;
 
-  let gx = 0, gy = -2.4 * dt2, gz = 0;
+  let gx = 0, gy = -2.8 * dt2, gz = 0;
   if (isRagdoll) {
     spine.getWorldQuaternion(_jkSpineQ);
     _jkGravVec.set(0, -1, 0).applyQuaternion(_jkSpineQ);
@@ -582,7 +607,9 @@ function updatePlayerJacket(dt) {
       }
 
       const tk = j / JK_V;
-      const damp = Math.pow(isRagdoll ? 0.90 : (0.86 + 0.08 * tk), stepDt * 60);
+      // Light air drag: the hem swings freely, the cloth near the shoulders
+      // is a little heavier so it does not flap.
+      const damp = Math.pow(isRagdoll ? 0.92 : (0.90 + 0.03 * tk), stepDt * 60);
 
       const vx = (p.x - pr.x) * damp;
       const vy = (p.y - pr.y) * damp;
@@ -622,11 +649,13 @@ function updatePlayerJacket(dt) {
       for (let j = 0; j < JK_ROW; j++) {
         if (jkPinned[i][j]) continue;
         const tk = j / JK_V;
-        // Soft shape hold: the hem moves freely with cloth physics, while the
-        // length limits below still stop any stretch.
+        // Almost no shape hold: the jacket keeps its shape from the cloth
+        // length constraints, not from being pulled to a fixed rest shape.
+        // It is free to hang and sway. Only a tiny pull keeps the free rows
+        // tidy right under the pinned shoulders.
         const shapeK = isRagdoll
-          ? (0.010 + 0.06 * tk * tk)
-          : (0.0012 + 0.025 * tk * tk);
+          ? (0.004 + 0.02 * tk * tk)
+          : (0.0008 + 0.012 * tk * tk);
         jkPos[i][j].lerp(jkRestWorld[i][j], shapeK);
       }
     }
@@ -963,7 +992,7 @@ function updateNpcBoobs(dt) {
   _boobAccLocal.copy(_boobAccSmooth).applyQuaternion(_boobInvQ);
   _boobGravLocal.set(0, -1, 0).applyQuaternion(_boobInvQ);
 
-  const isRagdoll = !!(window.Ragdoll && window.Ragdoll.npcActive && window.Ragdoll.npcActive());
+  const isRagdoll = !!(window.Ragdoll && window.Ragdoll.npcActive && window.Ragdoll.npcActive() && !(window.Ragdoll.npcIsLuna && window.Ragdoll.npcIsLuna()) && !(window.Ragdoll.npcIsMia && window.Ragdoll.npcIsMia()));
 
   const springK = isRagdoll ? 44 : 52;
   const damping = isRagdoll ? 4.2 : 5.0;
@@ -1006,6 +1035,101 @@ function updateNpcBoobs(dt) {
   }
 }
 
+// ============ SOFT JIGGLY BUTT PHYSICS ============
+const buttStates = [
+  { mesh: npcButtL, base: npcButtBaseL, baseRotX: 0, baseRotY: 0, baseRotZ: 0, off: new THREE.Vector3(), vel: new THREE.Vector3(), side: -1 },
+  { mesh: npcButtR, base: npcButtBaseR, baseRotX: 0, baseRotY: 0, baseRotZ: 0, off: new THREE.Vector3(), vel: new THREE.Vector3(), side:  1 }
+];
+
+const _buttPosPrev = new THREE.Vector3();
+const _buttPosNow = new THREE.Vector3();
+const _buttVelPrev = new THREE.Vector3();
+const _buttVelNow = new THREE.Vector3();
+const _buttAcc = new THREE.Vector3();
+const _buttAccSmooth = new THREE.Vector3();
+const _buttAccLocal = new THREE.Vector3();
+const _buttQ = new THREE.Quaternion();
+const _buttInvQ = new THREE.Quaternion();
+const _buttGravLocal = new THREE.Vector3();
+const _buttForce = new THREE.Vector3();
+let buttInit = false;
+
+function updateNpcButt(dt) {
+  if (!buttInit) {
+    npcHips.getWorldPosition(_buttPosPrev);
+    _buttVelPrev.set(0, 0, 0);
+    _buttAccSmooth.set(0, 0, 0);
+    buttInit = true;
+    return;
+  }
+
+  const safeDt = Math.max(dt, 0.001);
+  const stepDt = Math.min(dt, 0.033);
+
+  npcHips.getWorldPosition(_buttPosNow);
+  _buttVelNow.subVectors(_buttPosNow, _buttPosPrev).divideScalar(safeDt);
+  _buttPosPrev.copy(_buttPosNow);
+
+  if (_buttVelNow.length() > 14) _buttVelNow.setLength(14);
+
+  _buttAcc.subVectors(_buttVelNow, _buttVelPrev).divideScalar(safeDt);
+  _buttVelPrev.copy(_buttVelNow);
+
+  if (_buttAcc.length() > 95) _buttAcc.setLength(95);
+
+  const smooth = 1 - Math.exp(-stepDt * 22);
+  _buttAccSmooth.lerp(_buttAcc, smooth);
+
+  npcHips.getWorldQuaternion(_buttQ);
+  _buttInvQ.copy(_buttQ).invert();
+
+  _buttAccLocal.copy(_buttAccSmooth).applyQuaternion(_buttInvQ);
+  _buttGravLocal.set(0, -1, 0).applyQuaternion(_buttInvQ);
+
+  const isRagdoll = !!(window.Ragdoll && window.Ragdoll.npcActive && window.Ragdoll.npcActive() && !(window.Ragdoll.npcIsLuna && window.Ragdoll.npcIsLuna()) && !(window.Ragdoll.npcIsMia && window.Ragdoll.npcIsMia()));
+
+  // A little heavier and slower than the chest: soft, bouncy cheeks.
+  const springK = isRagdoll ? 38 : 44;
+  const damping = isRagdoll ? 3.4 : 4.0;
+  const accGain = 1.10;
+  const sagAcc = isRagdoll ? 1.4 : 0.6;
+
+  const steps = 3;
+  const h = stepDt / steps;
+
+  for (const b of buttStates) {
+    _buttForce.copy(_buttAccLocal).multiplyScalar(-accGain)
+      .addScaledVector(_buttGravLocal, sagAcc);
+
+    for (let s = 0; s < steps; s++) {
+      b.vel.x += (-springK * b.off.x - damping * b.vel.x + _buttForce.x) * h;
+      b.vel.y += (-springK * b.off.y - damping * b.vel.y + _buttForce.y) * h;
+      b.vel.z += (-springK * b.off.z - damping * b.vel.z + _buttForce.z) * h;
+      b.off.addScaledVector(b.vel, h);
+    }
+
+    if (!isFinite(b.off.x) || !isFinite(b.off.y) || !isFinite(b.off.z) ||
+        !isFinite(b.vel.x) || !isFinite(b.vel.y) || !isFinite(b.vel.z)) {
+      b.off.set(0, 0, 0);
+      b.vel.set(0, 0, 0);
+    }
+
+    const maxOff = 0.044;
+    if (b.off.lengthSq() > maxOff * maxOff) {
+      b.off.setLength(maxOff);
+    }
+
+    b.mesh.position.copy(b.base);
+    b.mesh.position.x += b.off.x * 0.40;
+    b.mesh.position.y += b.off.y * 0.75;
+    b.mesh.position.z += b.off.z * 0.55;
+
+    b.mesh.rotation.x = b.baseRotX + THREE.MathUtils.clamp(b.off.y * 6.0, -0.22, 0.22);
+    b.mesh.rotation.y = b.baseRotY + THREE.MathUtils.clamp(b.side * b.off.x * 4.0, -0.12, 0.12);
+    b.mesh.rotation.z = b.baseRotZ + THREE.MathUtils.clamp(b.side * b.off.x * 5.0, -0.16, 0.16);
+  }
+}
+
 // ============ THICK & FLUFFY HAIR PHYSICS (STIFFER) ============
 const HAIR_AZ = 120;
 const HAIR_K = 24;
@@ -1044,6 +1168,12 @@ const _hairHeadPos = new THREE.Vector3();
 const _hairLastHeadPos = new THREE.Vector3();
 const _hairSpineA = new THREE.Vector3();
 const _hairSpineB = new THREE.Vector3();
+const _hairArmLS = new THREE.Vector3();
+const _hairArmLE = new THREE.Vector3();
+const _hairArmLW = new THREE.Vector3();
+const _hairArmRS = new THREE.Vector3();
+const _hairArmRE = new THREE.Vector3();
+const _hairArmRW = new THREE.Vector3();
 const _hairWorldTmp1 = new THREE.Vector3();
 const _hairWorldTmp2 = new THREE.Vector3();
 const _hairWorldTmp = new THREE.Vector3();
@@ -1152,7 +1282,7 @@ function buildHairRestPositions() {
 function resetHairToRest() {
   npc.updateMatrixWorld(true);
   npcHeadGroup.getWorldPosition(_hairHeadPos);
-  const isRagdoll = !!(window.Ragdoll && window.Ragdoll.npcActive && window.Ragdoll.npcActive());
+  const isRagdoll = !!(window.Ragdoll && window.Ragdoll.npcActive && window.Ragdoll.npcActive() && !(window.Ragdoll.npcIsLuna && window.Ragdoll.npcIsLuna()) && !(window.Ragdoll.npcIsMia && window.Ragdoll.npcIsMia()));
   getHairRestMatrix(_hairRestM, isRagdoll);
   buildHairRestPositions();
   for (let si = 0; si < HAIR_AZ; si++) {
@@ -1195,7 +1325,7 @@ function updateNpcHair(dt) {
 
   npc.updateMatrixWorld(true);
 
-  const isRagdoll = !!(window.Ragdoll && window.Ragdoll.npcActive && window.Ragdoll.npcActive());
+  const isRagdoll = !!(window.Ragdoll && window.Ragdoll.npcActive && window.Ragdoll.npcActive() && !(window.Ragdoll.npcIsLuna && window.Ragdoll.npcIsLuna()) && !(window.Ragdoll.npcIsMia && window.Ragdoll.npcIsMia()));
 
   npcHeadGroup.getWorldPosition(_hairHeadPos);
 
@@ -1266,6 +1396,14 @@ function updateNpcHair(dt) {
   npcSpine.localToWorld(_hairSpineA.set(0, 0.08, 0));
   npcSpine.localToWorld(_hairSpineB.set(0, 0.40, 0));
   const torsoR = 0.145;
+  npcArmL.shoulder.getWorldPosition(_hairArmLS);
+  npcArmL.elbow.getWorldPosition(_hairArmLE);
+  npcArmL.wrist.getWorldPosition(_hairArmLW);
+  npcArmR.shoulder.getWorldPosition(_hairArmRS);
+  npcArmR.elbow.getWorldPosition(_hairArmRE);
+  npcArmR.wrist.getWorldPosition(_hairArmRW);
+  const armUpperR = 0.060;
+  const armLowerR = 0.048;
 
   const ITERS = 5;
   for (let iter = 0; iter < ITERS; iter++) {
@@ -1362,6 +1500,10 @@ function updateNpcHair(dt) {
         }
 
         collideHairCapsule(p, _hairSpineA, _hairSpineB, torsoR);
+        collideHairCapsule(p, _hairArmLS, _hairArmLE, armUpperR);
+        collideHairCapsule(p, _hairArmLE, _hairArmLW, armLowerR);
+        collideHairCapsule(p, _hairArmRS, _hairArmRE, armUpperR);
+        collideHairCapsule(p, _hairArmRE, _hairArmRW, armLowerR);
 
         if (p.y < 0.02) p.y = 0.02;
       }
@@ -1414,7 +1556,7 @@ function updateNpcSkirt(dt) {
 
   npc.updateMatrixWorld(true);
 
-  const isRagdoll = !!(window.Ragdoll && window.Ragdoll.npcActive && window.Ragdoll.npcActive());
+  const isRagdoll = !!(window.Ragdoll && window.Ragdoll.npcActive && window.Ragdoll.npcActive() && !(window.Ragdoll.npcIsLuna && window.Ragdoll.npcIsLuna()) && !(window.Ragdoll.npcIsMia && window.Ragdoll.npcIsMia()));
 
   npcHips.getWorldPosition(_skPelvis);
 
@@ -1623,6 +1765,7 @@ function updateNpcSkirt(dt) {
   npcSkirt.geometry.computeBoundingSphere();
 
   updateNpcBoobs(dt);
+  updateNpcButt(dt);
   updateNpcHair(dt);
 }
 
