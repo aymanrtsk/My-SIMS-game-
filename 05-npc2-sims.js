@@ -275,8 +275,8 @@ function updateNpc2Boobs(dt) {
 }
 
 // ============ THICK & FLUFFY HAIR PHYSICS (STIFFER) ============
-const HAIR_AZ2 = 120;
-const HAIR_K2 = 24;
+const HAIR_AZ2 = 96;
+const HAIR_K2 = 20;
 const HAIR_GEO_AZ2 = 144;
 const HAIR_GEO_V2 = 52;
 const HAIR_GEO_ROW2 = HAIR_GEO_V2 + 1;

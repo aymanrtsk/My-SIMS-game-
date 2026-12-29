@@ -152,6 +152,341 @@ const pelvisPts = [
 const pelvis = addMesh(hips, makeProfileGeo(pelvisPts, 24), jeansMat);
 pelvis.scale.z = 0.72;
 
+// ============ PLAYER HIP PART (soft jiggle, shows when pants are off) ============
+// One small part on the front of the hips, between the legs.
+const hipPartPivot = new THREE.Group();
+const HIP_PART_REST_X = -0.18;
+const HIP_PART_PIVOT_Y = -0.055;
+const HIP_PART_PIVOT_Z = 0.086;
+const HIP_PART_LEN = 0.155;
+hipPartPivot.position.set(0, HIP_PART_PIVOT_Y, HIP_PART_PIVOT_Z);
+hipPartPivot.rotation.x = HIP_PART_REST_X;
+hips.add(hipPartPivot);
+
+// The anchor is the point on the hips where the part is tied on.
+const hipPartAnchor = new THREE.Object3D();
+hipPartAnchor.position.set(0, HIP_PART_PIVOT_Y, HIP_PART_PIVOT_Z);
+hips.add(hipPartAnchor);
+
+// The base sits on the hips (not on the swinging pivot) and is half inside them.
+const hipPartBase = addMesh(hips, new THREE.SphereGeometry(1, 18, 14), skinMat);
+hipPartBase.scale.set(0.046, 0.048, 0.044);
+hipPartBase.position.set(0, -0.047, 0.062);
+hipPartBase.visible = false;
+
+// Two soft balls under the base. They sit on the hips and bounce a little.
+const HIP_BALLS_POS = new THREE.Vector3(0, -0.104, 0.080);
+const hipBalls = new THREE.Group();
+hipBalls.position.copy(HIP_BALLS_POS);
+hipBalls.visible = false;
+hips.add(hipBalls);
+for (const side of [-1, 1]) {
+  const ball = addMesh(hipBalls, new THREE.SphereGeometry(1, 18, 14), skinMat);
+  ball.scale.set(0.034, 0.040, 0.036);
+  ball.position.set(side * 0.024, -0.006, 0);
+}
+
+const hipPartShaft = addMesh(hipPartPivot, new THREE.SphereGeometry(1, 20, 16), skinMat);
+hipPartShaft.scale.set(0.033, 0.080, 0.036);
+hipPartShaft.position.set(0, -0.072, 0.010);
+
+const hipPartTip = addMesh(hipPartPivot, new THREE.SphereGeometry(1, 18, 14), skinMat);
+hipPartTip.scale.set(0.033, 0.036, 0.036);
+hipPartTip.position.set(0, -0.138, 0.014);
+
+hipPartPivot.visible = false;
+
+// ---- Full physics: the tip of the part is a free weight on a soft string ----
+// Only two things act on it: gravity, and the pull from the hips when he moves.
+// There are no angle limits and no animation. It hangs, swings and stops on its own.
+let hipPhysInit = false;
+const _hpAnchor = new THREE.Vector3();
+const _hpPrevAnchor = new THREE.Vector3();
+const _hpAnchorVel = new THREE.Vector3();
+const _hpP = new THREE.Vector3();      // tip position in the world
+const _hpV = new THREE.Vector3();      // tip speed in the world
+const _hpDir = new THREE.Vector3();
+const _hpRel = new THREE.Vector3();
+const _hpLocalDir = new THREE.Vector3();
+const _hpHipsQ = new THREE.Quaternion();
+const _hpInvQ = new THREE.Quaternion();
+const _hpDown = new THREE.Vector3(0, -1, 0);
+const _hpRestQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(HIP_PART_REST_X, 0, 0));
+
+// Soft spring state for the two balls (offset from their rest place, in hips space).
+const hipBallJig = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 };
+const _hbPrevVel = new THREE.Vector3();
+const _hbAcc = new THREE.Vector3();
+const _hbAccSm = new THREE.Vector3();
+const _hbAccLocal = new THREE.Vector3();
+const _hbGravLocal = new THREE.Vector3();
+
+// ---- Arousal: when he is close to a girl, the part slowly stands up ----
+// It gets a little longer, thicker and harder, and swings much less.
+// It never becomes fully stiff. The swing stays free, just with more air drag.
+const HIP_PART_LEN_HARD = 0.190;
+const HIP_PART_STAND_DIR = new THREE.Vector3(0, 0.28, 0.96).normalize(); // forward and a bit up, in hips space
+const HIP_NEAR_FAR = 2.4;   // no reaction past this distance
+const HIP_NEAR_HOT = 0.9;   // full reaction this close
+let hipArousal = 0;         // 0 = soft, 1 = fully up
+let hipPartLenCur = HIP_PART_LEN;
+const _hpTargetDir = new THREE.Vector3();
+const _hpMouth = new THREE.Vector3();
+const _hpBaseW = new THREE.Vector3();
+let _hpMouthFwdX = 0, _hpMouthFwdZ = 1;
+const _hpHeadQ = new THREE.Quaternion();
+const _hpAim = new THREE.Vector3();
+const _hpMid = new THREE.Vector3();
+// When the tip is deep inside her mouth, the aim direction is held (latched).
+// So it does not chase her head point and wiggle when he pushes fully in.
+let hipMouthIn = false;
+const _hpMouthDir = new THREE.Vector3();
+// How far inside her head the aim point is, behind the lips.
+const HIP_MOUTH_INSIDE = 0.078;
+
+function hipNearestNpcDist() {
+  let best = Infinity;
+  if (typeof player === 'undefined') return best;
+  for (const g of [
+    typeof npc !== 'undefined' ? npc : null,
+    typeof npc2 !== 'undefined' ? npc2 : null,
+    typeof npc3 !== 'undefined' ? npc3 : null,
+  ]) {
+    if (!g) continue;
+    const d = Math.hypot(g.position.x - player.position.x, g.position.z - player.position.z);
+    if (d < best) best = d;
+  }
+  return best;
+}
+
+function resetHipPartPhys() {
+  hipPartAnchor.getWorldPosition(_hpAnchor);
+  _hpP.copy(_hpAnchor).addScaledVector(_hpDown, hipPartLenCur);
+  _hpV.set(0, 0, 0);
+  _hpPrevAnchor.copy(_hpAnchor);
+  hipPhysInit = true;
+}
+
+function updatePlayerHipPart(dt) {
+  if (!hipPartPivot.visible) {
+    hipPhysInit = false;
+    hipPartPivot.quaternion.copy(_hpRestQ);
+    if (hipPartBase.visible) hipPartBase.visible = false;
+    if (hipBalls.visible) hipBalls.visible = false;
+    hipBallJig.x = hipBallJig.y = hipBallJig.z = 0;
+    hipBallJig.vx = hipBallJig.vy = hipBallJig.vz = 0;
+    _hbAccSm.set(0, 0, 0);
+    _hbPrevVel.set(0, 0, 0);
+    hipArousal += (0 - hipArousal) * (1 - Math.exp(-Math.min(dt, 0.033) * 0.45));
+    if (hipArousal < 0.0005) hipArousal = 0;
+    hipPartLenCur = HIP_PART_LEN;
+    return;
+  }
+  if (!hipPartBase.visible) hipPartBase.visible = true;
+  if (!hipBalls.visible) hipBalls.visible = true;
+
+  hipPartAnchor.getWorldPosition(_hpAnchor);
+  hips.getWorldQuaternion(_hpHipsQ);
+
+  // If he jumps far in one frame (ragdoll start or reset), start again from hanging.
+  if (!hipPhysInit || _hpAnchor.distanceTo(_hpPrevAnchor) > 0.6) {
+    resetHipPartPhys();
+  }
+
+  const safeDt = Math.max(dt, 0.001);
+  _hpAnchorVel.subVectors(_hpAnchor, _hpPrevAnchor).divideScalar(safeDt);
+  _hpPrevAnchor.copy(_hpAnchor);
+
+  const stepDt = Math.min(dt, 0.033);
+  _hpInvQ.copy(_hpHipsQ).invert();
+
+  // ---- Balls: soft spring that reacts to hip movement and gravity ----
+  _hbAcc.subVectors(_hpAnchorVel, _hbPrevVel).divideScalar(safeDt);
+  _hbPrevVel.copy(_hpAnchorVel);
+  if (_hbAcc.length() > 95) _hbAcc.setLength(95);
+  _hbAccSm.lerp(_hbAcc, 1 - Math.exp(-stepDt * 20));
+  _hbAccLocal.copy(_hbAccSm).applyQuaternion(_hpInvQ);
+  _hbGravLocal.copy(_hpDown).applyQuaternion(_hpInvQ);
+
+  const ballK = 120;
+  const ballDamp = 5.5;
+  const ballGain = 0.012;
+  const ballSag = 0.6;
+  const ballSteps = 3;
+  const bh = stepDt / ballSteps;
+  for (let s = 0; s < ballSteps; s++) {
+    hipBallJig.vx += (-ballK * hipBallJig.x - ballDamp * hipBallJig.vx - _hbAccLocal.x * ballGain + _hbGravLocal.x * ballSag) * bh;
+    hipBallJig.vy += (-ballK * hipBallJig.y - ballDamp * hipBallJig.vy - _hbAccLocal.y * ballGain + _hbGravLocal.y * ballSag) * bh;
+    hipBallJig.vz += (-ballK * hipBallJig.z - ballDamp * hipBallJig.vz - _hbAccLocal.z * ballGain + _hbGravLocal.z * ballSag) * bh;
+    hipBallJig.x += hipBallJig.vx * bh;
+    hipBallJig.y += hipBallJig.vy * bh;
+    hipBallJig.z += hipBallJig.vz * bh;
+  }
+  if (!isFinite(hipBallJig.x + hipBallJig.y + hipBallJig.z + hipBallJig.vx + hipBallJig.vy + hipBallJig.vz)) {
+    hipBallJig.x = hipBallJig.y = hipBallJig.z = 0;
+    hipBallJig.vx = hipBallJig.vy = hipBallJig.vz = 0;
+  }
+  const ballMax = 0.022;
+  if (hipBallJig.x * hipBallJig.x + hipBallJig.y * hipBallJig.y + hipBallJig.z * hipBallJig.z > ballMax * ballMax) {
+    const len = Math.hypot(hipBallJig.x, hipBallJig.y, hipBallJig.z);
+    const k = ballMax / len;
+    hipBallJig.x *= k; hipBallJig.y *= k; hipBallJig.z *= k;
+  }
+  hipBalls.position.set(
+    HIP_BALLS_POS.x + hipBallJig.x,
+    HIP_BALLS_POS.y + hipBallJig.y,
+    HIP_BALLS_POS.z + hipBallJig.z
+  );
+
+  // Arousal grows slowly when a girl is close, and fades when he moves away.
+  const nearD = hipNearestNpcDist();
+  let wantA = 0;
+  if (nearD < HIP_NEAR_FAR) {
+    let t = (HIP_NEAR_FAR - nearD) / (HIP_NEAR_FAR - HIP_NEAR_HOT);
+    t = Math.max(0, Math.min(1, t));
+    wantA = t * t * (3 - 2 * t);
+  }
+  // During the Sync Dance with Chloe or Luna, the part points at her mouth.
+  let mouthW = 0;
+  let _hpMouthObj = null;
+  if (typeof activeNpc !== 'undefined') {
+    if (activeNpc === 1 && typeof npcMouthGroup !== 'undefined') _hpMouthObj = npcMouthGroup;
+    else if (activeNpc === 2 && typeof npc2MouthGroup !== 'undefined') _hpMouthObj = npc2MouthGroup;
+    else if (activeNpc === 3 && typeof npc3MouthGroup !== 'undefined') _hpMouthObj = npc3MouthGroup;
+  }
+  if (typeof syncDanceBlend !== 'undefined' && syncDanceBlend > 0.001 && _hpMouthObj) {
+    _hpMouthObj.getWorldPosition(_hpMouth);
+    // The tip aims at a point inside her mouth, a few centimeters behind the lips.
+    const _hpHeadObj = (typeof activeNpc !== 'undefined' && activeNpc === 3)
+      ? (typeof npc3HeadGroup !== 'undefined' ? npc3HeadGroup : null)
+      : ((typeof activeNpc !== 'undefined' && activeNpc === 2)
+        ? (typeof npc2HeadGroup !== 'undefined' ? npc2HeadGroup : null)
+        : (typeof npcHeadGroup !== 'undefined' ? npcHeadGroup : null));
+    if (_hpHeadObj) {
+      _hpHeadObj.getWorldQuaternion(_hpHeadQ);
+      _hpAim.set(0, 0, -HIP_MOUTH_INSIDE).applyQuaternion(_hpHeadQ);
+      _hpMouth.add(_hpAim);
+    }
+    if (typeof hipPartBase !== 'undefined') hipPartBase.getWorldPosition(_hpBaseW);
+    else _hpBaseW.copy(_hpAnchor);
+    if (typeof player !== 'undefined') {
+      _hpMouthFwdX = Math.sin(player.rotation.y);
+      _hpMouthFwdZ = Math.cos(player.rotation.y);
+    }
+    // Keep the aim point in front of the base. If he pushes fully in, it stays
+    // a little ahead, so the part keeps pointing forward and does not turn back.
+    const baseAhead = (_hpMouth.x - _hpBaseW.x) * _hpMouthFwdX + (_hpMouth.z - _hpBaseW.z) * _hpMouthFwdZ;
+    if (baseAhead < 0.02) {
+      const fix = 0.02 - baseAhead;
+      _hpMouth.x += _hpMouthFwdX * fix;
+      _hpMouth.z += _hpMouthFwdZ * fix;
+    }
+    // Latch the aim when the tip reaches the mouth, or when her mouth is very
+    // close to the base (fully pushed in). Hold the direction while deep inside.
+    const tipToMouth = Math.hypot(_hpP.x - _hpMouth.x, _hpP.y - _hpMouth.y, _hpP.z - _hpMouth.z);
+    const mouthD = Math.hypot(_hpMouth.x - _hpBaseW.x, _hpMouth.y - _hpBaseW.y, _hpMouth.z - _hpBaseW.z);
+    // Forward distance of the aim point and of the tip, from the base.
+    const aimFwd = (_hpMouth.x - _hpBaseW.x) * _hpMouthFwdX + (_hpMouth.z - _hpBaseW.z) * _hpMouthFwdZ;
+    const tipFwd = (_hpP.x - _hpBaseW.x) * _hpMouthFwdX + (_hpP.z - _hpBaseW.z) * _hpMouthFwdZ;
+    if (!hipMouthIn) {
+      // The tip reached her mouth (halfway in), or her mouth is right at the base.
+      if ((tipToMouth < hipPartLenCur * 0.5 && aimFwd < tipFwd + 0.06) || mouthD < 0.09) {
+        _hpTargetDir.copy(_hpMouth).sub(_hpBaseW);
+        if (_hpTargetDir.lengthSq() > 1e-8) {
+          _hpMouthDir.copy(_hpTargetDir).normalize();
+          hipMouthIn = true;
+        }
+      }
+    } else if (aimFwd > tipFwd + 0.08) {
+      // Her mouth is clearly in front of the tip again: aim at the inside point.
+      hipMouthIn = false;
+    }
+    mouthW = Math.min(1, syncDanceBlend);
+    wantA = Math.max(wantA, mouthW);
+  } else {
+    hipMouthIn = false;
+  }
+  const aRate = wantA > hipArousal ? 0.18 : 0.5;
+  hipArousal += (wantA - hipArousal) * (1 - Math.exp(-stepDt * aRate));
+  if (hipArousal < 0.0005) hipArousal = 0;
+  const a = hipArousal;
+
+  // Size and shape: a little longer and thicker as it stands up.
+  hipPartLenCur = HIP_PART_LEN + (HIP_PART_LEN_HARD - HIP_PART_LEN) * a;
+  const girth = 1 + 0.09 * a;
+  const shaftHalf = 0.080 * (hipPartLenCur / HIP_PART_LEN) * (1 + 0.05 * a);
+  hipPartShaft.scale.set(0.033 * girth, shaftHalf, 0.036 * girth);
+  hipPartShaft.position.y = -(shaftHalf - 0.008);
+  hipPartTip.scale.set(0.033 * girth, 0.036 * girth, 0.036 * girth);
+  hipPartTip.position.y = -(hipPartLenCur - 0.017 * girth);
+
+  const steps = 4;
+  const h = stepDt / steps;
+  // More drag when hard: the swing and jiggle get smaller, but never stop.
+  // In her mouth the part is calmer: more air drag, so it does not jiggle like crazy.
+  const airDrag = 1.6 + 1.6 * a + 3.6 * mouthW;
+
+  for (let s = 0; s < steps; s++) {
+    // Gravity pulls the tip down.
+    _hpV.y -= 9.8 * h;
+    _hpP.addScaledVector(_hpV, h);
+
+    // The part stays tied to the hips: the tip stays one length from the anchor.
+    _hpDir.subVectors(_hpP, _hpAnchor);
+    const len = _hpDir.length() || 0.0001;
+    _hpDir.multiplyScalar(1 / len);
+    _hpP.copy(_hpAnchor).addScaledVector(_hpDir, hipPartLenCur);
+
+    // Keep only the sideways swing speed. No speed along the part.
+    const radial = _hpV.dot(_hpDir);
+    _hpV.addScaledVector(_hpDir, -radial);
+
+    // Air slows the swing a little. This makes it soft and lets it settle.
+    _hpRel.subVectors(_hpV, _hpAnchorVel).multiplyScalar(Math.exp(-airDrag * h));
+    _hpV.copy(_hpAnchorVel).add(_hpRel);
+
+    // When aroused, a real force lifts the part toward the front and up.
+    // No position changes: it is a spring force, so the swing stays real physics.
+    if (a > 0.001) {
+      _hpDir.subVectors(_hpP, _hpAnchor);
+      const curLen = _hpDir.length() || 0.0001;
+      _hpDir.multiplyScalar(1 / curLen);
+      if (mouthW > 0.001) {
+        if (hipMouthIn) {
+          // Deep inside: keep the held direction, do not chase her head.
+          _hpTargetDir.copy(_hpMouthDir);
+        } else {
+          // The middle of the part targets the point inside her mouth.
+          _hpMid.copy(_hpAnchor).addScaledVector(_hpDir, hipPartLenCur * 0.5);
+          _hpTargetDir.copy(_hpMouth).sub(_hpMid);
+          if (_hpTargetDir.lengthSq() > 1e-8) _hpTargetDir.normalize();
+          else _hpTargetDir.copy(_hpMouth).sub(_hpAnchor).normalize();
+        }
+      } else {
+        _hpTargetDir.copy(HIP_PART_STAND_DIR).applyQuaternion(_hpHipsQ);
+      }
+      const along = _hpDir.dot(_hpTargetDir);
+      _hpRel.copy(_hpTargetDir).addScaledVector(_hpDir, -along);
+      _hpV.addScaledVector(_hpRel, a * (34 + 26 * mouthW) * h);
+    }
+  }
+
+  if (!isFinite(_hpP.x) || !isFinite(_hpP.y) || !isFinite(_hpP.z) ||
+      !isFinite(_hpV.x) || !isFinite(_hpV.y) || !isFinite(_hpV.z)) {
+    resetHipPartPhys();
+  }
+
+  // Point the part from the anchor to the tip.
+  _hpDir.subVectors(_hpP, _hpAnchor);
+  if (_hpDir.lengthSq() < 1e-10) _hpDir.copy(_hpDown);
+  _hpDir.normalize();
+  _hpLocalDir.copy(_hpDir).applyQuaternion(_hpInvQ);
+  hipPartPivot.quaternion.setFromUnitVectors(_hpDown, _hpLocalDir);
+}
+
+window.updatePlayerHipPart = updatePlayerHipPart;
+window.resetPlayerHipPart = resetHipPartPhys;
+
 function buildLeg(side) {
   const hip = new THREE.Group();
   hip.position.set(side * 0.085, 0, 0);

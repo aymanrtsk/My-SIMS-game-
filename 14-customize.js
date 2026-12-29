@@ -1,10 +1,12 @@
-// ============ PLAYER CHARACTER CUSTOMIZATION ============
-// Button in the corner: opens a menu and moves the camera to the player's front view.
+// ============ CHARACTER CUSTOMIZATION (PLAYER + NPCS) ============
+// Button in the corner: opens a menu and moves the camera to the target's front view.
+// "Who" row picks You, Chloe, Luna or Mia. Each character keeps its own look.
 // Parts: Head, Jacket, Top, Bottom, Shoes.
 // Each part has a clothes list, color swatches and its own Remove button.
 const customBtn = document.getElementById('customBtn');
 const customPanel = document.getElementById('customPanel');
 const closeCustomBtn = document.getElementById('closeCustomBtn');
+const customWho = document.getElementById('customWho');
 const customParts = document.getElementById('customParts');
 const customItemRow = document.getElementById('customItemRow');
 const customItems = document.getElementById('customItems');
@@ -38,12 +40,52 @@ const CUSTOM_PARTS = [
   }
 ];
 
+const CUSTOM_TARGETS = [
+  { id: 'player', label: 'You' },
+  { id: 'chloe', label: 'Chloe' },
+  { id: 'luna', label: 'Luna' },
+  { id: 'mia', label: 'Mia' }
+];
+
 const PLAYER_CUSTOM = {
   active: false,
+  target: 'player',
   part: 'top',
   items: { jacket: 0, top: 0, bottom: 0, shoes: 0 },
   colors: { jacket: '#323640', top: '#3f6fb5', bottom: '#2e3a52', shoes: '#1d2028' },
   removed: { head: false, jacket: false, top: false, bottom: false, shoes: false }
+};
+
+function hexOf(mat) {
+  return '#' + mat.color.getHexString();
+}
+
+// Each NPC keeps its own colors and removed flags, starting from its own look.
+const NPC_CUSTOM = {
+  chloe: {
+    part: 'top',
+    items: { jacket: 0, top: 0, bottom: 0, shoes: 0 },
+    colors: { jacket: '#323640', top: hexOf(npcTopMat), bottom: hexOf(npcTightsMat), shoes: hexOf(npcShoeMat) },
+    removed: { head: false, jacket: true, top: false, bottom: false, shoes: false }
+  },
+  luna: {
+    part: 'top',
+    items: { jacket: 0, top: 0, bottom: 0, shoes: 0 },
+    colors: { jacket: '#323640', top: hexOf(npc2TopMat), bottom: hexOf(npc2TightsMat), shoes: hexOf(npc2ShoeMat) },
+    removed: { head: false, jacket: true, top: false, bottom: false, shoes: false }
+  },
+  mia: {
+    part: 'top',
+    items: { jacket: 0, top: 0, bottom: 0, shoes: 0 },
+    colors: { jacket: '#323640', top: hexOf(npc3TopMat), bottom: hexOf(npc3TightsMat), shoes: hexOf(npc3ShoeMat) },
+    removed: { head: false, jacket: true, top: false, bottom: false, shoes: false }
+  }
+};
+
+const NPC_MATS = {
+  chloe: { top: npcTopMat, tights: npcTightsMat, waist: npcWaistMat, shoe: npcShoeMat, sole: npcSoleMat },
+  luna: { top: npc2TopMat, tights: npc2TightsMat, waist: npc2WaistMat, shoe: npc2ShoeMat, sole: npc2SoleMat },
+  mia: { top: npc3TopMat, tights: npc3TightsMat, waist: npc3WaistMat, shoe: npc3ShoeMat, sole: npc3SoleMat }
 };
 
 const SHIRT_ROUGH = 0.88;
@@ -52,6 +94,11 @@ const SHOE_ROUGH = 0.55;
 const SOLE_ROUGH = 0.85;
 const BODY_ROUGH = 0.68;
 const SOLE_COLOR = '#d9d5cb';
+
+function currentCustom() {
+  const t = PLAYER_CUSTOM.target;
+  return t === 'player' ? PLAYER_CUSTOM : NPC_CUSTOM[t];
+}
 
 function applyPlayerCustom() {
   const sk = skinMat.color;
@@ -71,7 +118,14 @@ function applyPlayerCustom() {
   if (rem.bottom) {
     jeansMat.color.copy(sk);
     jeansMat.roughness = BODY_ROUGH;
+    // Show the hip part only when the pants are off.
+    if (typeof hipPartPivot !== 'undefined') hipPartPivot.visible = true;
+    if (typeof hipPartBase !== 'undefined') hipPartBase.visible = true;
+    if (typeof hipBalls !== 'undefined') hipBalls.visible = true;
   } else {
+    if (typeof hipPartPivot !== 'undefined') hipPartPivot.visible = false;
+    if (typeof hipPartBase !== 'undefined') hipPartBase.visible = false;
+    if (typeof hipBalls !== 'undefined') hipBalls.visible = false;
     jeansMat.color.set(col.bottom);
     jeansMat.roughness = PANTS_ROUGH;
   }
@@ -98,8 +152,76 @@ function applyPlayerCustom() {
   }
 }
 
+function applyNpcCustom(id) {
+  const m = NPC_MATS[id];
+  const st = NPC_CUSTOM[id];
+  if (!m || !st) return;
+  const sk = skinMat.color;
+  const rem = st.removed;
+  const col = st.colors;
+
+  // Top
+  if (rem.top) {
+    m.top.color.copy(sk);
+    m.top.roughness = BODY_ROUGH;
+  } else {
+    m.top.color.set(col.top);
+    m.top.roughness = SHIRT_ROUGH;
+  }
+
+  // Bottom (tights / legs and waist band)
+  if (rem.bottom) {
+    m.tights.color.copy(sk);
+    m.waist.color.copy(sk);
+    m.tights.roughness = BODY_ROUGH;
+    m.waist.roughness = BODY_ROUGH;
+  } else {
+    m.tights.color.set(col.bottom);
+    m.waist.color.set(col.bottom);
+    m.tights.roughness = PANTS_ROUGH;
+    m.waist.roughness = PANTS_ROUGH;
+  }
+
+  // Shoes
+  if (rem.shoes) {
+    m.shoe.color.copy(sk);
+    m.sole.color.copy(sk);
+    m.shoe.roughness = BODY_ROUGH;
+    m.sole.roughness = BODY_ROUGH;
+  } else {
+    m.shoe.color.set(col.shoes);
+    m.sole.color.set(SOLE_COLOR);
+    m.shoe.roughness = SHOE_ROUGH;
+    m.sole.roughness = SOLE_ROUGH;
+  }
+}
+
+function applyCurrentCustom() {
+  if (PLAYER_CUSTOM.target === 'player') applyPlayerCustom();
+  else applyNpcCustom(PLAYER_CUSTOM.target);
+}
+
 function stopCustomEvent(e) {
   e.stopPropagation();
+}
+
+// ---- Build "Who" tabs ----
+function buildWhoUI() {
+  if (!customWho) return;
+  customWho.innerHTML = '';
+  CUSTOM_TARGETS.forEach((t) => {
+    const b = document.createElement('button');
+    b.className = 'custom-item';
+    b.textContent = t.label;
+    b.dataset.target = t.id;
+    b.addEventListener('pointerdown', stopCustomEvent);
+    b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      PLAYER_CUSTOM.target = t.id;
+      renderCustomUI();
+    });
+    customWho.appendChild(b);
+  });
 }
 
 // ---- Build part tabs ----
@@ -113,23 +235,33 @@ function buildCustomUI() {
       b.addEventListener('pointerdown', stopCustomEvent);
       b.addEventListener('click', (e) => {
         e.stopPropagation();
-        PLAYER_CUSTOM.part = p.id;
+        currentCustom().part = p.id;
         renderCustomUI();
       });
       customParts.appendChild(b);
     });
   }
+  buildWhoUI();
   renderCustomUI();
 }
 
 // ---- Draw the selected part ----
 function renderCustomUI() {
-  const def = CUSTOM_PARTS.find((p) => p.id === PLAYER_CUSTOM.part) || CUSTOM_PARTS[0];
+  const st = currentCustom();
+  const isPlayer = PLAYER_CUSTOM.target === 'player';
+  const def = CUSTOM_PARTS.find((p) => p.id === st.part) || CUSTOM_PARTS[0];
   const id = def.id;
-  const hasItems = def.items.length > 0;
+  const hasItems = def.items.length > 0 && (isPlayer || id !== 'jacket');
+
+  if (customWho) {
+    customWho.querySelectorAll('.custom-item').forEach((b) => {
+      b.classList.toggle('sel', b.dataset.target === PLAYER_CUSTOM.target);
+    });
+  }
 
   if (customParts) {
     customParts.querySelectorAll('.custom-tab').forEach((b) => {
+      b.style.display = (isPlayer || b.dataset.part !== 'jacket') ? '' : 'none';
       b.classList.toggle('sel', b.dataset.part === id);
     });
   }
@@ -148,11 +280,11 @@ function renderCustomUI() {
       const b = document.createElement('button');
       b.className = 'custom-item';
       b.textContent = name;
-      if (PLAYER_CUSTOM.items[id] === i) b.classList.add('sel');
+      if (st.items[id] === i) b.classList.add('sel');
       b.addEventListener('pointerdown', stopCustomEvent);
       b.addEventListener('click', (e) => {
         e.stopPropagation();
-        PLAYER_CUSTOM.items[id] = i;
+        st.items[id] = i;
         renderCustomUI();
       });
       customItems.appendChild(b);
@@ -166,14 +298,14 @@ function renderCustomUI() {
       const b = document.createElement('button');
       b.style.background = color;
       b.dataset.color = color;
-      if (PLAYER_CUSTOM.colors[id].toLowerCase() === color.toLowerCase()) {
+      if (st.colors[id].toLowerCase() === color.toLowerCase()) {
         b.classList.add('sel');
       }
       b.addEventListener('pointerdown', stopCustomEvent);
       b.addEventListener('click', (e) => {
         e.stopPropagation();
-        PLAYER_CUSTOM.colors[id] = color;
-        applyPlayerCustom();
+        st.colors[id] = color;
+        applyCurrentCustom();
         renderCustomUI();
       });
       customColors.appendChild(b);
@@ -182,7 +314,7 @@ function renderCustomUI() {
 
   // Remove / wear button for this part
   if (customRemoveBtn) {
-    const isRemoved = !!PLAYER_CUSTOM.removed[id];
+    const isRemoved = !!st.removed[id];
     customRemoveBtn.textContent = (isRemoved ? 'Wear ' : 'Remove ') + def.label;
     customRemoveBtn.classList.toggle('on', isRemoved);
   }
@@ -192,21 +324,32 @@ if (customRemoveBtn) {
   customRemoveBtn.addEventListener('pointerdown', stopCustomEvent);
   customRemoveBtn.addEventListener('click', (e) => {
     e.stopPropagation();
-    const id = PLAYER_CUSTOM.part;
+    const st = currentCustom();
+    const id = st.part;
     if (id === 'head') return;
-    PLAYER_CUSTOM.removed[id] = !PLAYER_CUSTOM.removed[id];
-    applyPlayerCustom();
+    if (PLAYER_CUSTOM.target !== 'player' && id === 'jacket') return;
+    st.removed[id] = !st.removed[id];
+    applyCurrentCustom();
     renderCustomUI();
   });
 }
 
 // ---- Front view camera ----
-// Wrap the game camera: when the menu is open, blend to a front view of the player.
+// Wrap the game camera: when the menu is open, blend to a front view of the target.
 const _customOrigPlaceCamera = placeCamera;
 const _customPos = new THREE.Vector3();
 const _customLook = new THREE.Vector3();
 let customCamBlend = 0;
 let customCamLast = performance.now();
+
+function customTargetObj() {
+  switch (PLAYER_CUSTOM.target) {
+    case 'chloe': return npc;
+    case 'luna': return npc2;
+    case 'mia': return npc3;
+    default: return player;
+  }
+}
 
 placeCamera = function () {
   _customOrigPlaceCamera();
@@ -222,17 +365,18 @@ placeCamera = function () {
   if (customCamBlend <= 0.001) return;
 
   const t = smoothstep(0, 1, customCamBlend);
-  const yaw = player.rotation.y;
+  const obj = customTargetObj();
+  const yaw = obj.rotation.y;
   const fx = Math.sin(yaw);
   const fz = Math.cos(yaw);
 
   const tanHalfV = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
   const dist = THREE.MathUtils.clamp(1.15 / tanHalfV, 2.1, 3.8);
 
-  const px = player.position.x;
-  const pz = player.position.z;
+  const px = obj.position.x;
+  const pz = obj.position.z;
 
-  // Camera stands in front of the player and looks back at him
+  // Camera stands in front of the target and looks back at the body
   _customPos.set(px + fx * dist, 1.05, pz + fz * dist);
   _customLook.set(px, 0.92, pz);
 
@@ -276,4 +420,8 @@ if (customPanel) {
 
 buildCustomUI();
 applyPlayerCustom();
+applyNpcCustom('chloe');
+applyNpcCustom('luna');
+applyNpcCustom('mia');
 window.PlayerCustomize = PLAYER_CUSTOM;
+window.NpcCustomize = NPC_CUSTOM;

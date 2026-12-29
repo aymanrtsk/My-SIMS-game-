@@ -301,6 +301,24 @@ const fpsEl = document.getElementById('fps');
 let fpsFrames = 0;
 let fpsStart = performance.now();
 
+// Soft-body physics test switch. Tap the badge to turn it on or off.
+// Add ?nophys=1 to the URL to start with physics off.
+let physicsOn = !/[?&]nophys=1/.test(location.search);
+const physBtnEl = document.getElementById('physBtn');
+function updatePhysBtn() {
+  if (!physBtnEl) return;
+  physBtnEl.textContent = 'Physics: ' + (physicsOn ? 'ON' : 'OFF');
+  physBtnEl.classList.toggle('off', !physicsOn);
+}
+if (physBtnEl) {
+  updatePhysBtn();
+  physBtnEl.addEventListener('pointerdown', function (e) {
+    e.preventDefault();
+    physicsOn = !physicsOn;
+    updatePhysBtn();
+  });
+}
+
 function animate() {
   requestAnimationFrame(animate);
   fpsFrames++;
@@ -316,11 +334,13 @@ function animate() {
   if (window.Ragdoll && window.Ragdoll.active) {
     window.Ragdoll.update(dt);
     if (window.Ragdoll.playerActive && window.Ragdoll.playerActive()) {
-      if (window.updateNpcSkirt) window.updateNpcSkirt(dt);
-      if (window.updateNpc2Skirt) window.updateNpc2Skirt(dt);
-      if (window.updateNpc3Hair) window.updateNpc3Hair(dt);
-      if (window.updateNpc3Skirt) window.updateNpc3Skirt(dt);
-      if (window.updatePlayerJacket) window.updatePlayerJacket(dt);
+      if (physicsOn) {
+        if (window.updateNpcSkirt) window.updateNpcSkirt(dt);
+        if (window.updateNpc2Skirt) window.updateNpc2Skirt(dt);
+        if (window.updateNpc3Hair) window.updateNpc3Hair(dt);
+        if (window.updateNpc3Skirt) window.updateNpc3Skirt(dt);
+        if (window.updatePlayerJacket) window.updatePlayerJacket(dt);
+      }
       camLookTarget.set(player.position.x, 1.02, player.position.z);
       camLook.lerp(camLookTarget, 1 - Math.exp(-dt * 7));
       placeCamera();
@@ -961,6 +981,37 @@ function animate() {
     syncJelly.v = 0;
     syncPrevBob = 0;
     syncPrevShift = 0;
+    // Show the mouths again and close them.
+    if (typeof npcMouthGroup !== 'undefined') {
+      npcMouthGroup.visible = true;
+    }
+    if (typeof npcSmile !== 'undefined' && typeof npcLowerLip !== 'undefined') {
+      npcSmile.scale.set(1, 1, 1);
+      npcLowerLip.position.y = -0.0085;
+      npcLowerLip.scale.set(1.65, 0.52, 0.52);
+      npcUpperLip.position.y = 0.0005;
+      npcUpperLip.scale.set(1.36, 0.36, 0.45);
+    }
+    if (typeof npc2MouthGroup !== 'undefined') {
+      npc2MouthGroup.visible = true;
+    }
+    if (typeof npc2Smile !== 'undefined' && typeof npc2LowerLip !== 'undefined') {
+      npc2Smile.scale.set(1, 1, 1);
+      npc2LowerLip.position.y = -0.0085;
+      npc2LowerLip.scale.set(1.65, 0.52, 0.52);
+      npc2UpperLip.position.y = 0.0005;
+      npc2UpperLip.scale.set(1.36, 0.36, 0.45);
+    }
+    if (typeof npc3MouthGroup !== 'undefined') {
+      npc3MouthGroup.visible = true;
+    }
+    if (typeof npc3Smile !== 'undefined' && typeof npc3LowerLip !== 'undefined') {
+      npc3Smile.scale.set(1, 1, 1);
+      npc3LowerLip.position.y = -0.0085;
+      npc3LowerLip.scale.set(1.65, 0.52, 0.52);
+      npc3UpperLip.position.y = 0.0005;
+      npc3UpperLip.scale.set(1.36, 0.36, 0.45);
+    }
   }
 
   for (const h of hearts) {
@@ -2569,7 +2620,9 @@ function animate() {
 
       // Head looks up toward player
       _sdNpcHeadGroup.position.x = 0;
-      _sdNpcHeadGroup.rotation.x = THREE.MathUtils.lerp(_sdNpcHeadGroup.rotation.x, -0.62 + syncBreath * 2.0, syncP);
+      // Mia lifts her head a little in this dance.
+      const sdHeadRX = sdIsMia ? -0.80 : -0.62;
+      _sdNpcHeadGroup.rotation.x = THREE.MathUtils.lerp(_sdNpcHeadGroup.rotation.x, sdHeadRX + syncBreath * 2.0, syncP);
       _sdNpcHeadGroup.rotation.y = THREE.MathUtils.lerp(_sdNpcHeadGroup.rotation.y, 0.05 * Math.sin(syncDanceTime * 1.2), syncP);
       _sdNpcHeadGroup.rotation.z = THREE.MathUtils.lerp(_sdNpcHeadGroup.rotation.z, 0.06 + sj * 0.04, syncP);
 
@@ -2664,6 +2717,43 @@ function animate() {
       armR.wrist.rotation.z = THREE.MathUtils.lerp(armR.wrist.rotation.z, -0.16, syncP);
 
       _sdNpcBlushMat.opacity = Math.max(_sdNpcBlushMat.opacity, THREE.MathUtils.lerp(0.30, 0.45, syncP));
+
+      // Hide the mouths during the dance.
+      if (typeof npcMouthGroup !== 'undefined') {
+        npcMouthGroup.visible = false;
+      }
+      if (typeof npc2MouthGroup !== 'undefined') {
+        npc2MouthGroup.visible = false;
+      }
+      if (typeof npc3MouthGroup !== 'undefined') {
+        npc3MouthGroup.visible = false;
+      }
+      // Chloe, Luna or Mia opens her mouth during the dance.
+      if (typeof activeNpc !== 'undefined') {
+        const sdMouthOpen = syncP * (0.88 + 0.12 * Math.sin(syncDanceTime * 6.0 + 0.5));
+        if (activeNpc === 1 &&
+            typeof npcSmile !== 'undefined' && typeof npcLowerLip !== 'undefined') {
+          npcSmile.scale.set(1.0, 1 + 3.4 * sdMouthOpen, 1);
+          npcLowerLip.position.y = -0.0085 - 0.034 * sdMouthOpen;
+          npcLowerLip.scale.set(1.65, 0.52 + 0.50 * sdMouthOpen, 0.52);
+          npcUpperLip.position.y = 0.0005 + 0.009 * sdMouthOpen;
+          npcUpperLip.scale.set(1.36, 0.36 + 0.10 * sdMouthOpen, 0.45);
+        } else if (activeNpc === 2 &&
+            typeof npc2Smile !== 'undefined' && typeof npc2LowerLip !== 'undefined') {
+          npc2Smile.scale.set(1.0, 1 + 3.4 * sdMouthOpen, 1);
+          npc2LowerLip.position.y = -0.0085 - 0.034 * sdMouthOpen;
+          npc2LowerLip.scale.set(1.65, 0.52 + 0.50 * sdMouthOpen, 0.52);
+          npc2UpperLip.position.y = 0.0005 + 0.009 * sdMouthOpen;
+          npc2UpperLip.scale.set(1.36, 0.36 + 0.10 * sdMouthOpen, 0.45);
+        } else if (activeNpc === 3 &&
+            typeof npc3Smile !== 'undefined' && typeof npc3LowerLip !== 'undefined') {
+          npc3Smile.scale.set(1.0, 1 + 3.4 * sdMouthOpen, 1);
+          npc3LowerLip.position.y = -0.0085 - 0.034 * sdMouthOpen;
+          npc3LowerLip.scale.set(1.65, 0.52 + 0.50 * sdMouthOpen, 0.52);
+          npc3UpperLip.position.y = 0.0005 + 0.009 * sdMouthOpen;
+          npc3UpperLip.scale.set(1.36, 0.36 + 0.10 * sdMouthOpen, 0.45);
+        }
+      }
     }
 
     npcBlinkTimer -= dt;
@@ -2839,11 +2929,15 @@ function animate() {
 
 
   // ===================== SOFT SKIRT + JACKET UPDATE =====================
-  if (window.updateNpcSkirt) window.updateNpcSkirt(dt);
-  if (window.updateNpc2Skirt) window.updateNpc2Skirt(dt);
-  if (window.updateNpc3Hair) window.updateNpc3Hair(dt);
-  if (window.updateNpc3Skirt) window.updateNpc3Skirt(dt);
-  if (window.updatePlayerJacket) window.updatePlayerJacket(dt);
+  // Soft-body cloth runs every frame so the motion stays smooth.
+  if (physicsOn) {
+    if (window.updateNpcSkirt) window.updateNpcSkirt(dt);
+    if (window.updateNpc2Skirt) window.updateNpc2Skirt(dt);
+    if (window.updateNpc3Hair) window.updateNpc3Hair(dt);
+    if (window.updateNpc3Skirt) window.updateNpc3Skirt(dt);
+    if (window.updatePlayerJacket) window.updatePlayerJacket(dt);
+    if (window.updatePlayerHipPart) window.updatePlayerHipPart(dt);
+  }
 
   // ===================== NECK FOLLOW =====================
   // The neck takes part of the head turn, so it bends along with the head.

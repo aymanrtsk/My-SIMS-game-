@@ -308,22 +308,25 @@ function createButtGeo(side) {
     const ny = y / R;
     const nz = z / R;
 
-    // Wide and tall, with a very soft narrowing near the top.
+    // A little fuller than before, but not too big.
     const topTaper = smoothstep(0.18, 1.0, ny);
-    x *= 0.84 * (1 - 0.16 * topTaper);
-    y *= 0.90;
+    x *= 1.04 * (1 - 0.16 * topTaper);
+    y *= 0.88;
 
     if (nz > 0) {
       // Front side sits deep inside the pelvis.
       z *= 0.40;
     } else {
       // Back side: a round, full curve that fades into the hips at the top.
-      z *= 0.76 * (1 - 0.16 * topTaper);
+      z *= 0.71 * (1 - 0.16 * topTaper);
     }
 
-    // Inner side is a bit flatter, so the cheeks meet at the center and
-    // form a clear, soft cleft.
-    if (nx * side < 0) x *= 0.78;
+    // Inner side is pressed flat: the two cheeks touch along the center line
+    // and make a narrow, flat crease like real cheeks.
+    if (nx * side < 0) {
+      if (side > 0) x = Math.max(x, -0.080);
+      else x = Math.min(x, 0.080);
+    }
 
     // The lower part is a little fuller and softer.
     const lower = smoothstep(0.10, -0.90, ny);
@@ -350,6 +353,11 @@ npcRig.scale.setScalar(FEMALE_BODY_TYPES.adult.scale);
 npc.add(npcRig);
 const NPC_LIMB = FEMALE_BODY_TYPES.adult.limb;
 const NPC_TORSO = FEMALE_BODY_TYPES.adult.torso;
+// Chloe: wider hips in X only, and thicker upper thighs.
+const NPC_PELVIS_X = 1.20;
+const NPC_HIP_X = 0.094;
+const NPC_THIGH_TOP = 0.102;
+const NPC_THIGH_BOT = 0.056;
 
 const NPC_HIP_Y = 0.92;
 const npcHips = new THREE.Group();
@@ -367,6 +375,7 @@ const npcPelvisPts = [
   [0.0001, 0.145]
 ];
 const npcPelvis = addMesh(npcHips, makeProfileGeo(npcPelvisPts, 24), npcTightsMat);
+npcPelvis.scale.x = NPC_PELVIS_X;
 npcPelvis.scale.z = 0.74;
 
 const npcSkirt = addMesh(npcHips, createSkirtGeo(), npcSkirtMat);
@@ -380,24 +389,25 @@ const npcWaistBand = addMesh(
   npcWaistMat
 );
 npcWaistBand.position.set(0, 0.106, 0);
+npcWaistBand.scale.x = NPC_PELVIS_X;
 npcWaistBand.scale.z = 0.78;
 
 // ---- Soft round butt cheeks (jiggle meshes) ----
 const npcButtL = addMesh(npcHips, createButtGeo(-1), npcTightsMat);
 const npcButtR = addMesh(npcHips, createButtGeo( 1), npcTightsMat);
 
-const npcButtBaseL = new THREE.Vector3(-0.076, -0.006, -0.028);
-const npcButtBaseR = new THREE.Vector3( 0.076, -0.006, -0.028);
+const npcButtBaseL = new THREE.Vector3(-0.070, -0.006, -0.028);
+const npcButtBaseR = new THREE.Vector3( 0.070, -0.006, -0.028);
 npcButtL.position.copy(npcButtBaseL);
 npcButtR.position.copy(npcButtBaseR);
 
 function buildNpcLeg(side) {
   const hip = new THREE.Group();
-  hip.position.set(side * 0.076, 0, 0);
+  hip.position.set(side * NPC_HIP_X, 0, 0);
   hip.rotation.z = side * 0.02;
   npcHips.add(hip);
 
-  addMesh(hip, makeLimbGeo(0.072 * NPC_LIMB, 0.056 * NPC_LIMB, 0.43), npcTightsMat);
+  addMesh(hip, makeLimbGeo(NPC_THIGH_TOP * NPC_LIMB, NPC_THIGH_BOT * NPC_LIMB, 0.43), npcTightsMat);
 
   const knee = new THREE.Group();
   knee.position.y = -0.43;

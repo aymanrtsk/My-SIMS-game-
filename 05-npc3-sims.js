@@ -180,8 +180,8 @@ function collideSkirtCapsule3(p, a, b, radius) {
 }
 
 // ============ THICK & FLUFFY HAIR PHYSICS (STIFFER) ============
-const HAIR_AZ3 = 120;
-const HAIR_K3 = 24;
+const HAIR_AZ3 = 96;
+const HAIR_K3 = 20;
 const HAIR_GEO_AZ3 = 120;
 const HAIR_GEO_V3 = 40;
 const HAIR_GEO_ROW3 = HAIR_GEO_V3 + 1;

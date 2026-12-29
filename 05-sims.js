@@ -577,7 +577,7 @@ function updatePlayerJacket(dt) {
   }
 
   // Short sub-steps keep the cloth speed the same on fast and slow devices.
-  const subSteps = Math.max(1, Math.min(4, Math.ceil(dt / 0.017)));
+  const subSteps = Math.max(1, Math.min(2, Math.ceil(dt / 0.026)));
   const stepDt = Math.min(dt / subSteps, 0.025);
 
   for (let sub = 0; sub < subSteps; sub++) {
@@ -1131,8 +1131,8 @@ function updateNpcButt(dt) {
 }
 
 // ============ THICK & FLUFFY HAIR PHYSICS (STIFFER) ============
-const HAIR_AZ = 120;
-const HAIR_K = 24;
+const HAIR_AZ = 96;
+const HAIR_K = 20;
 const HAIR_GEO_AZ = 144;
 const HAIR_GEO_V = 52;
 const HAIR_GEO_ROW = HAIR_GEO_V + 1;
@@ -1552,6 +1552,16 @@ function updateNpcHair(dt) {
 }
 
 function updateNpcSkirt(dt) {
+  // Chloe's skirt mesh is hidden, so skip the cloth sim and only update
+  // her chest, butt and hair. This saves a lot of work every frame.
+  if (!npcSkirt.visible) {
+    skHasLastPelvis = false;
+    updateNpcBoobs(dt);
+    updateNpcButt(dt);
+    updateNpcHair(dt);
+    return;
+  }
+
   if (!skInit) initSkirtSim();
 
   npc.updateMatrixWorld(true);

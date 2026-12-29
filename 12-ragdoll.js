@@ -680,8 +680,8 @@
         npcHips.position.set(0, NPC_HIP_Y, 0);
         npcSpine.position.set(0, 0.03, 0);
         npcHeadGroup.position.set(0, 0.700 - NPC_CHEST_Y, 0);
-        npcLegL.hip.position.set(-0.076, 0, 0);
-        npcLegR.hip.position.set( 0.076, 0, 0);
+        npcLegL.hip.position.set(-0.094, 0, 0);
+        npcLegR.hip.position.set( 0.094, 0, 0);
         npcLegL.knee.position.set(0, -0.43, 0);
         npcLegR.knee.position.set(0, -0.43, 0);
         npcArmL.shoulder.position.set(-0.148, 0.392 - NPC_CHEST_Y, 0);
