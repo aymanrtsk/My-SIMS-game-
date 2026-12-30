@@ -397,7 +397,7 @@ function buildHairRestPositions3() {
 function resetHairToRest3() {
   npc3.updateMatrixWorld(true);
   npc3HeadGroup.getWorldPosition(_hair3HeadPos);
-  const isRagdoll = !!(window.Ragdoll && window.Ragdoll.npcActive && window.Ragdoll.npcActive() && window.Ragdoll.npcIsMia && window.Ragdoll.npcIsMia());
+  const isRagdoll = !!(window.Ragdoll && window.Ragdoll.npcActive && window.Ragdoll.npcActive(3));
   getHairRestMatrix3(_hair3RestM, isRagdoll);
   buildHairRestPositions3();
   for (let si = 0; si < HAIR_AZ3; si++) {
@@ -440,7 +440,7 @@ function updateNpc3Hair(dt) {
 
   npc3.updateMatrixWorld(true);
 
-  const isRagdoll = !!(window.Ragdoll && window.Ragdoll.npcActive && window.Ragdoll.npcActive() && window.Ragdoll.npcIsMia && window.Ragdoll.npcIsMia());
+  const isRagdoll = !!(window.Ragdoll && window.Ragdoll.npcActive && window.Ragdoll.npcActive(3));
 
   npc3HeadGroup.getWorldPosition(_hair3HeadPos);
 
@@ -711,7 +711,7 @@ function updateNpc3Skirt(dt) {
 
   npc3.updateMatrixWorld(true);
 
-  const isRagdoll = !!(window.Ragdoll && window.Ragdoll.npcActive && window.Ragdoll.npcActive() && window.Ragdoll.npcIsMia && window.Ragdoll.npcIsMia());
+  const isRagdoll = !!(window.Ragdoll && window.Ragdoll.npcActive && window.Ragdoll.npcActive(3));
 
   npc3Hips.getWorldPosition(_sk3Pelvis);
 

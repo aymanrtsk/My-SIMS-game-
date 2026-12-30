@@ -3,9 +3,13 @@ const PLAYER_MAX_HP = 100;
 const NPC_MAX_HP = 100;
 let playerHealth = PLAYER_MAX_HP;
 let npcHealth = NPC_MAX_HP;
+// Health for each NPC: 1 = Chloe, 2 = Luna, 3 = Mia.
+const npcHealthById = { 1: NPC_MAX_HP, 2: NPC_MAX_HP, 3: NPC_MAX_HP };
 
 const playerHpFill = document.getElementById('playerHpFill');
 const npcHpFill = document.getElementById('npcHpFill');
+const npc2HpFill = document.getElementById('npc2HpFill');
+const npc3HpFill = document.getElementById('npc3HpFill');
 
 // Hit reaction state (read by 13-animate.js)
 let npcHitTime = 0;
@@ -16,12 +20,15 @@ const NPC_HIT_DUR = 0.45;
 // Stagger-before-ragdoll state
 let npcStaggerActive = false;
 let npcStaggerTime = 0;
+let npcStaggerId = 1;
 let npcStaggerDirX = 0;
 let npcStaggerDirZ = 1;
 let npcStaggerPower = 1;
 const NPC_STAGGER_DUR = 0.06;
 
 function triggerNpcHitReaction(fx, fz) {
+  // The hit animation only exists on Chloe.
+  if (typeof activeNpc !== 'undefined' && activeNpc !== 1) return;
   const L = Math.hypot(fx, fz) || 1;
   const dx = fx / L, dz = fz / L;
   npcHitTime = NPC_HIT_DUR;
@@ -41,39 +48,49 @@ function triggerNpcHitReaction(fx, fz) {
 
 function updateHealthUI() {
   if (playerHpFill) playerHpFill.style.width = (playerHealth / PLAYER_MAX_HP * 100) + '%';
-  if (npcHpFill) npcHpFill.style.width = (npcHealth / NPC_MAX_HP * 100) + '%';
+  if (npcHpFill) npcHpFill.style.width = (npcHealthById[1] / NPC_MAX_HP * 100) + '%';
+  if (npc2HpFill) npc2HpFill.style.width = (npcHealthById[2] / NPC_MAX_HP * 100) + '%';
+  if (npc3HpFill) npc3HpFill.style.width = (npcHealthById[3] / NPC_MAX_HP * 100) + '%';
 }
 
-function startNpcStagger(fx, fz, power) {
+function startNpcStagger(fx, fz, power, targetId) {
   const L = Math.hypot(fx, fz) || 1;
   npcStaggerDirX = fx / L;
   npcStaggerDirZ = fz / L;
   npcStaggerPower = power;
+  npcStaggerId = targetId || (typeof activeNpc !== 'undefined' ? activeNpc : 1) || 1;
   npcStaggerTime = 0;
   npcStaggerActive = true;
 
-  // Immediate visible shove in the hit direction (weaker than before)
-  npcPush.slideX += npcStaggerDirX * 2.2 * power;
-  npcPush.slideZ += npcStaggerDirZ * 2.2 * power;
+  // Immediate visible shove in the hit direction (weaker than before).
+  // npcPush belongs to Chloe, so use it only when Chloe is the one hit.
+  if (npcStaggerId === 1) {
+    npcPush.slideX += npcStaggerDirX * 2.2 * power;
+    npcPush.slideZ += npcStaggerDirZ * 2.2 * power;
 
-  const cy = Math.cos(npc.rotation.y), sy = Math.sin(npc.rotation.y);
-  const lx = npcStaggerDirX * cy - npcStaggerDirZ * sy;
-  const lz = npcStaggerDirX * sy + npcStaggerDirZ * cy;
-  npcPush.leanZ.v -= lx * 12 * power;
-  npcPush.leanX.v += lz * 12 * power;
+    const cy = Math.cos(npc.rotation.y), sy = Math.sin(npc.rotation.y);
+    const lx = npcStaggerDirX * cy - npcStaggerDirZ * sy;
+    const lz = npcStaggerDirX * sy + npcStaggerDirZ * cy;
+    npcPush.leanZ.v -= lx * 12 * power;
+    npcPush.leanX.v += lz * 12 * power;
+  }
 }
 
-function damageNpc(amount, fx, fz) {
-  if (npcHealth <= 0) return;
-  if (window.Ragdoll && window.Ragdoll.npcActive && window.Ragdoll.npcActive()) return;
+function damageNpc(amount, fx, fz, targetId) {
+  const id = targetId || (typeof activeNpc !== 'undefined' ? activeNpc : 1) || 1;
+  if (!npcHealthById[id]) npcHealthById[id] = NPC_MAX_HP;
+  if (npcHealthById[id] <= 0) return;
+  // Only skip the hit if THIS NPC is already down. Other NPCs can be knocked out too.
+  if (window.Ragdoll && window.Ragdoll.npcActive && window.Ragdoll.npcActive(id)) return;
 
-  npcHealth -= amount;
-  if (npcHealth < 0) npcHealth = 0;
+  npcHealthById[id] -= amount;
+  if (npcHealthById[id] < 0) npcHealthById[id] = 0;
+  npcHealth = npcHealthById[id];
   updateHealthUI();
 
-  if (npcHealth <= 0) {
+  if (npcHealthById[id] <= 0) {
     const power = Math.max(0.7, Math.min(1.8, amount / 25));
-    startNpcStagger(fx, fz, power);
+    startNpcStagger(fx, fz, power, id);
   } else {
     triggerNpcHitReaction(fx, fz);
   }
@@ -91,7 +108,7 @@ function updateNpcStagger(dt) {
     npcPush.slideZ = 0;
 
     if (window.Ragdoll && window.Ragdoll.startNpc) {
-      window.Ragdoll.startNpc(npcStaggerDirX, npcStaggerDirZ, npcStaggerPower, carryX, carryZ);
+      window.Ragdoll.startNpc(npcStaggerDirX, npcStaggerDirZ, npcStaggerPower, carryX, carryZ, npcStaggerId);
     }
   }
 }
@@ -113,12 +130,25 @@ function damagePlayer(amount) {
   }
 }
 
-function onRagdollEnd(hadPlayer, hadNpc) {
+function onRagdollEnd(hadPlayer, hadNpc, npcId) {
   if (hadPlayer) playerHealth = PLAYER_MAX_HP;
-  if (hadNpc) npcHealth = NPC_MAX_HP;
-  npcHitTime = 0;
-  npcStaggerActive = false;
-  npcStaggerTime = 0;
+  if (hadNpc) {
+    // Reset the health of the NPC that just got up (or all of them if no id is given).
+    if (npcId) {
+      npcHealthById[npcId] = NPC_MAX_HP;
+    } else {
+      npcHealthById[1] = NPC_MAX_HP;
+      npcHealthById[2] = NPC_MAX_HP;
+      npcHealthById[3] = NPC_MAX_HP;
+    }
+    npcHealth = npcHealthById[1];
+  }
+  // Do not cancel a hit that is waiting to start on another NPC.
+  if (hadPlayer || !npcId || npcId === npcStaggerId) {
+    npcHitTime = 0;
+    npcStaggerActive = false;
+    npcStaggerTime = 0;
+  }
   updateHealthUI();
 }
 

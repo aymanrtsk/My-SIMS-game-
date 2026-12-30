@@ -39,12 +39,9 @@
   const out = [makeOut(), makeOut(), makeOut()];
 
   function ragdollOn(index) {
-    if (!(window.Ragdoll && window.Ragdoll.npcActive && window.Ragdoll.npcActive())) return false;
-    const luna = !!(window.Ragdoll.npcIsLuna && window.Ragdoll.npcIsLuna());
-    const mia = !!(window.Ragdoll.npcIsMia && window.Ragdoll.npcIsMia());
-    if (index === 2) return mia;
-    if (index === 1) return luna;
-    return !luna && !mia;
+    if (!(window.Ragdoll && window.Ragdoll.npcActive)) return false;
+    // index 0 = Chloe (1), 1 = Luna (2), 2 = Mia (3). Each NPC is checked alone.
+    return !!window.Ragdoll.npcActive(index + 1);
   }
 
   function spring(s, key, vkey, k, c, dt) {
@@ -93,6 +90,15 @@
     const L = Math.hypot(fx, fz);
     if (L < 1e-4) return;
     fx /= L; fz /= L;
+
+    // A full-speed bump knocks her out: ragdoll starts after the short stagger.
+    // Only the bumped NPC goes down. Other NPCs are not touched.
+    if (speed >= 3.4 && window.Health && window.Health.damageNpc && typeof NPC_MAX_HP !== 'undefined') {
+      window.Health.damageNpc(NPC_MAX_HP, fx, fz, index + 1);
+      st.cool = 0.60;
+      st.calmT = 0;
+      return;
+    }
 
     const p = Math.max(0.35, Math.min(1.35, speed / 4.0));
 

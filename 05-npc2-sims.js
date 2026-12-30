@@ -231,7 +231,7 @@ function updateNpc2Boobs(dt) {
   _boob2AccLocal.copy(_boob2AccSmooth).applyQuaternion(_boob2InvQ);
   _boob2GravLocal.set(0, -1, 0).applyQuaternion(_boob2InvQ);
 
-  const isRagdoll = !!(window.Ragdoll && window.Ragdoll.npcActive && window.Ragdoll.npcActive() && window.Ragdoll.npcIsLuna && window.Ragdoll.npcIsLuna());
+  const isRagdoll = !!(window.Ragdoll && window.Ragdoll.npcActive && window.Ragdoll.npcActive(2));
 
   const springK = isRagdoll ? 44 : 52;
   const damping = isRagdoll ? 4.2 : 5.0;
@@ -426,7 +426,7 @@ function buildHairRestPositions2() {
 function resetHairToRest2() {
   npc2.updateMatrixWorld(true);
   npc2HeadGroup.getWorldPosition(_hair2HeadPos);
-  const isRagdoll = !!(window.Ragdoll && window.Ragdoll.npcActive && window.Ragdoll.npcActive() && window.Ragdoll.npcIsLuna && window.Ragdoll.npcIsLuna());
+  const isRagdoll = !!(window.Ragdoll && window.Ragdoll.npcActive && window.Ragdoll.npcActive(2));
   getHairRestMatrix2(_hair2RestM, isRagdoll);
   buildHairRestPositions2();
   for (let si = 0; si < HAIR_AZ2; si++) {
@@ -469,7 +469,7 @@ function updateNpc2Hair(dt) {
 
   npc2.updateMatrixWorld(true);
 
-  const isRagdoll = !!(window.Ragdoll && window.Ragdoll.npcActive && window.Ragdoll.npcActive() && window.Ragdoll.npcIsLuna && window.Ragdoll.npcIsLuna());
+  const isRagdoll = !!(window.Ragdoll && window.Ragdoll.npcActive && window.Ragdoll.npcActive(2));
 
   npc2HeadGroup.getWorldPosition(_hair2HeadPos);
 
@@ -700,7 +700,7 @@ function updateNpc2Skirt(dt) {
 
   npc2.updateMatrixWorld(true);
 
-  const isRagdoll = !!(window.Ragdoll && window.Ragdoll.npcActive && window.Ragdoll.npcActive() && window.Ragdoll.npcIsLuna && window.Ragdoll.npcIsLuna());
+  const isRagdoll = !!(window.Ragdoll && window.Ragdoll.npcActive && window.Ragdoll.npcActive(2));
 
   npc2Hips.getWorldPosition(_sk2Pelvis);
 

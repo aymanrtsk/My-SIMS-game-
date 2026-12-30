@@ -992,7 +992,7 @@ function updateNpcBoobs(dt) {
   _boobAccLocal.copy(_boobAccSmooth).applyQuaternion(_boobInvQ);
   _boobGravLocal.set(0, -1, 0).applyQuaternion(_boobInvQ);
 
-  const isRagdoll = !!(window.Ragdoll && window.Ragdoll.npcActive && window.Ragdoll.npcActive() && !(window.Ragdoll.npcIsLuna && window.Ragdoll.npcIsLuna()) && !(window.Ragdoll.npcIsMia && window.Ragdoll.npcIsMia()));
+  const isRagdoll = !!(window.Ragdoll && window.Ragdoll.npcActive && window.Ragdoll.npcActive(1));
 
   const springK = isRagdoll ? 44 : 52;
   const damping = isRagdoll ? 4.2 : 5.0;
@@ -1086,7 +1086,7 @@ function updateNpcButt(dt) {
   _buttAccLocal.copy(_buttAccSmooth).applyQuaternion(_buttInvQ);
   _buttGravLocal.set(0, -1, 0).applyQuaternion(_buttInvQ);
 
-  const isRagdoll = !!(window.Ragdoll && window.Ragdoll.npcActive && window.Ragdoll.npcActive() && !(window.Ragdoll.npcIsLuna && window.Ragdoll.npcIsLuna()) && !(window.Ragdoll.npcIsMia && window.Ragdoll.npcIsMia()));
+  const isRagdoll = !!(window.Ragdoll && window.Ragdoll.npcActive && window.Ragdoll.npcActive(1));
 
   // A little heavier and slower than the chest: soft, bouncy cheeks.
   const springK = isRagdoll ? 38 : 44;
@@ -1282,7 +1282,7 @@ function buildHairRestPositions() {
 function resetHairToRest() {
   npc.updateMatrixWorld(true);
   npcHeadGroup.getWorldPosition(_hairHeadPos);
-  const isRagdoll = !!(window.Ragdoll && window.Ragdoll.npcActive && window.Ragdoll.npcActive() && !(window.Ragdoll.npcIsLuna && window.Ragdoll.npcIsLuna()) && !(window.Ragdoll.npcIsMia && window.Ragdoll.npcIsMia()));
+  const isRagdoll = !!(window.Ragdoll && window.Ragdoll.npcActive && window.Ragdoll.npcActive(1));
   getHairRestMatrix(_hairRestM, isRagdoll);
   buildHairRestPositions();
   for (let si = 0; si < HAIR_AZ; si++) {
@@ -1325,7 +1325,7 @@ function updateNpcHair(dt) {
 
   npc.updateMatrixWorld(true);
 
-  const isRagdoll = !!(window.Ragdoll && window.Ragdoll.npcActive && window.Ragdoll.npcActive() && !(window.Ragdoll.npcIsLuna && window.Ragdoll.npcIsLuna()) && !(window.Ragdoll.npcIsMia && window.Ragdoll.npcIsMia()));
+  const isRagdoll = !!(window.Ragdoll && window.Ragdoll.npcActive && window.Ragdoll.npcActive(1));
 
   npcHeadGroup.getWorldPosition(_hairHeadPos);
 
@@ -1566,7 +1566,7 @@ function updateNpcSkirt(dt) {
 
   npc.updateMatrixWorld(true);
 
-  const isRagdoll = !!(window.Ragdoll && window.Ragdoll.npcActive && window.Ragdoll.npcActive() && !(window.Ragdoll.npcIsLuna && window.Ragdoll.npcIsLuna()) && !(window.Ragdoll.npcIsMia && window.Ragdoll.npcIsMia()));
+  const isRagdoll = !!(window.Ragdoll && window.Ragdoll.npcActive && window.Ragdoll.npcActive(1));
 
   npcHips.getWorldPosition(_skPelvis);
 

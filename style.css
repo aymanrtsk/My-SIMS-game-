@@ -201,7 +201,7 @@ canvas { display: block; }
 #followBtn { background: #dd5872; }
 #dropBtn { background: #6a4ea8; }
 #attackBtn {
-  position: fixed; right: 22px; bottom: 110px;
+  position: fixed; right: 22px; bottom: 14px;
   width: 74px; height: 74px; border-radius: 50%;
   border: 1px solid rgba(255,255,255,0.28);
   background: linear-gradient(135deg, #e0553f, #b03a2a);
@@ -209,6 +209,19 @@ canvas { display: block; }
   box-shadow: 0 8px 24px rgba(0,0,0,0.35);
   touch-action: manipulation; cursor: pointer; z-index: 10;
 }
+
+#getUpBtn {
+  position: fixed; left: 50%; bottom: 14px;
+  transform: translateX(-50%);
+  padding: 14px 26px; border-radius: 24px;
+  border: 1px solid rgba(255,255,255,0.28);
+  background: linear-gradient(135deg, #2a9d8f, #1e6f66);
+  color: #fff; font: 700 15px/1 system-ui, -apple-system, sans-serif;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.35);
+  touch-action: manipulation; cursor: pointer; z-index: 11;
+  display: none;
+}
+#getUpBtn.show { display: block; }
 
 /* ===== WOHO SUBMENU ===== */
 #wohoMenu {

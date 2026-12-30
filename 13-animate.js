@@ -207,6 +207,22 @@ const _lookStNpc1 = { head: null, timer: 0 };
 const _lookStNpc2 = { head: null, timer: 0 };
 const _lookStNpc3 = { head: null, timer: 0 };
 
+// ---- NPCs watch the player's part when his pants are off and he is close ----
+function _hipPartFocus(npcRoot) {
+  if (typeof hipPartPivot === 'undefined' || !hipPartPivot.visible) return 0;
+  if (typeof player === 'undefined') return 0;
+  const d = Math.hypot(player.position.x - npcRoot.position.x, player.position.z - npcRoot.position.z);
+  if (d >= 4.6) return 0;
+  return smoothstep(4.6, 2.4, d);
+}
+function _hipPartLookTarget(out) {
+  // Middle of the part, in world space.
+  hipPartPivot.updateWorldMatrix(true, false);
+  out.set(0, -0.085, 0.010);
+  hipPartPivot.localToWorld(out);
+  return out;
+}
+
 const squash = { x: 0, v: 0 };
 const lean   = { x: 0, v: 0 };
 const npcLean = { x: 0, v: 0 };
@@ -341,7 +357,7 @@ function animate() {
         if (window.updateNpc3Skirt) window.updateNpc3Skirt(dt);
         if (window.updatePlayerJacket) window.updatePlayerJacket(dt);
       }
-      camLookTarget.set(player.position.x, 1.02, player.position.z);
+      camLookTarget.set(player.position.x, camFocusY, player.position.z);
       camLook.lerp(camLookTarget, 1 - Math.exp(-dt * 7));
       placeCamera();
       renderer.render(scene, camera);
@@ -349,9 +365,10 @@ function animate() {
     }
   }
 
-  const npcInRagdoll = !!(window.Ragdoll && window.Ragdoll.npcActive && window.Ragdoll.npcActive());
-  const npc2InRagdoll = !!(window.Ragdoll && window.Ragdoll.npcActive && window.Ragdoll.npcActive() && window.Ragdoll.npcIsLuna && window.Ragdoll.npcIsLuna());
-  const npc3InRagdoll = !!(window.Ragdoll && window.Ragdoll.npcActive && window.Ragdoll.npcActive() && window.Ragdoll.npcIsMia && window.Ragdoll.npcIsMia());
+  // Each NPC has its own ragdoll state. npcInRagdoll means Chloe only.
+  const npcInRagdoll = !!(window.Ragdoll && window.Ragdoll.npcActive && window.Ragdoll.npcActive(1));
+  const npc2InRagdoll = !!(window.Ragdoll && window.Ragdoll.npcActive && window.Ragdoll.npcActive(2));
+  const npc3InRagdoll = !!(window.Ragdoll && window.Ragdoll.npcActive && window.Ragdoll.npcActive(3));
   if (window.BumpBalance) window.BumpBalance.update(dt);
   const anyHug = (typeof hugActive !== 'undefined' && hugActive)
               || (typeof backHugActive !== 'undefined' && backHugActive)
@@ -466,7 +483,7 @@ function animate() {
   }
 
   // Player-NPC2 (Luna) collision
-  if (typeof npc2 !== 'undefined' && !anyHug) {
+  if (typeof npc2 !== 'undefined' && !anyHug && !npc2InRagdoll) {
     const cdx2 = player.position.x - npc2.position.x;
     const cdz2 = player.position.z - npc2.position.z;
     const cd2 = Math.hypot(cdx2, cdz2);
@@ -492,7 +509,7 @@ function animate() {
   }
 
   // Player-NPC3 (Mia) collision
-  if (typeof npc3 !== 'undefined' && !anyHug) {
+  if (typeof npc3 !== 'undefined' && !anyHug && !npc3InRagdoll) {
     const cdx3 = player.position.x - npc3.position.x;
     const cdz3 = player.position.z - npc3.position.z;
     const cd3 = Math.hypot(cdx3, cdz3);
@@ -1117,6 +1134,9 @@ function animate() {
   }
 
   // ===================== FEMALE NPC MOVEMENT + IDLE =====================
+  // A punched NPC waits here a very short time, then starts her ragdoll.
+  // This runs even when another NPC is already down.
+  if (window.Health && window.Health.updateNpcStagger) window.Health.updateNpcStagger(dt);
   if (npcInRagdoll) {
     interactBtn.classList.remove('show');
     if (npcPanelOpen) {
@@ -1124,8 +1144,6 @@ function animate() {
       npcPanel.classList.remove('open');
     }
   } else {
-    if (window.Health && window.Health.updateNpcStagger) window.Health.updateNpcStagger(dt);
-
     const dxP = player.position.x - npc.position.x;
     const dzP = player.position.z - npc.position.z;
     const distP = Math.hypot(dxP, dzP);
@@ -1484,7 +1502,25 @@ function animate() {
     if (npcPanelOpen) { nLookHead = headGroup; nLookDist = distP; }
     const nLookIsPlayer = nLookHead === headGroup;
 
-    if (!anyHug && !handHolding && nLookHead && nLookDist < 5.2 && nLookDist > 0.15) {
+    const n1PartFocus = _hipPartFocus(npc);
+    if (n1PartFocus > 0 && !anyHug && !handHolding) {
+      // His pants are off: she watches the part and keeps her eyes on it.
+      _hipPartLookTarget(_lookTarget);
+      npcChest.updateWorldMatrix(true, false);
+      npcChest.worldToLocal(_lookLocal.copy(_lookTarget));
+      const ndx = _lookLocal.x - npcHeadGroup.position.x;
+      const ndy = _lookLocal.y - npcHeadGroup.position.y;
+      const ndz = _lookLocal.z - npcHeadGroup.position.z;
+      const yawToFace = Math.atan2(ndx, ndz);
+      const pitchToFace = -Math.atan2(ndy, Math.hypot(ndx, ndz));
+      const clampedYaw = THREE.MathUtils.clamp(yawToFace, -0.88, 0.88);
+      const clampedPitch = THREE.MathUtils.clamp(pitchToFace, -0.45, 1.0);
+      targetHeadYaw = THREE.MathUtils.lerp(idleNYaw, clampedYaw, n1PartFocus);
+      targetHeadPitch = THREE.MathUtils.lerp(idleNPitch, clampedPitch, n1PartFocus);
+      nBodyTargetYaw = clampedYaw * n1PartFocus * 0.60;
+      nBodyTargetPitch = clampedPitch * n1PartFocus * 0.32;
+      nLookW = Math.max(nLookW, n1PartFocus);
+    } else if (!anyHug && !handHolding && nLookHead && nLookDist < 5.2 && nLookDist > 0.15) {
       nLookW = npcPanelOpen ? 1 : (smoothstep(5.2, 2.8, nLookDist) * (1 - 0.35 * nStride) * (1 - 0.9 * nTurnEnv));
       if (!npcPanelOpen && nLookIsPlayer) {
         if (npcFollowMode === 'hang') nLookW *= 0.45;
@@ -1908,7 +1944,25 @@ function animate() {
     const n2LookDist = _lookPickDist;
     const n2LookHead = _lookPickHead;
 
-    if (!anyHug && !handHolding && n2LookHead && n2LookDist < 5.2 && n2LookDist > 0.15) {
+    const n2PartFocus = _hipPartFocus(npc2);
+    if (n2PartFocus > 0 && !anyHug && !handHolding) {
+      // His pants are off: she watches the part and keeps her eyes on it.
+      _hipPartLookTarget(_lookTarget);
+      npc2Chest.updateWorldMatrix(true, false);
+      npc2Chest.worldToLocal(_lookLocal.copy(_lookTarget));
+      const ndx = _lookLocal.x - npc2HeadGroup.position.x;
+      const ndy = _lookLocal.y - npc2HeadGroup.position.y;
+      const ndz = _lookLocal.z - npc2HeadGroup.position.z;
+      const yawToFace = Math.atan2(ndx, ndz);
+      const pitchToFace = -Math.atan2(ndy, Math.hypot(ndx, ndz));
+      const clampedYaw = THREE.MathUtils.clamp(yawToFace, -0.88, 0.88);
+      const clampedPitch = THREE.MathUtils.clamp(pitchToFace, -0.45, 1.0);
+      targetHeadYaw = THREE.MathUtils.lerp(idleNYaw, clampedYaw, n2PartFocus);
+      targetHeadPitch = THREE.MathUtils.lerp(idleNPitch, clampedPitch, n2PartFocus);
+      nBodyTargetYaw = clampedYaw * n2PartFocus * 0.60;
+      nBodyTargetPitch = clampedPitch * n2PartFocus * 0.32;
+      nLookW = Math.max(nLookW, n2PartFocus);
+    } else if (!anyHug && !handHolding && n2LookHead && n2LookDist < 5.2 && n2LookDist > 0.15) {
       nLookW = smoothstep(5.2, 2.8, n2LookDist) * (1 - 0.35 * nStride) * (1 - 0.9 * nTurnEnv);
 
       n2LookHead.localToWorld(_lookTarget.set(0, 0.018, 0.160));
@@ -2340,7 +2394,25 @@ function animate() {
     const n3LookDist = _lookPickDist;
     const n3LookHead = _lookPickHead;
 
-    if (!anyHug && !handHolding && n3LookHead && n3LookDist < 5.2 && n3LookDist > 0.15) {
+    const n3PartFocus = _hipPartFocus(npc3);
+    if (n3PartFocus > 0 && !anyHug && !handHolding) {
+      // His pants are off: she watches the part and keeps her eyes on it.
+      _hipPartLookTarget(_lookTarget);
+      npc3Chest.updateWorldMatrix(true, false);
+      npc3Chest.worldToLocal(_lookLocal.copy(_lookTarget));
+      const ndx = _lookLocal.x - npc3HeadGroup.position.x;
+      const ndy = _lookLocal.y - npc3HeadGroup.position.y;
+      const ndz = _lookLocal.z - npc3HeadGroup.position.z;
+      const yawToFace = Math.atan2(ndx, ndz);
+      const pitchToFace = -Math.atan2(ndy, Math.hypot(ndx, ndz));
+      const clampedYaw = THREE.MathUtils.clamp(yawToFace, -0.88, 0.88);
+      const clampedPitch = THREE.MathUtils.clamp(pitchToFace, -0.45, 1.0);
+      targetHeadYaw = THREE.MathUtils.lerp(idleNYaw, clampedYaw, n3PartFocus);
+      targetHeadPitch = THREE.MathUtils.lerp(idleNPitch, clampedPitch, n3PartFocus);
+      nBodyTargetYaw = clampedYaw * n3PartFocus * 0.60;
+      nBodyTargetPitch = clampedPitch * n3PartFocus * 0.32;
+      nLookW = Math.max(nLookW, n3PartFocus);
+    } else if (!anyHug && !handHolding && n3LookHead && n3LookDist < 5.2 && n3LookDist > 0.15) {
       nLookW = smoothstep(5.2, 2.8, n3LookDist) * (1 - 0.35 * nStride) * (1 - 0.9 * nTurnEnv);
 
       n3LookHead.localToWorld(_lookTarget.set(0, 0.018, 0.160));
@@ -2884,8 +2956,8 @@ function animate() {
   {
     const anyHugAll = (typeof hugActive !== 'undefined' && hugActive) || (typeof backHugActive !== 'undefined' && backHugActive) || (typeof syncDanceActive !== 'undefined' && syncDanceActive) || (typeof doggyActive !== 'undefined' && doggyActive);
     const handHoldingAll = (typeof handHoldActive !== 'undefined' && handHoldActive);
-    const npcInRagdollAll = (typeof npcInRagdoll !== 'undefined' && npcInRagdoll);
     const panelOpenNow = (typeof npcPanelOpen !== 'undefined' && npcPanelOpen);
+    const ragdollOf = (id) => !!(window.Ragdoll && window.Ragdoll.npcActive && window.Ragdoll.npcActive(id));
 
     const showNpcBtn = (btn, npcObj, id, d) => {
       if (!btn) return;
@@ -2894,7 +2966,7 @@ function animate() {
         npcPanelOpen = false;
         if (npcPanel) npcPanel.classList.remove('open');
       }
-      if (!anyHugAll && !handHoldingAll && !npcInRagdollAll && !panelOpenNow && d < 2.35) {
+      if (!anyHugAll && !handHoldingAll && !ragdollOf(id) && !panelOpenNow && d < 2.35) {
         btn.classList.add('show');
       } else {
         btn.classList.remove('show');
@@ -2971,7 +3043,7 @@ function animate() {
   // ===================== CAMERA FOLLOW =====================
   camLookTarget.set(
     player.position.x + velX * 0.06,
-    1.02,
+    camFocusY,
     player.position.z + velZ * 0.06
   );
   camLook.lerp(camLookTarget, 1 - Math.exp(-dt * 7));

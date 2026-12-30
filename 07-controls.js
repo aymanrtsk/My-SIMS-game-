@@ -493,7 +493,8 @@ let camPitch = Math.asin(0.8);
 const PITCH_MIN = 0.30;
 const PITCH_MAX = 1.35;
 
-const MIN_ZOOM = 0.45;
+const MIN_ZOOM = 0.14;
+const MIN_CAM_DIST = 0.8;
 const MAX_ZOOM = 1.8;
 let zoomFactor = 1;
 let baseDist = 8;
@@ -505,11 +506,17 @@ function updateCamDistance() {
   const tanHalfH = tanHalfV * aspect;
   const needed = 3.2 / tanHalfH;
   baseDist = THREE.MathUtils.clamp(needed, 7.5, 13);
-  camDist = baseDist * zoomFactor;
+  camDist = Math.max(MIN_CAM_DIST, baseDist * zoomFactor);
 }
 updateCamDistance();
 
-const camLook = new THREE.Vector3(0, 1.02, 0);
+// Height the camera looks at. Two fingers on the right move it up and down.
+// It stops at the feet and at the head of the character.
+const CAM_FOCUS_MIN = 0.10;  // feet
+const CAM_FOCUS_MAX = 1.78;  // head
+let camFocusY = 1.02;
+
+const camLook = new THREE.Vector3(0, camFocusY, 0);
 const camLookTarget = new THREE.Vector3();
 
 function placeCamera() {
@@ -538,11 +545,21 @@ let lookLastX = 0;
 let lookLastY = 0;
 let pinchPrev = 0;
 
+const LOOK_SENS_FOCUS = 0.0026;
+let pinchMidY = 0;
+
 function rightPairDistance() {
   const it = rightPointers.values();
   const a = it.next().value;
   const b = it.next().value;
   return Math.hypot(a.x - b.x, a.y - b.y);
+}
+
+function rightPairMidY() {
+  const it = rightPointers.values();
+  const a = it.next().value;
+  const b = it.next().value;
+  return (a.y + b.y) * 0.5;
 }
 
 el.addEventListener('pointerdown', (e) => {
@@ -566,6 +583,7 @@ el.addEventListener('pointerdown', (e) => {
     } else if (rightPointers.size === 2) {
       lookId = null;
       pinchPrev = rightPairDistance();
+      pinchMidY = rightPairMidY();
     }
   }
 
@@ -610,9 +628,18 @@ el.addEventListener('pointermove', (e) => {
         MIN_ZOOM,
         MAX_ZOOM
       );
-      camDist = baseDist * zoomFactor;
+      camDist = Math.max(MIN_CAM_DIST, baseDist * zoomFactor);
     }
     pinchPrev = d;
+
+    // Move the focus up and down. Fingers up = focus up.
+    const midY = rightPairMidY();
+    camFocusY = THREE.MathUtils.clamp(
+      camFocusY + (pinchMidY - midY) * LOOK_SENS_FOCUS,
+      CAM_FOCUS_MIN,
+      CAM_FOCUS_MAX
+    );
+    pinchMidY = midY;
   }
 });
 
@@ -627,6 +654,7 @@ function releasePointer(e) {
   if (rightPointers.has(e.pointerId)) {
     rightPointers.delete(e.pointerId);
     pinchPrev = 0;
+    pinchMidY = 0;
 
     if (rightPointers.size === 1) {
       const entry = rightPointers.entries().next().value;
@@ -650,7 +678,7 @@ el.addEventListener('wheel', (e) => {
     MIN_ZOOM,
     MAX_ZOOM
   );
-  camDist = baseDist * zoomFactor;
+  camDist = Math.max(MIN_CAM_DIST, baseDist * zoomFactor);
 }, { passive: false });
 
 // ============ RESIZE + HINT TIMEOUT ============

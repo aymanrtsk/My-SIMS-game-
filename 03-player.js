@@ -174,16 +174,25 @@ hipPartBase.scale.set(0.046, 0.048, 0.044);
 hipPartBase.position.set(0, -0.047, 0.062);
 hipPartBase.visible = false;
 
-// Two soft balls under the base. They sit on the hips and bounce a little.
+// Two soft balls under the base. Each one hangs on a short soft string on
+// the hips, like the part. Gravity and hip movement make it swing and jiggle.
 const HIP_BALLS_POS = new THREE.Vector3(0, -0.104, 0.080);
 const hipBalls = new THREE.Group();
 hipBalls.position.copy(HIP_BALLS_POS);
 hipBalls.visible = false;
 hips.add(hipBalls);
+const hipBallList = [];
 for (const side of [-1, 1]) {
+  const rest = new THREE.Vector3(side * 0.024, -0.110, 0.080);
+  const pivot = new THREE.Vector3(side * 0.024, -0.076, 0.080);
   const ball = addMesh(hipBalls, new THREE.SphereGeometry(1, 18, 14), skinMat);
   ball.scale.set(0.034, 0.040, 0.036);
-  ball.position.set(side * 0.024, -0.006, 0);
+  ball.position.copy(rest).sub(HIP_BALLS_POS);
+  hipBallList.push({
+    rest, pivot, len: 0.034, ball,
+    p: new THREE.Vector3(), v: new THREE.Vector3(),
+    prevA: new THREE.Vector3(), init: false
+  });
 }
 
 const hipPartShaft = addMesh(hipPartPivot, new THREE.SphereGeometry(1, 20, 16), skinMat);
@@ -213,13 +222,12 @@ const _hpInvQ = new THREE.Quaternion();
 const _hpDown = new THREE.Vector3(0, -1, 0);
 const _hpRestQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(HIP_PART_REST_X, 0, 0));
 
-// Soft spring state for the two balls (offset from their rest place, in hips space).
-const hipBallJig = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 };
-const _hbPrevVel = new THREE.Vector3();
-const _hbAcc = new THREE.Vector3();
-const _hbAccSm = new THREE.Vector3();
-const _hbAccLocal = new THREE.Vector3();
-const _hbGravLocal = new THREE.Vector3();
+// Temp vectors for the ball jiggle physics.
+const _hbHipsW = new THREE.Vector3();
+const _hbPivotW = new THREE.Vector3();
+const _hbDir = new THREE.Vector3();
+const _hbVelB = new THREE.Vector3();
+const _hbLocal = new THREE.Vector3();
 
 // ---- Arousal: when he is close to a girl, the part slowly stands up ----
 // It gets a little longer, thicker and harder, and swings much less.
@@ -265,6 +273,7 @@ function resetHipPartPhys() {
   _hpV.set(0, 0, 0);
   _hpPrevAnchor.copy(_hpAnchor);
   hipPhysInit = true;
+  for (const b of hipBallList) b.init = false;
 }
 
 function updatePlayerHipPart(dt) {
@@ -273,10 +282,10 @@ function updatePlayerHipPart(dt) {
     hipPartPivot.quaternion.copy(_hpRestQ);
     if (hipPartBase.visible) hipPartBase.visible = false;
     if (hipBalls.visible) hipBalls.visible = false;
-    hipBallJig.x = hipBallJig.y = hipBallJig.z = 0;
-    hipBallJig.vx = hipBallJig.vy = hipBallJig.vz = 0;
-    _hbAccSm.set(0, 0, 0);
-    _hbPrevVel.set(0, 0, 0);
+    for (const b of hipBallList) {
+      b.init = false;
+      b.ball.position.copy(b.rest).sub(HIP_BALLS_POS);
+    }
     hipArousal += (0 - hipArousal) * (1 - Math.exp(-Math.min(dt, 0.033) * 0.45));
     if (hipArousal < 0.0005) hipArousal = 0;
     hipPartLenCur = HIP_PART_LEN;
@@ -300,43 +309,52 @@ function updatePlayerHipPart(dt) {
   const stepDt = Math.min(dt, 0.033);
   _hpInvQ.copy(_hpHipsQ).invert();
 
-  // ---- Balls: soft spring that reacts to hip movement and gravity ----
-  _hbAcc.subVectors(_hpAnchorVel, _hbPrevVel).divideScalar(safeDt);
-  _hbPrevVel.copy(_hpAnchorVel);
-  if (_hbAcc.length() > 95) _hbAcc.setLength(95);
-  _hbAccSm.lerp(_hbAcc, 1 - Math.exp(-stepDt * 20));
-  _hbAccLocal.copy(_hbAccSm).applyQuaternion(_hpInvQ);
-  _hbGravLocal.copy(_hpDown).applyQuaternion(_hpInvQ);
-
-  const ballK = 120;
-  const ballDamp = 5.5;
-  const ballGain = 0.012;
-  const ballSag = 0.6;
-  const ballSteps = 3;
+  // ---- Balls: each ball is a small weight on a short soft string on the hips ----
+  // Same idea as the part: gravity pulls it down, the hips pull it along.
+  hips.getWorldPosition(_hbHipsW);
+  const ballDrag = 2.4 + 1.6 * hipArousal;
+  const ballSteps = 4;
   const bh = stepDt / ballSteps;
-  for (let s = 0; s < ballSteps; s++) {
-    hipBallJig.vx += (-ballK * hipBallJig.x - ballDamp * hipBallJig.vx - _hbAccLocal.x * ballGain + _hbGravLocal.x * ballSag) * bh;
-    hipBallJig.vy += (-ballK * hipBallJig.y - ballDamp * hipBallJig.vy - _hbAccLocal.y * ballGain + _hbGravLocal.y * ballSag) * bh;
-    hipBallJig.vz += (-ballK * hipBallJig.z - ballDamp * hipBallJig.vz - _hbAccLocal.z * ballGain + _hbGravLocal.z * ballSag) * bh;
-    hipBallJig.x += hipBallJig.vx * bh;
-    hipBallJig.y += hipBallJig.vy * bh;
-    hipBallJig.z += hipBallJig.vz * bh;
+  for (const b of hipBallList) {
+    _hbPivotW.copy(b.pivot).applyMatrix4(hips.matrixWorld);
+    if (!b.init) {
+      b.p.copy(_hbPivotW);
+      b.p.y -= b.len;
+      b.v.set(0, 0, 0);
+      b.prevA.copy(_hbPivotW);
+      b.init = true;
+    }
+    _hbVelB.subVectors(_hbPivotW, b.prevA).divideScalar(safeDt);
+    b.prevA.copy(_hbPivotW);
+    const avx = _hbVelB.x, avy = _hbVelB.y, avz = _hbVelB.z;
+    for (let s = 0; s < ballSteps; s++) {
+      b.v.y -= 9.8 * bh;
+      b.p.addScaledVector(b.v, bh);
+      _hbDir.subVectors(b.p, _hbPivotW);
+      const blen = _hbDir.length() || 0.0001;
+      _hbDir.multiplyScalar(1 / blen);
+      b.p.copy(_hbPivotW).addScaledVector(_hbDir, b.len);
+      const radial = b.v.dot(_hbDir);
+      b.v.addScaledVector(_hbDir, -radial);
+      const damp = Math.exp(-ballDrag * bh);
+      b.v.x = avx + (b.v.x - avx) * damp;
+      b.v.y = avy + (b.v.y - avy) * damp;
+      b.v.z = avz + (b.v.z - avz) * damp;
+    }
+    if (!isFinite(b.p.x + b.p.y + b.p.z + b.v.x + b.v.y + b.v.z)) {
+      b.init = false;
+    } else {
+      // Keep the swing small so the balls stay on the body.
+      _hbDir.subVectors(b.p, _hbPivotW);
+      const off = _hbDir.length();
+      if (off > b.len + 0.030) {
+        _hbDir.multiplyScalar((b.len + 0.030) / off);
+        b.p.copy(_hbPivotW).add(_hbDir);
+      }
+      _hbLocal.copy(b.p).sub(_hbHipsW).applyQuaternion(_hpInvQ).sub(HIP_BALLS_POS);
+      b.ball.position.copy(_hbLocal);
+    }
   }
-  if (!isFinite(hipBallJig.x + hipBallJig.y + hipBallJig.z + hipBallJig.vx + hipBallJig.vy + hipBallJig.vz)) {
-    hipBallJig.x = hipBallJig.y = hipBallJig.z = 0;
-    hipBallJig.vx = hipBallJig.vy = hipBallJig.vz = 0;
-  }
-  const ballMax = 0.022;
-  if (hipBallJig.x * hipBallJig.x + hipBallJig.y * hipBallJig.y + hipBallJig.z * hipBallJig.z > ballMax * ballMax) {
-    const len = Math.hypot(hipBallJig.x, hipBallJig.y, hipBallJig.z);
-    const k = ballMax / len;
-    hipBallJig.x *= k; hipBallJig.y *= k; hipBallJig.z *= k;
-  }
-  hipBalls.position.set(
-    HIP_BALLS_POS.x + hipBallJig.x,
-    HIP_BALLS_POS.y + hipBallJig.y,
-    HIP_BALLS_POS.z + hipBallJig.z
-  );
 
   // Arousal grows slowly when a girl is close, and fades when he moves away.
   const nearD = hipNearestNpcDist();
