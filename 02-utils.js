@@ -100,7 +100,7 @@ function sampleKeys(keys, x) {
 }
 
 // ============ SCULPTED HEAD GEOMETRY ============
-function createSculptedHeadGeometry(jawTaper = 0.22) {
+function createSculptedHeadGeometry(jawTaper = 0.22, xScale = 0.96, yScale = 1.03, zScale = 0.97) {
   const R = 0.18;
   const geo = new THREE.SphereGeometry(R, 64, 48);
   const pos = geo.attributes.position;
@@ -115,9 +115,9 @@ function createSculptedHeadGeometry(jawTaper = 0.22) {
     const nz = z / R;
 
     // Round cute proportions
-    x *= 0.96;
-    y *= 1.03;
-    z *= 0.97;
+    x *= xScale;
+    y *= yScale;
+    z *= zScale;
 
     // Soft jaw taper (gentle, keeps round cheeks)
     if (ny < 0.08) {

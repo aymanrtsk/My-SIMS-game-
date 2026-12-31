@@ -579,7 +579,7 @@ const headGroup = new THREE.Group();
 headGroup.position.set(0, 0.695 - PLAYER_CHEST_Y, 0);
 chest.add(headGroup);
 
-const head = addMesh(headGroup, createSculptedHeadGeometry(0.22), skinMat);
+const head = addMesh(headGroup, createSculptedHeadGeometry(0.08, 0.98, 1.00, 0.98), skinMat);
 head.receiveShadow = false;
 
 for (const side of [-1, 1]) {
