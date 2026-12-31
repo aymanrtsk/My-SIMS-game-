@@ -863,7 +863,7 @@ function makeBrowTexture(style, color, flip) {
 
 // Flat face picture bent to follow the head. Returns a mesh.
 // xCenter/yCenter: where the picture sits on the face. lift: small gap above the skin.
-function createFaceImage(tex, width, height, xCenter, yCenter, lift, u0 = 0, u1 = 1, hr = 0.18) {
+function createFaceImage(tex, width, height, xCenter, yCenter, lift, u0 = 0, u1 = 1, hr = 0.18, basic = false) {
   const geo = new THREE.PlaneGeometry(width, height, 20, 14);
   if (u0 !== 0 || u1 !== 1) {
     // Use only a part of the picture, from u0 to u1.
@@ -882,16 +882,25 @@ function createFaceImage(tex, width, height, xCenter, yCenter, lift, u0 = 0, u1 
     p.setZ(i, hr * 0.97 * Math.sqrt(k) + lift);
   }
   geo.computeVertexNormals();
-  const mat = new THREE.MeshStandardMaterial({
-    map: tex,
-    transparent: true,
-    roughness: 0.55,
-    metalness: 0.0,
-    depthWrite: false,
-    polygonOffset: true,
-    polygonOffsetFactor: -2,
-    polygonOffsetUnits: -2
-  });
+  const mat = basic
+    ? new THREE.MeshBasicMaterial({
+        map: tex,
+        transparent: true,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2
+      })
+    : new THREE.MeshStandardMaterial({
+        map: tex,
+        transparent: true,
+        roughness: 0.55,
+        metalness: 0.0,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2
+      });
   const mesh = new THREE.Mesh(geo, mat);
   mesh.position.set(xCenter, yCenter, 0);
   mesh.renderOrder = 2;
