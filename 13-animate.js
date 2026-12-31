@@ -438,6 +438,7 @@ function animate() {
               || (typeof syncDanceActive !== 'undefined' && syncDanceActive)
               || (typeof doggyActive !== 'undefined' && doggyActive);
   const handHolding = (typeof handHoldActive !== 'undefined' && handHoldActive) && !npcInRagdoll;
+  if (firstPersonMode) playerTurnActive = false;
 
   if (typeof releaseHandBtn !== 'undefined' && releaseHandBtn) {
     releaseHandBtn.classList.toggle('show', handHolding);
@@ -465,7 +466,7 @@ function animate() {
   // While turning, do not build up movement speed.
   if (playerTurnActive) { tvx = 0; tvz = 0; inputPower = 0; }
   // Big turn (e.g. walking backward from standing): start pivot turn and lock movement.
-  if (!anyHug && !custOpen && !playerTurnActive) {
+  if (!anyHug && !custOpen && !playerTurnActive && !firstPersonMode) {
     const tX = (tvx !== 0 || tvz !== 0) ? tvx : velX;
     const tZ = (tvx !== 0 || tvz !== 0) ? tvz : velZ;
     const tMag = Math.hypot(tX, tZ);

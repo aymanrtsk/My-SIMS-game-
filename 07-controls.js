@@ -498,6 +498,7 @@ const MIN_ZOOM = 0.14;
 const MIN_CAM_DIST = 0.8;
 const MAX_ZOOM = 1.8;
 let zoomFactor = 1;
+let firstPersonMode = false;
 let baseDist = 8;
 let camDist = 8;
 
@@ -522,6 +523,7 @@ const camLookTarget = new THREE.Vector3();
 
 function placeCamera() {
   const firstPerson = (zoomFactor <= MIN_ZOOM + 0.001);
+  firstPersonMode = firstPerson;
   if (typeof headGroup !== 'undefined') headGroup.visible = !firstPerson;
   // When fully zoomed in, switch to first-person view of the player.
   if (firstPerson) {
