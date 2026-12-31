@@ -493,6 +493,8 @@ let camYaw = 0;
 let camPitch = Math.asin(0.8);
 const PITCH_MIN = 0.30;
 const PITCH_MAX = 1.35;
+const FP_PITCH_MIN = -1.45;
+const FP_PITCH_MAX = 1.45;
 
 const MIN_ZOOM = 0.14;
 const MIN_CAM_DIST = 0.8;
@@ -644,8 +646,8 @@ el.addEventListener('pointermove', (e) => {
       camYaw -= dx * LOOK_SENS_YAW;
       camPitch = THREE.MathUtils.clamp(
         camPitch + dy * LOOK_SENS_PITCH,
-        PITCH_MIN,
-        PITCH_MAX
+        firstPersonMode ? FP_PITCH_MIN : PITCH_MIN,
+        firstPersonMode ? FP_PITCH_MAX : PITCH_MAX
       );
     }
   } else if (rightPointers.size === 2) {
@@ -701,6 +703,15 @@ el.addEventListener('pointercancel', releasePointer);
 
 el.addEventListener('wheel', (e) => {
   e.preventDefault();
+  if (firstPersonMode) {
+    // In first person, scroll looks up and down.
+    camPitch = THREE.MathUtils.clamp(
+      camPitch + e.deltaY * 0.0015,
+      FP_PITCH_MIN,
+      FP_PITCH_MAX
+    );
+    return;
+  }
   zoomFactor = THREE.MathUtils.clamp(
     zoomFactor * (1 + e.deltaY * 0.0012),
     MIN_ZOOM,
