@@ -248,7 +248,6 @@ const _lookStNpc3 = { head: null, timer: 0 };
 const _gazeNpc1 = { x: 0, y: 0, tx: 0, ty: 0, timer: 1.4 };
 const _gazeNpc2 = { x: 0, y: 0, tx: 0, ty: 0, timer: 2.2 };
 const _gazeNpc3 = { x: 0, y: 0, tx: 0, ty: 0, timer: 3.0 };
-const _gazePlayer = { x: 0, y: 0, tx: 0, ty: 0, timer: 1.8, testT: 0 };
 function updateEyeGaze(eyes, st, lookX, lookY, lookW, dt) {
   st.timer -= dt;
   if (st.timer <= 0) {
@@ -743,22 +742,11 @@ function animate() {
   let pTargetPitch = idlePPitch;
   let pBodyTargetYaw = 0;
   let pBodyTargetPitch = 0;
-  let pGazeW = 0;
-  let pEyeAimX = 0;
-  let pEyeAimY = 0;
 
   if (!anyHug && !handHolding && !npcInRagdoll && pLookHead && pdist < 5.2 && pdist > 0.15) {
     const pLookW = smoothstep(5.2, 2.8, pdist) * (1 - 0.35 * pStride) * (1 - 0.9 * pTurnEnv);
-    pGazeW = pLookW;
 
     pLookHead.localToWorld(_lookTarget.set(0, 0.018, 0.160));
-    // Direction to the character from the player's body facing, before the
-    // chest and head turn. The eyes use this so they move to the side to keep
-    // looking at a character while the head turns as far as it can.
-    const wdx = _lookTarget.x - player.position.x;
-    const wdz = _lookTarget.z - player.position.z;
-    const bodyYawToTarget = Math.atan2(wdx, wdz) - player.rotation.y;
-    const yawFromBody = Math.atan2(Math.sin(bodyYawToTarget), Math.cos(bodyYawToTarget));
     chest.updateWorldMatrix(true, false);
     chest.worldToLocal(_lookLocal.copy(_lookTarget));
 
@@ -771,11 +759,6 @@ function animate() {
 
     const clampedYaw = THREE.MathUtils.clamp(yawToFace, -0.88, 0.88);
     const clampedPitch = THREE.MathUtils.clamp(pitchToFace, -0.45, 0.45);
-    // Eyes look toward the character from the body, so the pupils go to the
-    // side for characters beside the player and stay full for near ones.
-    pEyeAimX = THREE.MathUtils.clamp(yawFromBody * 2.0, -1, 1);
-    pEyeAimY = THREE.MathUtils.clamp(-pitchToFace * 1.6, -1, 1);
-
     pTargetYaw = THREE.MathUtils.lerp(idlePYaw, clampedYaw, pLookW);
     pTargetPitch = THREE.MathUtils.lerp(idlePPitch, clampedPitch, pLookW);
     // Upper body tilts a little with the head look.
@@ -1200,49 +1183,7 @@ function animate() {
   if (playerFaceDecal.visible === playerBlinkClosed) {
     playerFaceDecal.visible = !playerBlinkClosed;
     playerFaceDecalClosed.visible = playerBlinkClosed;
-    if (typeof playerIrisDecal !== 'undefined') playerIrisDecal.visible = !playerBlinkClosed;
   }
-  // ---- Player iris look toward the nearest character (or a small idle glance) ----
-  _gazePlayer.timer -= dt;
-  if (_gazePlayer.timer <= 0) {
-    _gazePlayer.timer = 1.3 + Math.random() * 2.4;
-    if (Math.random() < 0.8) {
-      _gazePlayer.tx = (Math.random() - 0.5) * 1.8;
-      _gazePlayer.ty = (Math.random() - 0.5) * 1.4;
-    } else {
-      _gazePlayer.tx = 0;
-      _gazePlayer.ty = 0;
-    }
-  }
-  if (typeof playerGazeUniform !== 'undefined') {
-    _gazePlayer.testT += dt;
-    const pGazeBound = (typeof pGazeW === 'number') ? pGazeW : 0;
-    const pGazeLookW = THREE.MathUtils.clamp(pGazeBound, 0, 1) * 0.85;
-    const pGazeIdleW = 1 - pGazeLookW;
-    let pWantX;
-    let pWantY;
-    if (pStride < 0.2) {
-      // Test loop: while the player stands idle, move the pupils left and
-      // right, hold at each side, then move back.
-      const cyc = _gazePlayer.testT % 3.6;
-      let sideX;
-      if (cyc < 1.4) sideX = -1;
-      else if (cyc < 1.8) { const t = (cyc - 1.4) / 0.4; sideX = -1 + 2 * t * t * (3 - 2 * t); }
-      else if (cyc < 3.2) sideX = 1;
-      else { const t = (cyc - 3.2) / 0.4; sideX = 1 - 2 * t * t * (3 - 2 * t); }
-      pWantX = sideX;
-      pWantY = 0;
-    } else {
-      pWantX = THREE.MathUtils.clamp(pEyeAimX * pGazeLookW + _gazePlayer.tx * pGazeIdleW, -1, 1);
-      pWantY = THREE.MathUtils.clamp(pEyeAimY * pGazeLookW + _gazePlayer.ty * pGazeIdleW, -1, 1);
-    }
-    const pGazeK = 1 - Math.exp(-dt * 14);
-    _gazePlayer.x += (pWantX - _gazePlayer.x) * pGazeK;
-    _gazePlayer.y += (pWantY - _gazePlayer.y) * pGazeK;
-    // Up to 90 px left/right and 30 px up/down in the 1336 x 474 eye picture.
-    playerGazeUniform.value.set(_gazePlayer.x * 90 / 1336, _gazePlayer.y * 30 / 474);
-  }
-
   // ===================== FEMALE NPC MOVEMENT + IDLE =====================
   // A punched NPC waits here a very short time, then starts her ragdoll.
   // This runs even when another NPC is already down.

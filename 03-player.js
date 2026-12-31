@@ -590,57 +590,32 @@ for (const side of [-1, 1]) {
   headGroup.add(blush);
 }
 
-// Player eyes: flat pictures from images/player. The open picture has an
-// empty eye white. The iris picture sits on top and moves to look around.
-// The blink swaps the open picture for the closed picture.
+// Player eyes: two flat pictures from images/player. The open picture has the
+// eyes and irises. The closed picture is swapped in for the blink.
 const playerEyesOpenTex = new THREE.TextureLoader().load('images/player/eyes-open.png');
 const playerEyesClosedTex = new THREE.TextureLoader().load('images/player/eyes-closed.png');
-const playerEyesIrisTex = new THREE.TextureLoader().load('images/player/eyes-iris.png');
-const playerEyesMaskTex = new THREE.TextureLoader().load('images/player/eyes-mask.png');
-for (const t of [playerEyesOpenTex, playerEyesClosedTex, playerEyesIrisTex]) {
+for (const t of [playerEyesOpenTex, playerEyesClosedTex]) {
   if ('colorSpace' in t) t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
 }
-playerEyesMaskTex.anisotropy = 4;
-// The iris moves inside the eye white. These values are in picture UV units.
-const playerGazeUniform = { value: new THREE.Vector2(0, 0) };
-const playerGazeMaskUniform = { value: playerEyesMaskTex };
 // Each picture is cut in two halves, one for each eye. The halves meet at
 // the face center, and the sizes keep the eye centers at the same x as before.
-function makePlayerFaceGroup(tex, w, h, y, lift = 0.005, order = 4, setup = null) {
+function makePlayerFaceGroup(tex, w, h, y, lift = 0.005, order = 4) {
   const grp = new THREE.Group();
   const x = w / 2;   // puts the inner edge of each half at the face center
   const left = createFaceImage(tex, w, h, -x, y, lift, 0, 0.5);
   const right = createFaceImage(tex, w, h, x, y, lift, 0.5, 1);
   left.renderOrder = order;
   right.renderOrder = order;
-  if (setup) { setup(left); setup(right); }
   grp.add(left, right);
   return grp;
 }
-// Open base (eyes-open.png): 1336 x 474. Closed base (eyes-closed.png): 1286 x 448.
+// Open eyes (eyes-open.png): 1336 x 474. Closed eyes (eyes-closed.png): 1286 x 448.
 const playerFaceDecal = makePlayerFaceGroup(playerEyesOpenTex, 0.11466, 0.08136, 0.03886);
 headGroup.add(playerFaceDecal);
 const playerFaceDecalClosed = makePlayerFaceGroup(playerEyesClosedTex, 0.11037, 0.07690, 0.04110);
 playerFaceDecalClosed.visible = false;
 headGroup.add(playerFaceDecalClosed);
-// Iris layer: the picture is shifted in the shader, and a fixed mask keeps it
-// clipped inside the eye white (behind the lids).
-function setupPlayerIris(mesh) {
-  const mat = mesh.material;
-  mat.onBeforeCompile = (shader) => {
-    shader.uniforms.uGazeShift = playerGazeUniform;
-    shader.uniforms.uEyeMask = playerGazeMaskUniform;
-    shader.fragmentShader = 'uniform vec2 uGazeShift;\nuniform sampler2D uEyeMask;\n' + shader.fragmentShader;
-    shader.fragmentShader = shader.fragmentShader.replace(
-      'vec4 sampledDiffuseColor = texture2D( map, vUv );',
-      'vec4 sampledDiffuseColor = texture2D( map, vUv - uGazeShift );\n\tsampledDiffuseColor.a *= texture2D( uEyeMask, vUv ).r;'
-    );
-  };
-  mat.customProgramCacheKey = () => 'playerIrisGaze';
-}
-const playerIrisDecal = makePlayerFaceGroup(playerEyesIrisTex, 0.11466, 0.08136, 0.03886, 0.0062, 5, setupPlayerIris);
-headGroup.add(playerIrisDecal);
 
 // Separate brows stay hidden because the eye pictures already have brows.
 const playerBrowL = createFlatBrow('male', '#2b180c', -1);
