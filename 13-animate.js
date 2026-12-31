@@ -248,7 +248,7 @@ const _lookStNpc3 = { head: null, timer: 0 };
 const _gazeNpc1 = { x: 0, y: 0, tx: 0, ty: 0, timer: 1.4 };
 const _gazeNpc2 = { x: 0, y: 0, tx: 0, ty: 0, timer: 2.2 };
 const _gazeNpc3 = { x: 0, y: 0, tx: 0, ty: 0, timer: 3.0 };
-const _gazePlayer = { x: 0, y: 0, tx: 0, ty: 0, timer: 1.8 };
+const _gazePlayer = { x: 0, y: 0, tx: 0, ty: 0, timer: 1.8, testT: 0 };
 function updateEyeGaze(eyes, st, lookX, lookY, lookW, dt) {
   st.timer -= dt;
   if (st.timer <= 0) {
@@ -1215,11 +1215,20 @@ function animate() {
     }
   }
   if (typeof playerGazeUniform !== 'undefined') {
+    _gazePlayer.testT += dt;
     const pGazeBound = (typeof pGazeW === 'number') ? pGazeW : 0;
     const pGazeLookW = THREE.MathUtils.clamp(pGazeBound, 0, 1) * 0.85;
     const pGazeIdleW = 1 - pGazeLookW;
-    const pWantX = THREE.MathUtils.clamp(pEyeAimX * pGazeLookW + _gazePlayer.tx * pGazeIdleW, -1, 1);
-    const pWantY = THREE.MathUtils.clamp(pEyeAimY * pGazeLookW + _gazePlayer.ty * pGazeIdleW, -1, 1);
+    let pWantX;
+    let pWantY;
+    if (pStride < 0.2) {
+      // Test loop: while the player stands idle, move the pupils left and right.
+      pWantX = Math.sin(_gazePlayer.testT * 2.4) * 0.98;
+      pWantY = 0;
+    } else {
+      pWantX = THREE.MathUtils.clamp(pEyeAimX * pGazeLookW + _gazePlayer.tx * pGazeIdleW, -1, 1);
+      pWantY = THREE.MathUtils.clamp(pEyeAimY * pGazeLookW + _gazePlayer.ty * pGazeIdleW, -1, 1);
+    }
     const pGazeK = 1 - Math.exp(-dt * 14);
     _gazePlayer.x += (pWantX - _gazePlayer.x) * pGazeK;
     _gazePlayer.y += (pWantY - _gazePlayer.y) * pGazeK;
