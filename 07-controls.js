@@ -521,13 +521,29 @@ const camLook = new THREE.Vector3(0, camFocusY, 0);
 const camLookTarget = new THREE.Vector3();
 
 function placeCamera() {
+  const firstPerson = (zoomFactor <= MIN_ZOOM + 0.001);
+  if (typeof headGroup !== 'undefined') headGroup.visible = !firstPerson;
   // When fully zoomed in, switch to first-person view of the player.
-  if (zoomFactor <= MIN_ZOOM + 0.001) {
+  if (firstPerson) {
+    const cp = Math.cos(camPitch);
+    const sp = Math.sin(camPitch);
+    const fwdX = Math.sin(camYaw) * cp;
+    const fwdY = sp;
+    const fwdZ = Math.cos(camYaw) * cp;
     const headY = player.position.y + 1.62;
-    camera.position.set(player.position.x, headY, player.position.z);
-    const fwdX = Math.sin(player.rotation.y);
-    const fwdZ = Math.cos(player.rotation.y);
-    camera.lookAt(player.position.x + fwdX * 5, headY, player.position.z + fwdZ * 5);
+    // Sit a little in front of the face so the head is not seen.
+    camera.position.set(
+      player.position.x + fwdX * 0.22,
+      headY + fwdY * 0.22,
+      player.position.z + fwdZ * 0.22
+    );
+    camera.lookAt(
+      player.position.x + fwdX * 5,
+      headY + fwdY * 5,
+      player.position.z + fwdZ * 5
+    );
+    // Face the way the camera looks while in first person.
+    player.rotation.y = camYaw;
     return;
   }
   const cp = Math.cos(camPitch);
