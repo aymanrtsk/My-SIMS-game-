@@ -752,6 +752,13 @@ function animate() {
     pGazeW = pLookW;
 
     pLookHead.localToWorld(_lookTarget.set(0, 0.018, 0.160));
+    // Direction to the character from the player's body facing, before the
+    // chest and head turn. The eyes use this so they move to the side to keep
+    // looking at a character while the head turns as far as it can.
+    const wdx = _lookTarget.x - player.position.x;
+    const wdz = _lookTarget.z - player.position.z;
+    const bodyYawToTarget = Math.atan2(wdx, wdz) - player.rotation.y;
+    const yawFromBody = Math.atan2(Math.sin(bodyYawToTarget), Math.cos(bodyYawToTarget));
     chest.updateWorldMatrix(true, false);
     chest.worldToLocal(_lookLocal.copy(_lookTarget));
 
@@ -764,9 +771,10 @@ function animate() {
 
     const clampedYaw = THREE.MathUtils.clamp(yawToFace, -0.88, 0.88);
     const clampedPitch = THREE.MathUtils.clamp(pitchToFace, -0.45, 0.45);
-    // Eyes look toward the character direction, not only the leftover head turn.
-    pEyeAimX = THREE.MathUtils.clamp(yawToFace * 1.35, -1, 1);
-    pEyeAimY = THREE.MathUtils.clamp(-pitchToFace * 1.35, -1, 1);
+    // Eyes look toward the character from the body, so the pupils go to the
+    // side for characters beside the player and stay full for near ones.
+    pEyeAimX = THREE.MathUtils.clamp(yawFromBody * 2.0, -1, 1);
+    pEyeAimY = THREE.MathUtils.clamp(-pitchToFace * 1.6, -1, 1);
 
     pTargetYaw = THREE.MathUtils.lerp(idlePYaw, clampedYaw, pLookW);
     pTargetPitch = THREE.MathUtils.lerp(idlePPitch, clampedPitch, pLookW);
