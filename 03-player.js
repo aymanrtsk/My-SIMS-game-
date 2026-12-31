@@ -598,12 +598,11 @@ for (const t of [playerEyesOpenTex, playerEyesClosedTex]) {
   if ('colorSpace' in t) t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
 }
-// Each picture is cut in two halves, one for each eye, so the eyes can be
-// placed closer together. The sizes below keep the approved v154 look:
-// same eye size, spacing and brow height as before.
+// Each picture is cut in two halves, one for each eye. The halves meet at
+// the face center, and the sizes keep the eye centers at the same x as before.
 function makePlayerFaceGroup(tex, w, h, y) {
   const grp = new THREE.Group();
-  const x = 0.04736;   // puts the eye centers at the same x as before
+  const x = w / 2;   // puts the inner edge of each half at the face center
   const left = createFaceImage(tex, w, h, -x, y, 0.005, 0, 0.5);
   const right = createFaceImage(tex, w, h, x, y, 0.005, 0.5, 1);
   left.renderOrder = 4;
@@ -611,10 +610,10 @@ function makePlayerFaceGroup(tex, w, h, y) {
   grp.add(left, right);
   return grp;
 }
-// Open picture: 1007 x 336. Closed picture: 1006 x 323.
-const playerFaceDecal = makePlayerFaceGroup(playerEyesOpenTex, 0.13531, 0.09030, 0.04114);
+// Open picture (1798725265440.png): 1336 x 474. Closed picture (1798725268310.png): 1286 x 448.
+const playerFaceDecal = makePlayerFaceGroup(playerEyesOpenTex, 0.11466, 0.08136, 0.03886);
 headGroup.add(playerFaceDecal);
-const playerFaceDecalClosed = makePlayerFaceGroup(playerEyesClosedTex, 0.13531, 0.08681, 0.04288);
+const playerFaceDecalClosed = makePlayerFaceGroup(playerEyesClosedTex, 0.11037, 0.07690, 0.04110);
 playerFaceDecalClosed.visible = false;
 headGroup.add(playerFaceDecalClosed);
 
