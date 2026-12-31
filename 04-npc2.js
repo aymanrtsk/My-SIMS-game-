@@ -476,7 +476,7 @@ const LUNA_MOUTH_H = LUNA_MOUTH_W * 620 / 1336;
 const LUNA_MOUTH_Y = -0.0480 * LUNA_FACE;
 const lunaMouthMeshes = [];
 for (let i = 0; i < lunaMouthTex.length; i++) {
-  const m = createFaceImage(lunaMouthTex[i], LUNA_MOUTH_W, LUNA_MOUTH_H, 0, LUNA_MOUTH_Y, 0.0058, 0, 1, LUNA_HR, true);
+  const m = createFaceImage(lunaMouthTex[i], LUNA_MOUTH_W, LUNA_MOUTH_H, 0, LUNA_MOUTH_Y, 0.0058, 0, 1, LUNA_HR);
   m.renderOrder = 5;
   m.visible = (i === 0);
   npc2HeadGroup.add(m);

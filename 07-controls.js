@@ -521,6 +521,15 @@ const camLook = new THREE.Vector3(0, camFocusY, 0);
 const camLookTarget = new THREE.Vector3();
 
 function placeCamera() {
+  // When fully zoomed in, switch to first-person view of the player.
+  if (zoomFactor <= MIN_ZOOM + 0.001) {
+    const headY = player.position.y + 1.62;
+    camera.position.set(player.position.x, headY, player.position.z);
+    const fwdX = Math.sin(player.rotation.y);
+    const fwdZ = Math.cos(player.rotation.y);
+    camera.lookAt(player.position.x + fwdX * 5, headY, player.position.z + fwdZ * 5);
+    return;
+  }
   const cp = Math.cos(camPitch);
   const sp = Math.sin(camPitch);
   camera.position.set(
