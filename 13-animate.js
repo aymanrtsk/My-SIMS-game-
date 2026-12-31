@@ -2886,8 +2886,8 @@ function animate() {
           if (typeof npcMouth !== 'undefined') sdClosed = npcMouth;
           if (typeof npcMouthOpen !== 'undefined') sdOpen = npcMouthOpen;
         } else if (activeNpc === 2) {
-          if (typeof npc2Mouth !== 'undefined') sdClosed = npc2Mouth;
-          if (typeof npc2MouthOpen !== 'undefined') sdOpen = npc2MouthOpen;
+          if (typeof lunaMouthMeshes !== 'undefined' && lunaMouthMeshes.length > 0) sdClosed = lunaMouthMeshes[0];
+          if (typeof lunaMouthMeshes !== 'undefined' && lunaMouthMeshes.length > 3) sdOpen = lunaMouthMeshes[3];
         } else if (activeNpc === 3) {
           if (typeof npc3Mouth !== 'undefined') sdClosed = npc3Mouth;
           if (typeof npc3MouthOpen !== 'undefined') sdOpen = npc3MouthOpen;

@@ -369,7 +369,7 @@ function updatePlayerHipPart(dt) {
   let _hpMouthObj = null;
   if (typeof activeNpc !== 'undefined') {
     if (activeNpc === 1 && typeof npcMouthGroup !== 'undefined') _hpMouthObj = npcMouthGroup;
-    else if (activeNpc === 2 && typeof npc2MouthGroup !== 'undefined') _hpMouthObj = npc2MouthGroup;
+    else if (activeNpc === 2 && typeof npc2HeadGroup !== 'undefined') _hpMouthObj = npc2HeadGroup;
     else if (activeNpc === 3 && typeof npc3MouthGroup !== 'undefined') _hpMouthObj = npc3MouthGroup;
   }
   if (typeof syncDanceBlend !== 'undefined' && syncDanceBlend > 0.001 && _hpMouthObj) {

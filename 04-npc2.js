@@ -446,8 +446,10 @@ for (const t of [lunaEyesOpenTex, lunaEyesClosedTex]) {
 }
 // Luna's head is bigger than the player's, so scale the decal to match.
 const LUNA_FACE = 0.27 / 0.22;
+// Face curvature radius, matching the player's ratio (0.18 / 0.22).
+const LUNA_HR = 0.18 * (0.27 / 0.22);
 function makeLunaFaceGroup(tex, w, h, y, lift, order, gap) {
-  return makePlayerFaceGroup(tex, w * LUNA_FACE, h * LUNA_FACE, y * LUNA_FACE, lift, order, gap * LUNA_FACE, 0.27);
+  return makePlayerFaceGroup(tex, w * LUNA_FACE, h * LUNA_FACE, y * LUNA_FACE, lift, order, gap * LUNA_FACE, LUNA_HR);
 }
 const lunaFaceDecal = makeLunaFaceGroup(lunaEyesOpenTex, 0.12613, 0.08950, 0.03886, 0.005, 4, 0.004);
 npc2HeadGroup.add(lunaFaceDecal);
@@ -471,7 +473,7 @@ const LUNA_MOUTH_H = LUNA_MOUTH_W * 620 / 1336;
 const LUNA_MOUTH_Y = -0.0580 * LUNA_FACE;
 const lunaMouthMeshes = [];
 for (let i = 0; i < lunaMouthTex.length; i++) {
-  const m = createFaceImage(lunaMouthTex[i], LUNA_MOUTH_W, LUNA_MOUTH_H, 0, LUNA_MOUTH_Y, 0.0058, 0, 1, 0.27);
+  const m = createFaceImage(lunaMouthTex[i], LUNA_MOUTH_W, LUNA_MOUTH_H, 0, LUNA_MOUTH_Y, 0.0058, 0, 1, LUNA_HR);
   m.renderOrder = 5;
   m.visible = (i === 0);
   npc2HeadGroup.add(m);
@@ -541,19 +543,7 @@ const npc2NoseUnder = addMesh(npc2HeadGroup, new THREE.SphereGeometry(0.0095, 12
 npc2NoseUnder.position.set(0, -0.022, 0.168);
 npc2NoseUnder.scale.set(0.92, 0.40, 0.68);
 
-const npc2MouthGroup = new THREE.Group();
-npc2HeadGroup.add(npc2MouthGroup);
-
-const npc2Mouth = createFlatMouth('female', 0.088, 0.044, -0.056, false);
-npc2MouthGroup.add(npc2Mouth);
-
-const npc2MouthOpen = createFlatMouth('female', 0.088, 0.044, -0.056, true);
-npc2MouthOpen.visible = false;
-npc2MouthGroup.add(npc2MouthOpen);
-// The flat mouth is hidden because the picture mouths are used instead.
-npc2Mouth.visible = false;
-npc2MouthOpen.visible = false;
-npc2MouthGroup.visible = false;
+// The old flat mouth is removed; the picture mouths above are used instead.
 
 const npc2HairMesh = addMesh(npc2HeadGroup, createFemaleHairGeo2(), npc2HairMat);
 npc2HairMesh.receiveShadow = false;
