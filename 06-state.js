@@ -125,6 +125,7 @@ function activeNpcVelZero() {
 }
 
 function activeNpcTalk() {
+  if (typeof startPlayerTalk === 'function') startPlayerTalk();
   const id = (typeof activeNpc !== 'undefined') ? activeNpc : 1;
   if (id === 3) { if (typeof npc3TalkAnim !== 'undefined') npc3TalkAnim = 1.0; }
   else if (id === 2) { if (typeof npc2TalkAnim !== 'undefined') npc2TalkAnim = 1.0; }

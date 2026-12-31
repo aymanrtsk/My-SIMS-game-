@@ -388,6 +388,7 @@ if (talkBtn) {
   talkBtn.addEventListener('pointerdown', stopUIEvent);
   talkBtn.addEventListener('click', (e) => {
     e.stopPropagation();
+    if (typeof startPlayerTalk === 'function') startPlayerTalk();
     if (activeNpc === 3) {
       const miaLines = [
         "Um... hi. I'm Mia.",

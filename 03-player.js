@@ -633,10 +633,54 @@ const noseUnder = addMesh(headGroup, new THREE.SphereGeometry(0.0105, 12, 8), no
 noseUnder.position.set(0, -0.023, 0.168);
 noseUnder.scale.set(0.95, 0.42, 0.70);
 
-// Mouth: a flat picture laid on the face like a sticker.
-const PLAYER_MOUTH_Y = -0.056;
-const playerMouth = createFlatMouth('male', 0.088, 0.044, PLAYER_MOUTH_Y, false);
-headGroup.add(playerMouth);
+// Mouth: flat pictures from images/player laid on the face like a sticker.
+// Picture 1 is the neutral face. Pictures 2, 3 and 4 are open mouths that
+// cycle while the player talks.
+const playerMouthTex = [
+  new THREE.TextureLoader().load('images/player/mouth-1-neutral.png'),
+  new THREE.TextureLoader().load('images/player/mouth-2-open.png'),
+  new THREE.TextureLoader().load('images/player/mouth-3-open-wide.png'),
+  new THREE.TextureLoader().load('images/player/mouth-4-wide.png')
+];
+for (const t of playerMouthTex) {
+  if ('colorSpace' in t) t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+}
+const PLAYER_MOUTH_W = 0.200;
+const PLAYER_MOUTH_H = PLAYER_MOUTH_W * 620 / 1336;
+const PLAYER_MOUTH_Y = -0.0450;
+const playerMouthMeshes = [];
+for (let i = 0; i < playerMouthTex.length; i++) {
+  const m = createFaceImage(playerMouthTex[i], PLAYER_MOUTH_W, PLAYER_MOUTH_H, 0, PLAYER_MOUTH_Y, 0.0058);
+  m.renderOrder = 5;
+  m.visible = (i === 0);
+  headGroup.add(m);
+  playerMouthMeshes.push(m);
+}
+let playerTalkAnim = 0;
+let playerTalkClock = 0;
+let playerMouthShown = 0;
+function startPlayerTalk() {
+  playerTalkAnim = 1.0;
+  playerTalkClock = 0;
+}
+window.startPlayerTalk = startPlayerTalk;
+function updatePlayerMouth(dt) {
+  if (playerTalkAnim > 0) playerTalkAnim = Math.max(0, playerTalkAnim - dt * 1.6);
+  let idx = 0;
+  if (playerTalkAnim > 0) {
+    playerTalkClock += dt;
+    const seq = [1, 2, 3, 2];
+    idx = seq[Math.floor(playerTalkClock / 0.085) % seq.length];
+  }
+  if (idx !== playerMouthShown) {
+    playerMouthShown = idx;
+    for (let i = 0; i < playerMouthMeshes.length; i++) {
+      playerMouthMeshes[i].visible = (i === idx);
+    }
+  }
+}
+window.updatePlayerMouth = updatePlayerMouth;
 
 function buildEar(side) {
   const earGroup = new THREE.Group();

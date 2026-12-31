@@ -1184,6 +1184,8 @@ function animate() {
     playerFaceDecal.visible = !playerBlinkClosed;
     playerFaceDecalClosed.visible = playerBlinkClosed;
   }
+  // ---- Player mouth: neutral picture, or the open mouth cycle while talking ----
+  if (typeof updatePlayerMouth === 'function') updatePlayerMouth(dt);
   // ===================== FEMALE NPC MOVEMENT + IDLE =====================
   // A punched NPC waits here a very short time, then starts her ragdoll.
   // This runs even when another NPC is already down.
