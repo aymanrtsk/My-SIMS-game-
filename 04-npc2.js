@@ -464,7 +464,8 @@ const lunaMouthTex = [
   new THREE.TextureLoader().load('images/luna/mouth-1-neutral.png'),
   new THREE.TextureLoader().load('images/luna/mouth-2-open.png'),
   new THREE.TextureLoader().load('images/luna/mouth-3-open-wide.png'),
-  new THREE.TextureLoader().load('images/luna/mouth-4-wide.png')
+  new THREE.TextureLoader().load('images/luna/mouth-4-wide.png'),
+  new THREE.TextureLoader().load('images/luna/mouth-5-o.png')
 ];
 for (const t of lunaMouthTex) {
   if ('colorSpace' in t) t.colorSpace = THREE.SRGBColorSpace;
@@ -498,7 +499,7 @@ function updateLunaMouth(dt) {
   let idx = 0;
   if (anim > 0) {
     lunaTalkClock += dt;
-    const seq = [1, 2, 3, 2];
+    const seq = [1, 2, 4, 3, 2];
     idx = seq[Math.floor(lunaTalkClock / 0.085) % seq.length];
   } else {
     lunaTalkClock = 0;

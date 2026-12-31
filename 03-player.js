@@ -641,7 +641,8 @@ const playerMouthTex = [
   new THREE.TextureLoader().load('images/player/mouth-1-neutral.png'),
   new THREE.TextureLoader().load('images/player/mouth-2-open.png'),
   new THREE.TextureLoader().load('images/player/mouth-3-open-wide.png'),
-  new THREE.TextureLoader().load('images/player/mouth-4-wide.png')
+  new THREE.TextureLoader().load('images/player/mouth-4-wide.png'),
+  new THREE.TextureLoader().load('images/player/mouth-5-o.png')
 ];
 for (const t of playerMouthTex) {
   if ('colorSpace' in t) t.colorSpace = THREE.SRGBColorSpace;
@@ -671,7 +672,7 @@ function updatePlayerMouth(dt) {
   let idx = 0;
   if (playerTalkAnim > 0) {
     playerTalkClock += dt;
-    const seq = [1, 2, 3, 2];
+    const seq = [1, 2, 4, 3, 2];
     idx = seq[Math.floor(playerTalkClock / 0.085) % seq.length];
   }
   if (idx !== playerMouthShown) {
