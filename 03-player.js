@@ -611,9 +611,9 @@ function makePlayerFaceGroup(tex, w, h, y, lift = 0.005, order = 4) {
   return grp;
 }
 // Open and closed eyes are both 1336 x 474, so they line up in the same place.
-const playerFaceDecal = makePlayerFaceGroup(playerEyesOpenTex, 0.11466, 0.08136, 0.03886);
+const playerFaceDecal = makePlayerFaceGroup(playerEyesOpenTex, 0.12613, 0.08950, 0.03886);
 headGroup.add(playerFaceDecal);
-const playerFaceDecalClosed = makePlayerFaceGroup(playerEyesClosedTex, 0.11466, 0.08136, 0.03886);
+const playerFaceDecalClosed = makePlayerFaceGroup(playerEyesClosedTex, 0.12613, 0.08950, 0.03886);
 playerFaceDecalClosed.visible = false;
 headGroup.add(playerFaceDecalClosed);
 
@@ -648,7 +648,7 @@ for (const t of playerMouthTex) {
 }
 const PLAYER_MOUTH_W = 0.200;
 const PLAYER_MOUTH_H = PLAYER_MOUTH_W * 620 / 1336;
-const PLAYER_MOUTH_Y = -0.0450;
+const PLAYER_MOUTH_Y = -0.0520;
 const playerMouthMeshes = [];
 for (let i = 0; i < playerMouthTex.length; i++) {
   const m = createFaceImage(playerMouthTex[i], PLAYER_MOUTH_W, PLAYER_MOUTH_H, 0, PLAYER_MOUTH_Y, 0.0058);
