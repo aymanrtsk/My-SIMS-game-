@@ -12,12 +12,17 @@ const customItemRow = document.getElementById('customItemRow');
 const customItems = document.getElementById('customItems');
 const customColorRow = document.getElementById('customColorRow');
 const customColors = document.getElementById('customColors');
+const customItemLabel = document.getElementById('customItemLabel');
+const customColorLabel = document.getElementById('customColorLabel');
 const customEmpty = document.getElementById('customEmpty');
 const customRemoveBtn = document.getElementById('customRemoveBtn');
 
-// Clothes list and colors for each part. Head has no items yet.
+// Eye color choices for the Head part.
+const EYE_COLORS = ['#8f8f8f', '#3d7d68', '#3d78c8', '#6b4322', '#8b5e3c', '#7a4bd0', '#c0392b', '#d9a91a', '#e8e8e8'];
+
+// Clothes list and colors for each part. Head has the eye styles.
 const CUSTOM_PARTS = [
-  { id: 'head', label: 'Head', items: [], colors: [] },
+  { id: 'head', label: 'Head', items: EYE_STYLES.map((s) => s.label), colors: EYE_COLORS },
   {
     id: 'jacket', label: 'Jacket',
     items: ['Soft Jacket'],
@@ -51,8 +56,9 @@ const PLAYER_CUSTOM = {
   active: false,
   target: 'player',
   part: 'top',
+  eyes: 'half',
   items: { jacket: 0, top: 0, bottom: 0, shoes: 0 },
-  colors: { jacket: '#323640', top: '#3f6fb5', bottom: '#2e3a52', shoes: '#1d2028' },
+  colors: { head: '#8f8f8f', jacket: '#323640', top: '#3f6fb5', bottom: '#2e3a52', shoes: '#1d2028' },
   removed: { head: false, jacket: false, top: false, bottom: false, shoes: false }
 };
 
@@ -64,20 +70,23 @@ function hexOf(mat) {
 const NPC_CUSTOM = {
   chloe: {
     part: 'top',
+    eyes: 'half',
     items: { jacket: 0, top: 0, bottom: 0, shoes: 0 },
-    colors: { jacket: '#323640', top: hexOf(npcTopMat), bottom: hexOf(npcTightsMat), shoes: hexOf(npcShoeMat) },
+    colors: { head: '#3d7d68', jacket: '#323640', top: hexOf(npcTopMat), bottom: hexOf(npcTightsMat), shoes: hexOf(npcShoeMat) },
     removed: { head: false, jacket: true, top: false, bottom: false, shoes: false }
   },
   luna: {
     part: 'top',
+    eyes: 'half',
     items: { jacket: 0, top: 0, bottom: 0, shoes: 0 },
-    colors: { jacket: '#323640', top: hexOf(npc2TopMat), bottom: hexOf(npc2TightsMat), shoes: hexOf(npc2ShoeMat) },
+    colors: { head: '#3d7d68', jacket: '#323640', top: hexOf(npc2TopMat), bottom: hexOf(npc2TightsMat), shoes: hexOf(npc2ShoeMat) },
     removed: { head: false, jacket: true, top: false, bottom: false, shoes: false }
   },
   mia: {
     part: 'top',
+    eyes: 'half',
     items: { jacket: 0, top: 0, bottom: 0, shoes: 0 },
-    colors: { jacket: '#323640', top: hexOf(npc3TopMat), bottom: hexOf(npc3TightsMat), shoes: hexOf(npc3ShoeMat) },
+    colors: { head: '#3d78c8', jacket: '#323640', top: hexOf(npc3TopMat), bottom: hexOf(npc3TightsMat), shoes: hexOf(npc3ShoeMat) },
     removed: { head: false, jacket: true, top: false, bottom: false, shoes: false }
   }
 };
@@ -196,9 +205,28 @@ function applyNpcCustom(id) {
   }
 }
 
+// Changes the eye style and eye color of one character.
+function applyEyesFor(targetId) {
+  let st = null, eyes = null, brows = null;
+  if (targetId === 'player') { st = PLAYER_CUSTOM; eyes = [eyeL, eyeR]; brows = [playerBrowL, playerBrowR]; }
+  else if (targetId === 'chloe') { st = NPC_CUSTOM.chloe; eyes = [npcEyeL, npcEyeR]; brows = [npcBrowL, npcBrowR]; }
+  else if (targetId === 'luna') { st = NPC_CUSTOM.luna; eyes = [npc2EyeL, npc2EyeR]; brows = [npc2BrowL, npc2BrowR]; }
+  else if (targetId === 'mia') { st = NPC_CUSTOM.mia; eyes = [npc3EyeL, npc3EyeR]; brows = [npc3BrowL, npc3BrowR]; }
+  if (!st || !eyes) return;
+  const color = st.colors.head || '#8f8f8f';
+  const ring = darkenHex(color, 0.72);
+  for (const eye of eyes) applyEyeStyle(eye, st.eyes, color, ring);
+  if (brows) {
+    // The Half-lid eye picture already has a thin brow arc.
+    const showBrows = !(getEyeStyle(st.eyes).brow);
+    for (const b of brows) if (b) b.visible = showBrows;
+  }
+}
+
 function applyCurrentCustom() {
   if (PLAYER_CUSTOM.target === 'player') applyPlayerCustom();
   else applyNpcCustom(PLAYER_CUSTOM.target);
+  applyEyesFor(PLAYER_CUSTOM.target);
 }
 
 function stopCustomEvent(e) {
@@ -268,23 +296,30 @@ function renderCustomUI() {
 
   if (customItemRow) customItemRow.style.display = hasItems ? '' : 'none';
   if (customColorRow) customColorRow.style.display = hasItems ? '' : 'none';
-  if (customRemoveBtn) customRemoveBtn.style.display = hasItems ? '' : 'none';
+  if (customRemoveBtn) customRemoveBtn.style.display = (hasItems && id !== 'head') ? '' : 'none';
   if (customEmpty) customEmpty.style.display = hasItems ? 'none' : '';
+  if (customItemLabel) customItemLabel.textContent = id === 'head' ? 'Eyes' : 'Clothes';
+  if (customColorLabel) customColorLabel.textContent = 'Color';
 
   if (!hasItems) return;
 
-  // Clothes list for this part
+  // Clothes list for this part, or eye styles for the Head part
   if (customItems) {
     customItems.innerHTML = '';
     def.items.forEach((name, i) => {
       const b = document.createElement('button');
       b.className = 'custom-item';
       b.textContent = name;
-      if (st.items[id] === i) b.classList.add('sel');
+      if (id === 'head' ? st.eyes === EYE_STYLES[i].id : st.items[id] === i) b.classList.add('sel');
       b.addEventListener('pointerdown', stopCustomEvent);
       b.addEventListener('click', (e) => {
         e.stopPropagation();
-        st.items[id] = i;
+        if (id === 'head') {
+          st.eyes = EYE_STYLES[i].id;
+          applyCurrentCustom();
+        } else {
+          st.items[id] = i;
+        }
         renderCustomUI();
       });
       customItems.appendChild(b);
@@ -423,5 +458,9 @@ applyPlayerCustom();
 applyNpcCustom('chloe');
 applyNpcCustom('luna');
 applyNpcCustom('mia');
+applyEyesFor('player');
+applyEyesFor('chloe');
+applyEyesFor('luna');
+applyEyesFor('mia');
 window.PlayerCustomize = PLAYER_CUSTOM;
 window.NpcCustomize = NPC_CUSTOM;

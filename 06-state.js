@@ -130,3 +130,9 @@ function activeNpcTalk() {
   else if (id === 2) { if (typeof npc2TalkAnim !== 'undefined') npc2TalkAnim = 1.0; }
   else npcTalkAnim = 1.0;
 }
+
+// True while the player is talking with this NPC (panel open).
+function npcInteracting(id) {
+  return (typeof npcPanelOpen !== 'undefined' && npcPanelOpen) &&
+         (typeof activeNpc !== 'undefined' && activeNpc === id);
+}

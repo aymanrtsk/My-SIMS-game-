@@ -590,74 +590,19 @@ for (const side of [-1, 1]) {
   headGroup.add(blush);
 }
 
-function buildEye(side) {
-  const eyeGroup = new THREE.Group();
-  eyeGroup.position.set(side * 0.060, 0.016, 0.146);
-  eyeGroup.rotation.y = -side * 0.12;
-  headGroup.add(eyeGroup);
-  eyeGroup.scale.setScalar(1.25);
+// Eyes: flat pictures laid on the face like stickers. The style can change in Style.
+const eyeL = createFlatEye('half', '#8f8f8f', '#161616', -1);
+const eyeR = createFlatEye('half', '#8f8f8f', '#161616',  1);
+headGroup.add(eyeL.eyeGroup);
+headGroup.add(eyeR.eyeGroup);
 
-  const eyeball = new THREE.Group();
-  eyeGroup.add(eyeball);
-
-  const sclera = addMesh(eyeball, new THREE.SphereGeometry(0.029, 22, 16), scleraMat, false);
-  sclera.scale.set(0.94, 1.06, 0.56);
-
-  const irisRing = addMesh(eyeball, new THREE.SphereGeometry(0.0178, 18, 12), irisRingMat, false);
-  irisRing.position.set(0, 0, 0.0140);
-  irisRing.scale.set(1.0, 1.04, 0.28);
-
-  const iris = addMesh(eyeball, new THREE.SphereGeometry(0.0154, 18, 12), irisMat, false);
-  iris.position.set(0, 0, 0.0152);
-  iris.scale.set(1.0, 1.04, 0.28);
-
-  const pupil = addMesh(eyeball, new THREE.SphereGeometry(0.0088, 14, 10), pupilMat, false);
-  pupil.position.set(0, 0, 0.0168);
-  pupil.scale.set(1.0, 1.04, 0.26);
-
-  const glint1 = new THREE.Mesh(new THREE.SphereGeometry(0.0042, 8, 6), glintMat);
-  glint1.position.set(-0.0058, 0.0075, 0.0186);
-  eyeball.add(glint1);
-
-  const glint2 = new THREE.Mesh(new THREE.SphereGeometry(0.0022, 8, 6), glintMat);
-  glint2.position.set(0.0062, -0.005, 0.0182);
-  eyeball.add(glint2);
-
-  const lashPts = [
-    new THREE.Vector3(side * -0.029,  0.010, 0.011),
-    new THREE.Vector3(side * -0.015,  0.025, 0.019),
-    new THREE.Vector3( 0.000,         0.029, 0.022),
-    new THREE.Vector3(side *  0.016,  0.025, 0.018),
-    new THREE.Vector3(side *  0.030,  0.011, 0.009)
-  ];
-  const lash = new THREE.Mesh(
-    new THREE.TubeGeometry(new THREE.CatmullRomCurve3(lashPts), 14, 0.0030, 6, false),
-    browMat
-  );
-  eyeGroup.add(lash);
-
-  return { eyeGroup, eyeball, lash, glint1, glint2, baseLashY: lash.position.y };
-}
-
-const eyeL = buildEye(-1);
-const eyeR = buildEye( 1);
-
-function buildEyebrow(side) {
-  const pts = [
-    new THREE.Vector3(side * 0.026, 0.068, 0.163),
-    new THREE.Vector3(side * 0.050, 0.074, 0.164),
-    new THREE.Vector3(side * 0.076, 0.070, 0.154),
-    new THREE.Vector3(side * 0.096, 0.060, 0.138)
-  ];
-  const curve = new THREE.CatmullRomCurve3(pts);
-  const geo = new THREE.TubeGeometry(curve, 14, 0.0046, 6, false);
-  const brow = new THREE.Mesh(geo, browMat);
-  brow.scale.set(1.15, 0.82, 0.75);
-  brow.castShadow = false;
-  headGroup.add(brow);
-}
-buildEyebrow(-1);
-buildEyebrow( 1);
+// The thin brow arc is part of the Half-lid eye picture. Separate brows show for other styles.
+const playerBrowL = createFlatBrow('male', '#2b180c', -1);
+const playerBrowR = createFlatBrow('male', '#2b180c',  1);
+playerBrowL.visible = false;
+playerBrowR.visible = false;
+headGroup.add(playerBrowL);
+headGroup.add(playerBrowR);
 
 const nose = addMesh(headGroup, new THREE.SphereGeometry(0.0155, 16, 12), skinMat, false);
 nose.position.set(0, -0.014, 0.172);
@@ -667,31 +612,10 @@ const noseUnder = addMesh(headGroup, new THREE.SphereGeometry(0.0105, 12, 8), no
 noseUnder.position.set(0, -0.023, 0.168);
 noseUnder.scale.set(0.95, 0.42, 0.70);
 
-const mouthGroup = new THREE.Group();
-mouthGroup.position.set(0, -0.056, 0.165);
-headGroup.add(mouthGroup);
-mouthGroup.scale.setScalar(1.30);
-
-const smilePts = [
-  new THREE.Vector3(-0.026,  0.004, -0.004),
-  new THREE.Vector3(-0.013, -0.004,  0.004),
-  new THREE.Vector3( 0.000, -0.006,  0.006),
-  new THREE.Vector3( 0.013, -0.004,  0.004),
-  new THREE.Vector3( 0.026,  0.004, -0.004)
-];
-const smile = new THREE.Mesh(
-  new THREE.TubeGeometry(new THREE.CatmullRomCurve3(smilePts), 16, 0.0028, 6, false),
-  mouthMat
-);
-mouthGroup.add(smile);
-
-const lowerLip = addMesh(mouthGroup, new THREE.SphereGeometry(0.011, 12, 8), lipMat, false);
-lowerLip.position.set(0, -0.0085, 0.002);
-lowerLip.scale.set(1.65, 0.50, 0.52);
-
-const upperLip = addMesh(mouthGroup, new THREE.SphereGeometry(0.008, 10, 8), lipMat, false);
-upperLip.position.set(0, 0.0005, 0.002);
-upperLip.scale.set(1.35, 0.36, 0.45);
+// Mouth: a flat picture laid on the face like a sticker.
+const PLAYER_MOUTH_Y = -0.056;
+const playerMouth = createFlatMouth('male', 0.088, 0.044, PLAYER_MOUTH_Y, false);
+headGroup.add(playerMouth);
 
 function buildEar(side) {
   const earGroup = new THREE.Group();

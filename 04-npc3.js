@@ -12,8 +12,6 @@ const npc3WaistMat     = new THREE.MeshStandardMaterial({ color: 0x352a5c, rough
 const npc3TightsMat    = new THREE.MeshStandardMaterial({ color: 0x23202c, roughness: 0.90 });
 const npc3ShoeMat      = new THREE.MeshStandardMaterial({ color: 0xf2eee6, roughness: 0.55 });
 const npc3SoleMat      = new THREE.MeshStandardMaterial({ color: 0x44b08a, roughness: 0.65 });
-const npc3LipMat       = new THREE.MeshStandardMaterial({ color: 0xc95f7a, roughness: 0.40 });
-const npc3MouthMat     = new THREE.MeshStandardMaterial({ color: 0x7d353c, roughness: 0.50 });
 const npc3BrowMat      = new THREE.MeshStandardMaterial({ color: 0x241c20, roughness: 0.72 });
 const npc3IrisMat      = new THREE.MeshStandardMaterial({ color: 0x3d78c8, roughness: 0.25 });
 const npc3IrisRingMat  = new THREE.MeshStandardMaterial({ color: 0x16273f, roughness: 0.30 });
@@ -392,74 +390,19 @@ for (const side of [-1, 1]) {
   npc3HeadGroup.add(blush);
 }
 
-function buildNpc3Eye(side) {
-  const eyeGroup = new THREE.Group();
-  eyeGroup.position.set(side * 0.060, 0.018, 0.146);
-  eyeGroup.rotation.y = -side * 0.12;
-  eyeGroup.scale.setScalar(1.25);
-  npc3HeadGroup.add(eyeGroup);
+// Eyes: flat pictures laid on the face like stickers.
+const npc3EyeL = createFlatEye('half', '#3d78c8', '#16273f', -1);
+const npc3EyeR = createFlatEye('half', '#3d78c8', '#16273f',  1);
+npc3HeadGroup.add(npc3EyeL.eyeGroup);
+npc3HeadGroup.add(npc3EyeR.eyeGroup);
 
-  const eyeball = new THREE.Group();
-  eyeGroup.add(eyeball);
-
-  const sclera = addMesh(eyeball, new THREE.SphereGeometry(0.030, 22, 16), scleraMat, false);
-  sclera.scale.set(0.95, 1.08, 0.56);
-
-  const irisRing = addMesh(eyeball, new THREE.SphereGeometry(0.0184, 18, 12), npc3IrisRingMat, false);
-  irisRing.position.set(0, 0, 0.0144);
-  irisRing.scale.set(1.0, 1.05, 0.28);
-
-  const iris = addMesh(eyeball, new THREE.SphereGeometry(0.0160, 18, 12), npc3IrisMat, false);
-  iris.position.set(0, 0, 0.0156);
-  iris.scale.set(1.0, 1.05, 0.28);
-
-  const pupil = addMesh(eyeball, new THREE.SphereGeometry(0.0090, 14, 10), pupilMat, false);
-  pupil.position.set(0, 0, 0.0172);
-  pupil.scale.set(1.0, 1.05, 0.26);
-
-  const glint1 = new THREE.Mesh(new THREE.SphereGeometry(0.0044, 8, 6), glintMat);
-  glint1.position.set(-0.0058, 0.0076, 0.0190);
-  eyeball.add(glint1);
-
-  const glint3 = new THREE.Mesh(new THREE.SphereGeometry(0.0023, 8, 6), glintMat);
-  glint3.position.set(0.0062, -0.0050, 0.0186);
-  eyeball.add(glint3);
-
-  const lashPts = [
-    new THREE.Vector3(side * -0.029,  0.010, 0.011),
-    new THREE.Vector3(side * -0.015,  0.025, 0.019),
-    new THREE.Vector3( 0.000,         0.029, 0.022),
-    new THREE.Vector3(side *  0.016,  0.025, 0.018),
-    new THREE.Vector3(side *  0.030,  0.012, 0.009)
-  ];
-  const lash = new THREE.Mesh(
-    new THREE.TubeGeometry(new THREE.CatmullRomCurve3(lashPts), 14, 0.0032, 6, false),
-    npc3BrowMat
-  );
-  eyeGroup.add(lash);
-
-  return { eyeGroup, eyeball, lash, glint1, glint3, baseLashY: lash.position.y };
-}
-
-const npc3EyeL = buildNpc3Eye(-1);
-const npc3EyeR = buildNpc3Eye( 1);
-
-function buildNpc3Eyebrow(side) {
-  const pts = [
-    new THREE.Vector3(side * 0.025, 0.066, 0.164),
-    new THREE.Vector3(side * 0.048, 0.075, 0.165),
-    new THREE.Vector3(side * 0.074, 0.072, 0.155),
-    new THREE.Vector3(side * 0.093, 0.062, 0.140)
-  ];
-  const curve = new THREE.CatmullRomCurve3(pts);
-  const geo = new THREE.TubeGeometry(curve, 14, 0.0038, 6, false);
-  const brow = new THREE.Mesh(geo, npc3BrowMat);
-  brow.scale.set(1.15, 0.78, 0.72);
-  brow.castShadow = false;
-  npc3HeadGroup.add(brow);
-}
-buildNpc3Eyebrow(-1);
-buildNpc3Eyebrow( 1);
+// Eyebrows: flat pictures laid on the face like stickers.
+const npc3BrowL = createFlatBrow('female', '#241c20', -1);
+const npc3BrowR = createFlatBrow('female', '#241c20',  1);
+npc3BrowL.visible = false;
+npc3BrowR.visible = false;
+npc3HeadGroup.add(npc3BrowL);
+npc3HeadGroup.add(npc3BrowR);
 
 const npc3Nose = addMesh(npc3HeadGroup, new THREE.SphereGeometry(0.0142, 16, 12), skinMat, false);
 npc3Nose.position.set(0, -0.014, 0.172);
@@ -470,30 +413,14 @@ npc3NoseUnder.position.set(0, -0.022, 0.168);
 npc3NoseUnder.scale.set(0.92, 0.40, 0.68);
 
 const npc3MouthGroup = new THREE.Group();
-npc3MouthGroup.position.set(0, -0.056, 0.165);
-npc3MouthGroup.scale.setScalar(1.30);
 npc3HeadGroup.add(npc3MouthGroup);
 
-const npc3SmilePts = [
-  new THREE.Vector3(-0.025,  0.004, -0.004),
-  new THREE.Vector3(-0.012, -0.004,  0.004),
-  new THREE.Vector3( 0.000, -0.006,  0.006),
-  new THREE.Vector3( 0.012, -0.004,  0.004),
-  new THREE.Vector3( 0.025,  0.004, -0.004)
-];
-const npc3Smile = new THREE.Mesh(
-  new THREE.TubeGeometry(new THREE.CatmullRomCurve3(npc3SmilePts), 16, 0.0026, 6, false),
-  npc3MouthMat
-);
-npc3MouthGroup.add(npc3Smile);
+const npc3Mouth = createFlatMouth('female', 0.088, 0.044, -0.056, false);
+npc3MouthGroup.add(npc3Mouth);
 
-const npc3LowerLip = addMesh(npc3MouthGroup, new THREE.SphereGeometry(0.0115, 12, 8), npc3LipMat, false);
-npc3LowerLip.position.set(0, -0.0085, 0.002);
-npc3LowerLip.scale.set(1.65, 0.52, 0.52);
-
-const npc3UpperLip = addMesh(npc3MouthGroup, new THREE.SphereGeometry(0.0082, 10, 8), npc3LipMat, false);
-npc3UpperLip.position.set(0, 0.0005, 0.002);
-npc3UpperLip.scale.set(1.36, 0.36, 0.45);
+const npc3MouthOpen = createFlatMouth('female', 0.088, 0.044, -0.056, true);
+npc3MouthOpen.visible = false;
+npc3MouthGroup.add(npc3MouthOpen);
 
 const npc3HairMesh = addMesh(npc3HeadGroup, createBobHairGeo3(), npc3HairMat);
 npc3HairMesh.receiveShadow = false;

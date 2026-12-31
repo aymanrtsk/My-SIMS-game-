@@ -34,6 +34,41 @@ let npc2BodyPitch = 0;
 let npc3BodyYaw = 0;
 let npc3BodyPitch = 0;
 
+// ---- Talk mouth: an NPC's lips move while she speaks ----
+const talkMouthState = {
+  1: { t: 0, ph: 0, prev: 0 },
+  2: { t: 0, ph: 0, prev: 0 },
+  3: { t: 0, ph: 0, prev: 0 }
+};
+function updateTalkMouth(id, anim, closed, opened, dt) {
+  if (!closed || !opened) return;
+  const s = talkMouthState[id];
+  // A new talk line starts when the talk animation value goes up.
+  if (anim > s.prev + 0.001) s.t = 1.45;
+  s.prev = anim;
+  if (anim <= 0 && s.t <= 0) {
+    if (opened.visible) {
+      closed.visible = true;
+      opened.visible = false;
+      opened.scale.set(1, 1, 1);
+    }
+    return;
+  }
+  s.t = Math.max(0, s.t - dt);
+  s.ph += dt;
+  const wave = Math.abs(Math.sin(s.ph * 9.5) * (0.65 + 0.35 * Math.sin(s.ph * 3.1)));
+  const fade = Math.min(1, s.t / 0.12);
+  const amt = wave * fade;
+  if (amt < 0.12) {
+    closed.visible = true;
+    opened.visible = false;
+  } else {
+    closed.visible = false;
+    opened.visible = true;
+    opened.scale.set(0.92, 0.28 + 0.62 * amt, 1);
+  }
+}
+
 let playerTurnActive = false;
 let playerTurnT = 0;
 let playerTurnDur = 0.6;
@@ -206,6 +241,35 @@ function _lookPickSwitch(fromRoot, fromX, fromZ, st, dt) {
 const _lookStNpc1 = { head: null, timer: 0 };
 const _lookStNpc2 = { head: null, timer: 0 };
 const _lookStNpc3 = { head: null, timer: 0 };
+
+// ---- Eye pupil look (flat anime eyes) ----
+// The pupils follow the head look error. With nothing to look at, the eyes
+// make small idle moves now and then.
+const _gazePlayer = { x: 0, y: 0, tx: 0, ty: 0, timer: 0.8 };
+const _gazeNpc1 = { x: 0, y: 0, tx: 0, ty: 0, timer: 1.4 };
+const _gazeNpc2 = { x: 0, y: 0, tx: 0, ty: 0, timer: 2.2 };
+const _gazeNpc3 = { x: 0, y: 0, tx: 0, ty: 0, timer: 3.0 };
+function updateEyeGaze(eyes, st, lookX, lookY, lookW, dt) {
+  st.timer -= dt;
+  if (st.timer <= 0) {
+    st.timer = 1.1 + Math.random() * 2.2;
+    if (Math.random() < 0.75) {
+      st.tx = (Math.random() - 0.5) * 1.5;
+      st.ty = (Math.random() - 0.5) * 1.1;
+    } else {
+      st.tx = 0;
+      st.ty = 0;
+    }
+  }
+  const w = THREE.MathUtils.clamp(lookW, 0, 1) * 0.85;
+  const idleW = 1 - w;
+  const wantX = THREE.MathUtils.clamp(lookX, -1, 1) * w + st.tx * idleW;
+  const wantY = THREE.MathUtils.clamp(lookY, -1, 1) * w + st.ty * idleW;
+  const k = 1 - Math.exp(-dt * 14);
+  st.x += (wantX - st.x) * k;
+  st.y += (wantY - st.y) * k;
+  for (let i = 0; i < eyes.length; i++) setFlatEyeGaze(eyes[i], st.x, st.y);
+}
 
 // ---- NPCs watch the player's part when his pants are off and he is close ----
 function _hipPartFocus(npcRoot) {
@@ -679,9 +743,11 @@ function animate() {
   let pTargetPitch = idlePPitch;
   let pBodyTargetYaw = 0;
   let pBodyTargetPitch = 0;
+  let pGazeW = 0;
 
   if (!anyHug && !handHolding && !npcInRagdoll && pLookHead && pdist < 5.2 && pdist > 0.15) {
     const pLookW = smoothstep(5.2, 2.8, pdist) * (1 - 0.35 * pStride) * (1 - 0.9 * pTurnEnv);
+    pGazeW = pLookW;
 
     pLookHead.localToWorld(_lookTarget.set(0, 0.018, 0.160));
     chest.updateWorldMatrix(true, false);
@@ -999,36 +1065,32 @@ function animate() {
     syncPrevBob = 0;
     syncPrevShift = 0;
     // Show the mouths again and close them.
-    if (typeof npcMouthGroup !== 'undefined') {
-      npcMouthGroup.visible = true;
-    }
-    if (typeof npcSmile !== 'undefined' && typeof npcLowerLip !== 'undefined') {
-      npcSmile.scale.set(1, 1, 1);
-      npcLowerLip.position.y = -0.0085;
-      npcLowerLip.scale.set(1.65, 0.52, 0.52);
-      npcUpperLip.position.y = 0.0005;
-      npcUpperLip.scale.set(1.36, 0.36, 0.45);
-    }
-    if (typeof npc2MouthGroup !== 'undefined') {
-      npc2MouthGroup.visible = true;
-    }
-    if (typeof npc2Smile !== 'undefined' && typeof npc2LowerLip !== 'undefined') {
-      npc2Smile.scale.set(1, 1, 1);
-      npc2LowerLip.position.y = -0.0085;
-      npc2LowerLip.scale.set(1.65, 0.52, 0.52);
-      npc2UpperLip.position.y = 0.0005;
-      npc2UpperLip.scale.set(1.36, 0.36, 0.45);
-    }
-    if (typeof npc3MouthGroup !== 'undefined') {
-      npc3MouthGroup.visible = true;
-    }
-    if (typeof npc3Smile !== 'undefined' && typeof npc3LowerLip !== 'undefined') {
-      npc3Smile.scale.set(1, 1, 1);
-      npc3LowerLip.position.y = -0.0085;
-      npc3LowerLip.scale.set(1.65, 0.52, 0.52);
-      npc3UpperLip.position.y = 0.0005;
-      npc3UpperLip.scale.set(1.36, 0.36, 0.45);
-    }
+    const _closeDanceMouth = (group, closed, opened) => {
+      if (group) group.visible = true;
+      if (closed) {
+        closed.visible = true;
+        closed.scale.set(1, 1, 1);
+      }
+      if (opened) {
+        opened.visible = false;
+        opened.scale.set(1, 1, 1);
+      }
+    };
+    _closeDanceMouth(
+      typeof npcMouthGroup !== 'undefined' ? npcMouthGroup : null,
+      typeof npcMouth !== 'undefined' ? npcMouth : null,
+      typeof npcMouthOpen !== 'undefined' ? npcMouthOpen : null
+    );
+    _closeDanceMouth(
+      typeof npc2MouthGroup !== 'undefined' ? npc2MouthGroup : null,
+      typeof npc2Mouth !== 'undefined' ? npc2Mouth : null,
+      typeof npc2MouthOpen !== 'undefined' ? npc2MouthOpen : null
+    );
+    _closeDanceMouth(
+      typeof npc3MouthGroup !== 'undefined' ? npc3MouthGroup : null,
+      typeof npc3Mouth !== 'undefined' ? npc3Mouth : null,
+      typeof npc3MouthOpen !== 'undefined' ? npc3MouthOpen : null
+    );
   }
 
   for (const h of hearts) {
@@ -1125,12 +1187,11 @@ function animate() {
   const eyeSY = Math.max(0.10, 1 - blink * 0.90);
   const hugEyeBlock = Math.max(hugBlend, backHugBlend);
   const finalEyeSY = Math.max(0.10, eyeSY * (1 - hugEyeBlock) + 0.11 * hugEyeBlock);
+  const pGazeX = THREE.MathUtils.clamp((pTargetYaw - playerHeadYaw) * 3.0, -1, 1);
+  const pGazeY = -THREE.MathUtils.clamp((pTargetPitch - playerHeadPitch) * 3.0, -1, 1);
+  updateEyeGaze([eyeL, eyeR], _gazePlayer, pGazeX, pGazeY, pGazeW, dt);
   for (const eye of [eyeL, eyeR]) {
-    eye.eyeball.scale.y = finalEyeSY;
-    eye.lash.position.y = eye.baseLashY - (blink * 0.012 * (1 - hugEyeBlock) + 0.010 * hugEyeBlock);
-    const gs = Math.max(0, (1 - blink * 1.5) * (1 - hugEyeBlock));
-    eye.glint1.scale.setScalar(gs);
-    eye.glint2.scale.setScalar(gs);
+    setFlatEyeClosed(eye, finalEyeSY < 0.55);
   }
 
   // ===================== FEMALE NPC MOVEMENT + IDLE =====================
@@ -1193,7 +1254,7 @@ function animate() {
 
     // ---- Natural following AI ----
     let npcTVX = 0, npcTVZ = 0;
-    if (!anyHug && !handHolding && npcFollowing) {
+    if (!anyHug && !handHolding && npcFollowing && !npcInteracting(1)) {
       npcFollowTimer -= dt;
       if (npcFollowTimer <= 0) {
         const r = Math.random();
@@ -1372,6 +1433,9 @@ function animate() {
 
     if (npcTalkAnim > 0) npcTalkAnim = Math.max(0, npcTalkAnim - dt * 1.6);
     const talkBounce = Math.sin(npcTalkAnim * Math.PI * 2) * 0.06;
+    updateTalkMouth(1, npcTalkAnim,
+      typeof npcMouth !== 'undefined' ? npcMouth : null,
+      typeof npcMouthOpen !== 'undefined' ? npcMouthOpen : null, dt);
 
     // ---- NPC base pose: foot-locked walk, longer steps, a smaller hip swing ----
     const npcStancePhase = npcWalkPhase - Math.PI * 0.6;
@@ -1487,6 +1551,13 @@ function animate() {
     npcLookAroundPitch += (npcLookAroundPitchTarget - npcLookAroundPitch) * laLerp;
 
     // ---- NPC head look at Player face ----
+    const n1Interact = npcInteracting(1);
+    if (n1Interact && !anyHug && !handHolding) {
+      // Talking with the player: turn her body to face the player.
+      const faceYaw = Math.atan2(player.position.x - npc.position.x, player.position.z - npc.position.z);
+      const faceDiff = Math.atan2(Math.sin(faceYaw - npc.rotation.y), Math.cos(faceYaw - npc.rotation.y));
+      npc.rotation.y += faceDiff * (1 - Math.exp(-dt * 4.0));
+    }
     const idleNYaw = 0.05 * Math.sin(npcIdlePhase * 0.36) * nIdleW;
     const idleNPitch = 0.012 * Math.sin(npcIdlePhase * 0.5) * nIdleW;
 
@@ -1499,11 +1570,11 @@ function animate() {
     _lookPickSwitch(npc, npc.position.x, npc.position.z, _lookStNpc1, dt);
     let nLookHead = _lookPickHead;
     let nLookDist = _lookPickDist;
-    if (npcPanelOpen) { nLookHead = headGroup; nLookDist = distP; }
+    if (n1Interact) { nLookHead = headGroup; nLookDist = distP; }
     const nLookIsPlayer = nLookHead === headGroup;
 
     const n1PartFocus = _hipPartFocus(npc);
-    if (n1PartFocus > 0 && !anyHug && !handHolding) {
+    if (n1PartFocus > 0 && !anyHug && !handHolding && !n1Interact) {
       // His pants are off: she watches the part and keeps her eyes on it.
       _hipPartLookTarget(_lookTarget);
       npcChest.updateWorldMatrix(true, false);
@@ -1520,9 +1591,9 @@ function animate() {
       nBodyTargetYaw = clampedYaw * n1PartFocus * 0.60;
       nBodyTargetPitch = clampedPitch * n1PartFocus * 0.32;
       nLookW = Math.max(nLookW, n1PartFocus);
-    } else if (!anyHug && !handHolding && nLookHead && nLookDist < 5.2 && nLookDist > 0.15) {
-      nLookW = npcPanelOpen ? 1 : (smoothstep(5.2, 2.8, nLookDist) * (1 - 0.35 * nStride) * (1 - 0.9 * nTurnEnv));
-      if (!npcPanelOpen && nLookIsPlayer) {
+    } else if (!anyHug && !handHolding && nLookHead && (nLookDist < 5.2 || n1Interact) && nLookDist > 0.15) {
+      nLookW = n1Interact ? 1 : (smoothstep(5.2, 2.8, nLookDist) * (1 - 0.35 * nStride) * (1 - 0.9 * nTurnEnv));
+      if (!n1Interact && nLookIsPlayer) {
         if (npcFollowMode === 'hang') nLookW *= 0.45;
         else if (npcFollowMode === 'wander') nLookW *= 0.35;
       }
@@ -1631,7 +1702,7 @@ function animate() {
 
     // ---- Natural following AI ----
     let npcTVX = 0, npcTVZ = 0;
-    if (!false && !false && npc2Following) {
+    if (!false && !false && npc2Following && !npcInteracting(2)) {
       npc2FollowTimer -= dt;
       if (npc2FollowTimer <= 0) {
         const r = Math.random();
@@ -1807,6 +1878,9 @@ function animate() {
 
     if (npc2TalkAnim > 0) npc2TalkAnim = Math.max(0, npc2TalkAnim - dt * 1.6);
     const talkBounce = Math.sin(npc2TalkAnim * Math.PI * 2) * 0.06;
+    updateTalkMouth(2, npc2TalkAnim,
+      typeof npc2Mouth !== 'undefined' ? npc2Mouth : null,
+      typeof npc2MouthOpen !== 'undefined' ? npc2MouthOpen : null, dt);
 
     // ---- NPC base pose: Luna model walk with strong hip swing ----
     const npcIdleBend = 0.18 * nIdleW;
@@ -1931,6 +2005,13 @@ function animate() {
     npc2LookAroundPitch += (npc2LookAroundPitchTarget - npc2LookAroundPitch) * laLerp;
 
     // ---- NPC head look at Player face ----
+    const n2Interact = npcInteracting(2);
+    if (n2Interact && !anyHug && !handHolding) {
+      // Talking with the player: turn her body to face the player.
+      const faceYaw = Math.atan2(player.position.x - npc2.position.x, player.position.z - npc2.position.z);
+      const faceDiff = Math.atan2(Math.sin(faceYaw - npc2.rotation.y), Math.cos(faceYaw - npc2.rotation.y));
+      npc2.rotation.y += faceDiff * (1 - Math.exp(-dt * 4.0));
+    }
     const idleNYaw = 0.05 * Math.sin(npc2IdlePhase * 0.36) * nIdleW;
     const idleNPitch = 0.012 * Math.sin(npc2IdlePhase * 0.5) * nIdleW;
 
@@ -1941,11 +2022,12 @@ function animate() {
     let nBodyTargetYaw = 0;
     let nBodyTargetPitch = 0;
     _lookPickSwitch(npc2, npc2.position.x, npc2.position.z, _lookStNpc2, dt);
-    const n2LookDist = _lookPickDist;
-    const n2LookHead = _lookPickHead;
+    let n2LookDist = _lookPickDist;
+    let n2LookHead = _lookPickHead;
+    if (n2Interact) { n2LookHead = headGroup; n2LookDist = distP; }
 
     const n2PartFocus = _hipPartFocus(npc2);
-    if (n2PartFocus > 0 && !anyHug && !handHolding) {
+    if (n2PartFocus > 0 && !anyHug && !handHolding && !n2Interact) {
       // His pants are off: she watches the part and keeps her eyes on it.
       _hipPartLookTarget(_lookTarget);
       npc2Chest.updateWorldMatrix(true, false);
@@ -1962,8 +2044,8 @@ function animate() {
       nBodyTargetYaw = clampedYaw * n2PartFocus * 0.60;
       nBodyTargetPitch = clampedPitch * n2PartFocus * 0.32;
       nLookW = Math.max(nLookW, n2PartFocus);
-    } else if (!anyHug && !handHolding && n2LookHead && n2LookDist < 5.2 && n2LookDist > 0.15) {
-      nLookW = smoothstep(5.2, 2.8, n2LookDist) * (1 - 0.35 * nStride) * (1 - 0.9 * nTurnEnv);
+    } else if (!anyHug && !handHolding && n2LookHead && (n2LookDist < 5.2 || n2Interact) && n2LookDist > 0.15) {
+      nLookW = n2Interact ? 1 : smoothstep(5.2, 2.8, n2LookDist) * (1 - 0.35 * nStride) * (1 - 0.9 * nTurnEnv);
 
       n2LookHead.localToWorld(_lookTarget.set(0, 0.018, 0.160));
       npc2Chest.updateWorldMatrix(true, false);
@@ -2019,12 +2101,12 @@ function animate() {
       : 0;
     const npc2EyeSY = Math.max(0.10, 1 - npc2Blink * 0.90);
     const npc2FinalEyeSY = Math.max(0.10, npc2EyeSY * (1 - npc2Minigame) + 0.11 * npc2Minigame);
+    updateEyeGaze([npc2EyeL, npc2EyeR], _gazeNpc2,
+      THREE.MathUtils.clamp((targetHeadYaw - npc2HeadYaw) * 3.0, -1, 1),
+      -THREE.MathUtils.clamp((targetHeadPitch - npc2HeadPitch) * 3.0, -1, 1),
+      nLookW, dt);
     for (const eye of [npc2EyeL, npc2EyeR]) {
-      eye.eyeball.scale.y = npc2FinalEyeSY;
-      eye.lash.position.y = eye.baseLashY - (npc2Blink * 0.012 * (1 - npc2Minigame) + 0.010 * npc2Minigame);
-      const gs2 = Math.max(0, (1 - npc2Blink * 1.5) * (1 - npc2Minigame));
-      eye.glint1.scale.setScalar(gs2);
-      eye.glint2.scale.setScalar(gs2);
+      setFlatEyeClosed(eye, npc2FinalEyeSY < 0.55);
     }
   }
   if (typeof npc3 !== 'undefined' && typeof npc3Hips !== 'undefined' && !npc3InRagdoll) {
@@ -2065,7 +2147,7 @@ function animate() {
 
     // ---- Natural following AI ----
     let npcTVX = 0, npcTVZ = 0;
-    if (!false && !false && npc3Following) {
+    if (!false && !false && npc3Following && !npcInteracting(3)) {
       npc3FollowTimer -= dt;
       if (npc3FollowTimer <= 0) {
         const r = Math.random();
@@ -2232,6 +2314,9 @@ function animate() {
 
     if (npc3TalkAnim > 0) npc3TalkAnim = Math.max(0, npc3TalkAnim - dt * 1.6);
     const talkBounce = Math.sin(npc3TalkAnim * Math.PI * 2) * 0.06;
+    updateTalkMouth(3, npc3TalkAnim,
+      typeof npc3Mouth !== 'undefined' ? npc3Mouth : null,
+      typeof npc3MouthOpen !== 'undefined' ? npc3MouthOpen : null, dt);
 
     // ---- NPC base pose ----
     const npcIdleBend = 0.18 * nIdleW;
@@ -2381,6 +2466,13 @@ function animate() {
     npc3LookAroundPitch += (npc3LookAroundPitchTarget - npc3LookAroundPitch) * laLerp;
 
     // ---- NPC head look at Player face ----
+    const n3Interact = npcInteracting(3);
+    if (n3Interact && !anyHug && !handHolding) {
+      // Talking with the player: turn her body to face the player.
+      const faceYaw = Math.atan2(player.position.x - npc3.position.x, player.position.z - npc3.position.z);
+      const faceDiff = Math.atan2(Math.sin(faceYaw - npc3.rotation.y), Math.cos(faceYaw - npc3.rotation.y));
+      npc3.rotation.y += faceDiff * (1 - Math.exp(-dt * 4.0));
+    }
     const idleNYaw = 0.05 * Math.sin(npc3IdlePhase * 0.36) * nIdleW;
     const idleNPitch = 0.012 * Math.sin(npc3IdlePhase * 0.5) * nIdleW;
 
@@ -2391,11 +2483,12 @@ function animate() {
     let nBodyTargetYaw = 0;
     let nBodyTargetPitch = 0;
     _lookPickSwitch(npc3, npc3.position.x, npc3.position.z, _lookStNpc3, dt);
-    const n3LookDist = _lookPickDist;
-    const n3LookHead = _lookPickHead;
+    let n3LookDist = _lookPickDist;
+    let n3LookHead = _lookPickHead;
+    if (n3Interact) { n3LookHead = headGroup; n3LookDist = distP; }
 
     const n3PartFocus = _hipPartFocus(npc3);
-    if (n3PartFocus > 0 && !anyHug && !handHolding) {
+    if (n3PartFocus > 0 && !anyHug && !handHolding && !n3Interact) {
       // His pants are off: she watches the part and keeps her eyes on it.
       _hipPartLookTarget(_lookTarget);
       npc3Chest.updateWorldMatrix(true, false);
@@ -2412,8 +2505,8 @@ function animate() {
       nBodyTargetYaw = clampedYaw * n3PartFocus * 0.60;
       nBodyTargetPitch = clampedPitch * n3PartFocus * 0.32;
       nLookW = Math.max(nLookW, n3PartFocus);
-    } else if (!anyHug && !handHolding && n3LookHead && n3LookDist < 5.2 && n3LookDist > 0.15) {
-      nLookW = smoothstep(5.2, 2.8, n3LookDist) * (1 - 0.35 * nStride) * (1 - 0.9 * nTurnEnv);
+    } else if (!anyHug && !handHolding && n3LookHead && (n3LookDist < 5.2 || n3Interact) && n3LookDist > 0.15) {
+      nLookW = n3Interact ? 1 : smoothstep(5.2, 2.8, n3LookDist) * (1 - 0.35 * nStride) * (1 - 0.9 * nTurnEnv);
 
       n3LookHead.localToWorld(_lookTarget.set(0, 0.018, 0.160));
       npc3Chest.updateWorldMatrix(true, false);
@@ -2469,12 +2562,12 @@ function animate() {
       : 0;
     const npc3EyeSY = Math.max(0.10, 1 - npc3Blink * 0.90);
     const npc3FinalEyeSY = Math.max(0.10, npc3EyeSY * (1 - npc3Minigame) + 0.11 * npc3Minigame);
+    updateEyeGaze([npc3EyeL, npc3EyeR], _gazeNpc3,
+      THREE.MathUtils.clamp((targetHeadYaw - npc3HeadYaw) * 3.0, -1, 1),
+      -THREE.MathUtils.clamp((targetHeadPitch - npc3HeadPitch) * 3.0, -1, 1),
+      nLookW, dt);
     for (const eye of [npc3EyeL, npc3EyeR]) {
-      eye.eyeball.scale.y = npc3FinalEyeSY;
-      eye.lash.position.y = eye.baseLashY - (npc3Blink * 0.012 * (1 - npc3Minigame) + 0.010 * npc3Minigame);
-      const gs3 = Math.max(0, (1 - npc3Blink * 1.5) * (1 - npc3Minigame));
-      eye.glint1.scale.setScalar(gs3);
-      eye.glint3.scale.setScalar(gs3);
+      setFlatEyeClosed(eye, npc3FinalEyeSY < 0.55);
     }
   }
 
@@ -2790,40 +2883,25 @@ function animate() {
 
       _sdNpcBlushMat.opacity = Math.max(_sdNpcBlushMat.opacity, THREE.MathUtils.lerp(0.30, 0.45, syncP));
 
-      // Hide the mouths during the dance.
-      if (typeof npcMouthGroup !== 'undefined') {
-        npcMouthGroup.visible = false;
-      }
-      if (typeof npc2MouthGroup !== 'undefined') {
-        npc2MouthGroup.visible = false;
-      }
-      if (typeof npc3MouthGroup !== 'undefined') {
-        npc3MouthGroup.visible = false;
-      }
       // Chloe, Luna or Mia opens her mouth during the dance.
       if (typeof activeNpc !== 'undefined') {
         const sdMouthOpen = syncP * (0.88 + 0.12 * Math.sin(syncDanceTime * 6.0 + 0.5));
-        if (activeNpc === 1 &&
-            typeof npcSmile !== 'undefined' && typeof npcLowerLip !== 'undefined') {
-          npcSmile.scale.set(1.0, 1 + 3.4 * sdMouthOpen, 1);
-          npcLowerLip.position.y = -0.0085 - 0.034 * sdMouthOpen;
-          npcLowerLip.scale.set(1.65, 0.52 + 0.50 * sdMouthOpen, 0.52);
-          npcUpperLip.position.y = 0.0005 + 0.009 * sdMouthOpen;
-          npcUpperLip.scale.set(1.36, 0.36 + 0.10 * sdMouthOpen, 0.45);
-        } else if (activeNpc === 2 &&
-            typeof npc2Smile !== 'undefined' && typeof npc2LowerLip !== 'undefined') {
-          npc2Smile.scale.set(1.0, 1 + 3.4 * sdMouthOpen, 1);
-          npc2LowerLip.position.y = -0.0085 - 0.034 * sdMouthOpen;
-          npc2LowerLip.scale.set(1.65, 0.52 + 0.50 * sdMouthOpen, 0.52);
-          npc2UpperLip.position.y = 0.0005 + 0.009 * sdMouthOpen;
-          npc2UpperLip.scale.set(1.36, 0.36 + 0.10 * sdMouthOpen, 0.45);
-        } else if (activeNpc === 3 &&
-            typeof npc3Smile !== 'undefined' && typeof npc3LowerLip !== 'undefined') {
-          npc3Smile.scale.set(1.0, 1 + 3.4 * sdMouthOpen, 1);
-          npc3LowerLip.position.y = -0.0085 - 0.034 * sdMouthOpen;
-          npc3LowerLip.scale.set(1.65, 0.52 + 0.50 * sdMouthOpen, 0.52);
-          npc3UpperLip.position.y = 0.0005 + 0.009 * sdMouthOpen;
-          npc3UpperLip.scale.set(1.36, 0.36 + 0.10 * sdMouthOpen, 0.45);
+        let sdClosed = null;
+        let sdOpen = null;
+        if (activeNpc === 1) {
+          if (typeof npcMouth !== 'undefined') sdClosed = npcMouth;
+          if (typeof npcMouthOpen !== 'undefined') sdOpen = npcMouthOpen;
+        } else if (activeNpc === 2) {
+          if (typeof npc2Mouth !== 'undefined') sdClosed = npc2Mouth;
+          if (typeof npc2MouthOpen !== 'undefined') sdOpen = npc2MouthOpen;
+        } else if (activeNpc === 3) {
+          if (typeof npc3Mouth !== 'undefined') sdClosed = npc3Mouth;
+          if (typeof npc3MouthOpen !== 'undefined') sdOpen = npc3MouthOpen;
+        }
+        if (sdClosed && sdOpen) {
+          sdClosed.visible = false;
+          sdOpen.visible = true;
+          sdOpen.scale.set(1.05, 0.85 + 0.55 * sdMouthOpen, 1);
         }
       }
     }
@@ -2846,12 +2924,12 @@ function animate() {
       : 0;
     const npcHugBlock = Math.max(hugBlend, backHugBlend, npc1Minigame);
     const npcFinalEyeSY = Math.max(0.10, npcEyeSY * (1 - npcHugBlock) + 0.11 * npcHugBlock);
+    updateEyeGaze([npcEyeL, npcEyeR], _gazeNpc1,
+      THREE.MathUtils.clamp((targetHeadYaw - npcHeadYaw) * 3.0, -1, 1),
+      -THREE.MathUtils.clamp((targetHeadPitch - npcHeadPitch) * 3.0, -1, 1),
+      nLookW, dt);
     for (const eye of [npcEyeL, npcEyeR]) {
-      eye.eyeball.scale.y = npcFinalEyeSY;
-      eye.lash.position.y = eye.baseLashY - (npcBlink * 0.012 * (1 - npcHugBlock) + 0.010 * npcHugBlock);
-      const gs = Math.max(0, (1 - npcBlink * 1.5) * (1 - npcHugBlock));
-      eye.glint1.scale.setScalar(gs);
-      eye.glint2.scale.setScalar(gs);
+      setFlatEyeClosed(eye, npcFinalEyeSY < 0.55);
     }
   }
 

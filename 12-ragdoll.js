@@ -427,25 +427,11 @@
   }
 
   // ---- Knocked-out eyes: shut the eyes while the body is in ragdoll ----
-  // Same look as a full blink: the eyeball is flat and the lash line drops.
+  // Swaps the eye picture to the shut picture.
   // When the ragdoll ends, animate() sets the eyes open again.
-  const EYE_SHUT_Y = 0.08;
-  const EYE_SHUT_LASH = 0.012;
   function setEyes(list, closed) {
     for (let i = 0; i < list.length; i++) {
-      const eye = list[i];
-      if (!eye) continue;
-      if (closed) {
-        eye.eyeball.scale.y = EYE_SHUT_Y;
-        eye.lash.position.y = eye.baseLashY - EYE_SHUT_LASH;
-      } else {
-        eye.eyeball.scale.y = 1;
-        eye.lash.position.y = eye.baseLashY;
-      }
-      const g = closed ? 0 : 1;
-      eye.glint1.scale.setScalar(g);
-      if (eye.glint2) eye.glint2.scale.setScalar(g);
-      if (eye.glint3) eye.glint3.scale.setScalar(g);
+      setFlatEyeClosed(list[i], closed);
     }
   }
   function playerEyes() {
