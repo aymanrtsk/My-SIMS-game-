@@ -56,7 +56,7 @@ const PLAYER_CUSTOM = {
   active: false,
   target: 'player',
   part: 'top',
-  eyes: 'half',
+  eyes: 'photo',
   items: { jacket: 0, top: 0, bottom: 0, shoes: 0 },
   colors: { head: '#8f8f8f', jacket: '#323640', top: '#3f6fb5', bottom: '#2e3a52', shoes: '#1d2028' },
   removed: { head: false, jacket: false, top: false, bottom: false, shoes: false }
@@ -216,6 +216,11 @@ function applyEyesFor(targetId) {
   const color = st.colors.head || '#8f8f8f';
   const ring = darkenHex(color, 0.72);
   for (const eye of eyes) applyEyeStyle(eye, st.eyes, color, ring);
+  if (targetId === 'player' && typeof playerFaceDecal !== 'undefined' && playerFaceDecal) {
+    playerFaceDecal.visible = (st.eyes === 'photo');
+    if (eyeL && eyeL.eyeGroup) eyeL.eyeGroup.visible = (st.eyes !== 'photo');
+    if (eyeR && eyeR.eyeGroup) eyeR.eyeGroup.visible = (st.eyes !== 'photo');
+  }
   if (brows) {
     // The Half-lid eye picture already has a thin brow arc.
     const showBrows = !(getEyeStyle(st.eyes).brow);

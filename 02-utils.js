@@ -408,7 +408,8 @@ function darkenHex(hex, t) {
 // iris: 'move' means the iris is a separate layer, so the pupil can move.
 // brow: true means the picture already has a thin brow arc.
 const EYE_STYLES = [
-  { id: 'half', label: 'Half-lid', w: 0.084, h: 0.078, iris: 'flat', brow: true }
+  { id: 'half',  label: 'Half-lid', w: 0.084, h: 0.078, iris: 'flat', brow: true },
+  { id: 'photo', label: 'Photo',    w: 0.001, h: 0.001, iris: 'flat', brow: true }
 ];
 
 function getEyeStyle(id) {
@@ -906,6 +907,12 @@ function disposeFaceImage(mesh) {
 // The eye object keeps the same eyeGroup, so the head does not change.
 function buildFlatEye(eye, styleId, irisColor, ringColor) {
   const def = getEyeStyle(styleId);
+  // 'photo' style uses an external PNG decal, not a canvas eye.
+  if (def.id === 'photo') {
+    eye.openMesh = null; eye.closedMesh = null; eye.irisGroup = null; eye.irisMesh = null;
+    eye.gazeX = 0; eye.gazeY = 0; eye.styleId = def.id;
+    return;
+  }
   const grp = eye.eyeGroup;
   for (let i = grp.children.length - 1; i >= 0; i--) {
     const c = grp.children[i];
@@ -973,9 +980,9 @@ function applyEyeStyle(eye, styleId, irisColor, ringColor) {
 // Shows the open or the shut eye picture.
 function setFlatEyeClosed(eye, closed) {
   if (!eye) return;
-  eye.openMesh.visible = !closed;
+  if (eye.openMesh) eye.openMesh.visible = !closed;
   if (eye.irisGroup) eye.irisGroup.visible = !closed;
-  eye.closedMesh.visible = closed;
+  if (eye.closedMesh) eye.closedMesh.visible = closed;
 }
 
 // How far the iris turns around the head (radians). Positive gx looks to the

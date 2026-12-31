@@ -591,10 +591,17 @@ for (const side of [-1, 1]) {
 }
 
 // Eyes: flat pictures laid on the face like stickers. The style can change in Style.
-const eyeL = createFlatEye('half', '#8f8f8f', '#161616', -1);
-const eyeR = createFlatEye('half', '#8f8f8f', '#161616',  1);
+const eyeL = createFlatEye('photo', '#8f8f8f', '#161616', -1);
+const eyeR = createFlatEye('photo', '#8f8f8f', '#161616',  1);
 headGroup.add(eyeL.eyeGroup);
 headGroup.add(eyeR.eyeGroup);
+
+// Flat 2D face decal from the uploaded PNG. It is a transparent overlay on the face.
+const playerFaceDecalTexture = new THREE.TextureLoader().load('1000152107_bg_removed.png.png');
+if ('colorSpace' in playerFaceDecalTexture) playerFaceDecalTexture.colorSpace = THREE.SRGBColorSpace;
+const playerFaceDecal = createFaceImage(playerFaceDecalTexture, 0.22, 0.16, 0, 0.02, 0.005);
+playerFaceDecal.renderOrder = 4;
+headGroup.add(playerFaceDecal);
 
 // The thin brow arc is part of the Half-lid eye picture. Separate brows show for other styles.
 const playerBrowL = createFlatBrow('male', '#2b180c', -1);
