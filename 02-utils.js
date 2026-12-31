@@ -408,8 +408,7 @@ function darkenHex(hex, t) {
 // iris: 'move' means the iris is a separate layer, so the pupil can move.
 // brow: true means the picture already has a thin brow arc.
 const EYE_STYLES = [
-  { id: 'half',  label: 'Half-lid', w: 0.084, h: 0.078, iris: 'flat', brow: true },
-  { id: 'photo', label: 'Photo',    w: 0.001, h: 0.001, iris: 'flat', brow: true }
+  { id: 'half',  label: 'Half-lid', w: 0.096, h: 0.088, iris: 'flat', brow: true }
 ];
 
 function getEyeStyle(id) {
@@ -864,9 +863,16 @@ function makeBrowTexture(style, color, flip) {
 
 // Flat face picture bent to follow the head. Returns a mesh.
 // xCenter/yCenter: where the picture sits on the face. lift: small gap above the skin.
-function createFaceImage(tex, width, height, xCenter, yCenter, lift) {
+function createFaceImage(tex, width, height, xCenter, yCenter, lift, u0 = 0, u1 = 1) {
   const hr = 0.18;
   const geo = new THREE.PlaneGeometry(width, height, 20, 14);
+  if (u0 !== 0 || u1 !== 1) {
+    // Use only a part of the picture, from u0 to u1.
+    const uv = geo.attributes.uv;
+    for (let i = 0; i < uv.count; i++) {
+      uv.setX(i, u0 + uv.getX(i) * (u1 - u0));
+    }
+  }
   const p = geo.attributes.position;
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i) + xCenter;
@@ -907,12 +913,6 @@ function disposeFaceImage(mesh) {
 // The eye object keeps the same eyeGroup, so the head does not change.
 function buildFlatEye(eye, styleId, irisColor, ringColor) {
   const def = getEyeStyle(styleId);
-  // 'photo' style uses an external PNG decal, not a canvas eye.
-  if (def.id === 'photo') {
-    eye.openMesh = null; eye.closedMesh = null; eye.irisGroup = null; eye.irisMesh = null;
-    eye.gazeX = 0; eye.gazeY = 0; eye.styleId = def.id;
-    return;
-  }
   const grp = eye.eyeGroup;
   for (let i = grp.children.length - 1; i >= 0; i--) {
     const c = grp.children[i];

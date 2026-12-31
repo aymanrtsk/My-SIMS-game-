@@ -4,8 +4,8 @@ let walkPhase = 0;
 let idlePhase = 0;
 let moveBlend = 0;
 let lastCos = 1;
-let blinkTimer = 2.5;
-let blinkT = 0;
+let playerBlinkTimer = 2.5;
+let playerBlinkT = 0;
 
 let npcSpeedRatio = 0;
 let npcMoveBlend = 0;
@@ -245,7 +245,6 @@ const _lookStNpc3 = { head: null, timer: 0 };
 // ---- Eye pupil look (flat anime eyes) ----
 // The pupils follow the head look error. With nothing to look at, the eyes
 // make small idle moves now and then.
-const _gazePlayer = { x: 0, y: 0, tx: 0, ty: 0, timer: 0.8 };
 const _gazeNpc1 = { x: 0, y: 0, tx: 0, ty: 0, timer: 1.4 };
 const _gazeNpc2 = { x: 0, y: 0, tx: 0, ty: 0, timer: 2.2 };
 const _gazeNpc3 = { x: 0, y: 0, tx: 0, ty: 0, timer: 3.0 };
@@ -1173,25 +1172,20 @@ function animate() {
     headGroup.rotation.x = THREE.MathUtils.lerp(headGroup.rotation.x, 0.45, syncDanceBlend);
   }
 
-  blinkTimer -= dt;
-  if (blinkTimer <= 0) {
-    blinkTimer = 2.4 + Math.random() * 3.0;
-    blinkT = 0.14;
+  // ---- Player blink: swap the face picture between open and closed ----
+  playerBlinkTimer -= dt;
+  if (playerBlinkTimer <= 0) {
+    playerBlinkTimer = 2.4 + Math.random() * 3.0;
+    playerBlinkT = 0.14;
   }
-  let blink = 0;
-  if (blinkT > 0) {
-    blinkT -= dt;
-    const k = Math.max(0, blinkT) / 0.14;
-    blink = Math.sin(k * Math.PI);
+  let playerBlinkClosed = false;
+  if (playerBlinkT > 0) {
+    playerBlinkT -= dt;
+    playerBlinkClosed = true;
   }
-  const eyeSY = Math.max(0.10, 1 - blink * 0.90);
-  const hugEyeBlock = Math.max(hugBlend, backHugBlend);
-  const finalEyeSY = Math.max(0.10, eyeSY * (1 - hugEyeBlock) + 0.11 * hugEyeBlock);
-  const pGazeX = THREE.MathUtils.clamp((pTargetYaw - playerHeadYaw) * 3.0, -1, 1);
-  const pGazeY = -THREE.MathUtils.clamp((pTargetPitch - playerHeadPitch) * 3.0, -1, 1);
-  updateEyeGaze([eyeL, eyeR], _gazePlayer, pGazeX, pGazeY, pGazeW, dt);
-  for (const eye of [eyeL, eyeR]) {
-    setFlatEyeClosed(eye, finalEyeSY < 0.55);
+  if (playerFaceDecal.visible === playerBlinkClosed) {
+    playerFaceDecal.visible = !playerBlinkClosed;
+    playerFaceDecalClosed.visible = playerBlinkClosed;
   }
 
   // ===================== FEMALE NPC MOVEMENT + IDLE =====================

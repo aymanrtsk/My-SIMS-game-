@@ -56,7 +56,7 @@ const PLAYER_CUSTOM = {
   active: false,
   target: 'player',
   part: 'top',
-  eyes: 'photo',
+  eyes: 'half',
   items: { jacket: 0, top: 0, bottom: 0, shoes: 0 },
   colors: { head: '#8f8f8f', jacket: '#323640', top: '#3f6fb5', bottom: '#2e3a52', shoes: '#1d2028' },
   removed: { head: false, jacket: false, top: false, bottom: false, shoes: false }
@@ -207,20 +207,20 @@ function applyNpcCustom(id) {
 
 // Changes the eye style and eye color of one character.
 function applyEyesFor(targetId) {
+  if (targetId === 'player') {
+    // The player face has no eyes. Keep the player brows hidden.
+    if (playerBrowL) playerBrowL.visible = false;
+    if (playerBrowR) playerBrowR.visible = false;
+    return;
+  }
   let st = null, eyes = null, brows = null;
-  if (targetId === 'player') { st = PLAYER_CUSTOM; eyes = [eyeL, eyeR]; brows = [playerBrowL, playerBrowR]; }
-  else if (targetId === 'chloe') { st = NPC_CUSTOM.chloe; eyes = [npcEyeL, npcEyeR]; brows = [npcBrowL, npcBrowR]; }
+  if (targetId === 'chloe') { st = NPC_CUSTOM.chloe; eyes = [npcEyeL, npcEyeR]; brows = [npcBrowL, npcBrowR]; }
   else if (targetId === 'luna') { st = NPC_CUSTOM.luna; eyes = [npc2EyeL, npc2EyeR]; brows = [npc2BrowL, npc2BrowR]; }
   else if (targetId === 'mia') { st = NPC_CUSTOM.mia; eyes = [npc3EyeL, npc3EyeR]; brows = [npc3BrowL, npc3BrowR]; }
   if (!st || !eyes) return;
   const color = st.colors.head || '#8f8f8f';
   const ring = darkenHex(color, 0.72);
   for (const eye of eyes) applyEyeStyle(eye, st.eyes, color, ring);
-  if (targetId === 'player' && typeof playerFaceDecal !== 'undefined' && playerFaceDecal) {
-    playerFaceDecal.visible = (st.eyes === 'photo');
-    if (eyeL && eyeL.eyeGroup) eyeL.eyeGroup.visible = (st.eyes !== 'photo');
-    if (eyeR && eyeR.eyeGroup) eyeR.eyeGroup.visible = (st.eyes !== 'photo');
-  }
   if (brows) {
     // The Half-lid eye picture already has a thin brow arc.
     const showBrows = !(getEyeStyle(st.eyes).brow);
@@ -282,6 +282,8 @@ function buildCustomUI() {
 function renderCustomUI() {
   const st = currentCustom();
   const isPlayer = PLAYER_CUSTOM.target === 'player';
+  // The player has no eyes, so the Head tab (eye styles) is hidden for the player.
+  if (isPlayer && st.part === 'head') st.part = 'top';
   const def = CUSTOM_PARTS.find((p) => p.id === st.part) || CUSTOM_PARTS[0];
   const id = def.id;
   const hasItems = def.items.length > 0 && (isPlayer || id !== 'jacket');
@@ -294,7 +296,8 @@ function renderCustomUI() {
 
   if (customParts) {
     customParts.querySelectorAll('.custom-tab').forEach((b) => {
-      b.style.display = (isPlayer || b.dataset.part !== 'jacket') ? '' : 'none';
+      const hideTab = isPlayer ? (b.dataset.part === 'head') : (b.dataset.part === 'jacket');
+      b.style.display = hideTab ? 'none' : '';
       b.classList.toggle('sel', b.dataset.part === id);
     });
   }

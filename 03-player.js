@@ -590,20 +590,35 @@ for (const side of [-1, 1]) {
   headGroup.add(blush);
 }
 
-// Eyes: flat pictures laid on the face like stickers. The style can change in Style.
-const eyeL = createFlatEye('photo', '#8f8f8f', '#161616', -1);
-const eyeR = createFlatEye('photo', '#8f8f8f', '#161616',  1);
-headGroup.add(eyeL.eyeGroup);
-headGroup.add(eyeR.eyeGroup);
-
-// Flat 2D face decal from the uploaded PNG. It is a transparent overlay on the face.
-const playerFaceDecalTexture = new THREE.TextureLoader().load('1000152107_bg_removed.png.png');
-if ('colorSpace' in playerFaceDecalTexture) playerFaceDecalTexture.colorSpace = THREE.SRGBColorSpace;
-const playerFaceDecal = createFaceImage(playerFaceDecalTexture, 0.22, 0.16, 0, 0.02, 0.005);
-playerFaceDecal.renderOrder = 4;
+// Player eyes: two flat pictures from images/player (open and closed).
+// The blink swaps which picture is visible. The pictures include the brows.
+const playerEyesOpenTex = new THREE.TextureLoader().load('images/player/eyes-open.png');
+const playerEyesClosedTex = new THREE.TextureLoader().load('images/player/eyes-closed.png');
+for (const t of [playerEyesOpenTex, playerEyesClosedTex]) {
+  if ('colorSpace' in t) t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+}
+// Each picture is cut in two halves, one for each eye, so the eyes can be
+// placed closer together. The sizes below keep the approved v154 look:
+// same eye size, spacing and brow height as before.
+function makePlayerFaceGroup(tex, w, h, y) {
+  const grp = new THREE.Group();
+  const x = 0.04736;   // puts the eye centers at the same x as before
+  const left = createFaceImage(tex, w, h, -x, y, 0.005, 0, 0.5);
+  const right = createFaceImage(tex, w, h, x, y, 0.005, 0.5, 1);
+  left.renderOrder = 4;
+  right.renderOrder = 4;
+  grp.add(left, right);
+  return grp;
+}
+// Open picture: 1007 x 336. Closed picture: 1006 x 323.
+const playerFaceDecal = makePlayerFaceGroup(playerEyesOpenTex, 0.13531, 0.09030, 0.04114);
 headGroup.add(playerFaceDecal);
+const playerFaceDecalClosed = makePlayerFaceGroup(playerEyesClosedTex, 0.13531, 0.08681, 0.04288);
+playerFaceDecalClosed.visible = false;
+headGroup.add(playerFaceDecalClosed);
 
-// The thin brow arc is part of the Half-lid eye picture. Separate brows show for other styles.
+// Separate brows stay hidden because the eye pictures already have brows.
 const playerBrowL = createFlatBrow('male', '#2b180c', -1);
 const playerBrowR = createFlatBrow('male', '#2b180c',  1);
 playerBrowL.visible = false;
