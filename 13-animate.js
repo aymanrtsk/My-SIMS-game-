@@ -452,8 +452,9 @@ function animate() {
     const mag = Math.hypot(stick.x, stick.y);
     const power = Math.min(mag, 1);
     if (mag > 0.08) {
-      const nx = stick.x / mag;
+      const nxRaw = stick.x / mag;
       const nyRaw = stick.y / mag;
+      const nx = firstPersonMode ? -nxRaw : nxRaw;
       // In first person, push stick up to walk forward.
       const ny = firstPersonMode ? -nyRaw : nyRaw;
       const cy = Math.cos(camYaw);

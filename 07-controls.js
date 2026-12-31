@@ -550,9 +550,9 @@ function placeCamera() {
     const headY = player.position.y + 1.70;
     // Sit a little in front of and above the face so the head is not seen.
     camera.position.set(
-      player.position.x + fwdX * 0.45,
-      headY + fwdY * 0.45 + 0.05,
-      player.position.z + fwdZ * 0.45
+      player.position.x + fwdX * 0.6,
+      headY + fwdY * 0.6 + 0.08,
+      player.position.z + fwdZ * 0.6
     );
     camera.lookAt(
       player.position.x + fwdX * 5,
