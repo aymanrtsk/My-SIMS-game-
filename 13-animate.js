@@ -744,6 +744,8 @@ function animate() {
   let pBodyTargetYaw = 0;
   let pBodyTargetPitch = 0;
   let pGazeW = 0;
+  let pEyeAimX = 0;
+  let pEyeAimY = 0;
 
   if (!anyHug && !handHolding && !npcInRagdoll && pLookHead && pdist < 5.2 && pdist > 0.15) {
     const pLookW = smoothstep(5.2, 2.8, pdist) * (1 - 0.35 * pStride) * (1 - 0.9 * pTurnEnv);
@@ -762,6 +764,9 @@ function animate() {
 
     const clampedYaw = THREE.MathUtils.clamp(yawToFace, -0.88, 0.88);
     const clampedPitch = THREE.MathUtils.clamp(pitchToFace, -0.45, 0.45);
+    // Eyes look toward the character direction, not only the leftover head turn.
+    pEyeAimX = THREE.MathUtils.clamp(yawToFace * 1.35, -1, 1);
+    pEyeAimY = THREE.MathUtils.clamp(-pitchToFace * 1.35, -1, 1);
 
     pTargetYaw = THREE.MathUtils.lerp(idlePYaw, clampedYaw, pLookW);
     pTargetPitch = THREE.MathUtils.lerp(idlePPitch, clampedPitch, pLookW);
@@ -1192,10 +1197,10 @@ function animate() {
   // ---- Player iris look toward the nearest character (or a small idle glance) ----
   _gazePlayer.timer -= dt;
   if (_gazePlayer.timer <= 0) {
-    _gazePlayer.timer = 1.4 + Math.random() * 2.6;
-    if (Math.random() < 0.75) {
-      _gazePlayer.tx = (Math.random() - 0.5) * 1.3;
-      _gazePlayer.ty = (Math.random() - 0.5) * 0.9;
+    _gazePlayer.timer = 1.3 + Math.random() * 2.4;
+    if (Math.random() < 0.8) {
+      _gazePlayer.tx = (Math.random() - 0.5) * 1.8;
+      _gazePlayer.ty = (Math.random() - 0.5) * 1.4;
     } else {
       _gazePlayer.tx = 0;
       _gazePlayer.ty = 0;
@@ -1203,17 +1208,15 @@ function animate() {
   }
   if (typeof playerGazeUniform !== 'undefined') {
     const pGazeBound = (typeof pGazeW === 'number') ? pGazeW : 0;
-    const pLookErrX = THREE.MathUtils.clamp((pTargetYaw - playerHeadYaw) * 3.0, -1, 1);
-    const pLookErrY = -THREE.MathUtils.clamp((pTargetPitch - playerHeadPitch) * 3.0, -1, 1);
     const pGazeLookW = THREE.MathUtils.clamp(pGazeBound, 0, 1) * 0.85;
     const pGazeIdleW = 1 - pGazeLookW;
-    const pWantX = pLookErrX * pGazeLookW + _gazePlayer.tx * pGazeIdleW;
-    const pWantY = pLookErrY * pGazeLookW + _gazePlayer.ty * pGazeIdleW;
+    const pWantX = THREE.MathUtils.clamp(pEyeAimX * pGazeLookW + _gazePlayer.tx * pGazeIdleW, -1, 1);
+    const pWantY = THREE.MathUtils.clamp(pEyeAimY * pGazeLookW + _gazePlayer.ty * pGazeIdleW, -1, 1);
     const pGazeK = 1 - Math.exp(-dt * 14);
     _gazePlayer.x += (pWantX - _gazePlayer.x) * pGazeK;
     _gazePlayer.y += (pWantY - _gazePlayer.y) * pGazeK;
-    // Up to 40 px left/right and 24 px up/down in the 1336 x 474 eye picture.
-    playerGazeUniform.value.set(_gazePlayer.x * 40 / 1336, _gazePlayer.y * 24 / 474);
+    // Up to 52 px left/right and 26 px up/down in the 1336 x 474 eye picture.
+    playerGazeUniform.value.set(_gazePlayer.x * 52 / 1336, _gazePlayer.y * 26 / 474);
   }
 
   // ===================== FEMALE NPC MOVEMENT + IDLE =====================
