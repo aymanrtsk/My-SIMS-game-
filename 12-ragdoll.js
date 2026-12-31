@@ -345,6 +345,10 @@
     const e = { rd: rd, id: id, isLuna: id === 2, isMia: id === 3, timer: 4.0 };
     npcRds.push(e);
     closeNpcEyes(id, true);
+    if (id === 2) {
+      if (typeof lunaFaceDecal !== 'undefined') lunaFaceDecal.visible = false;
+      if (typeof lunaFaceDecalClosed !== 'undefined') lunaFaceDecalClosed.visible = true;
+    }
     if (playerRd) linkRds(playerRd, rd);
     return e;
   }
@@ -828,6 +832,10 @@
     npcRds.splice(idx, 1);
     removeRd(e.rd);
     closeNpcEyes(e.id, false);
+    if (e.id === 2) {
+      if (typeof lunaFaceDecal !== 'undefined') lunaFaceDecal.visible = true;
+      if (typeof lunaFaceDecalClosed !== 'undefined') lunaFaceDecalClosed.visible = false;
+    }
     resetNpcPose(e.id);
     if (npcRds.length === 0) {
       if (playerKin) {
@@ -869,6 +877,10 @@
       const e = hadNpcs[i];
       removeRd(e.rd);
       closeNpcEyes(e.id, false);
+      if (e.id === 2) {
+        if (typeof lunaFaceDecal !== 'undefined') lunaFaceDecal.visible = true;
+        if (typeof lunaFaceDecalClosed !== 'undefined') lunaFaceDecalClosed.visible = false;
+      }
     }
     npcRds.length = 0;
     for (let i = 0; i < hadNpcs.length; i++) {
