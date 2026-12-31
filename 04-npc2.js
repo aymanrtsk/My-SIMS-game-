@@ -453,9 +453,9 @@ const LUNA_HR = 0.18;
 function makeLunaFaceGroup(tex, w, h, y, lift, order, gap) {
   return makePlayerFaceGroup(tex, w * LUNA_FACE, h * LUNA_FACE, y * LUNA_FACE, lift, order, gap * LUNA_FACE, LUNA_HR);
 }
-const lunaFaceDecal = makeLunaFaceGroup(lunaEyesOpenTex, 0.102, 0.0725, 0.034, 0.005, 4, 0.014);
+const lunaFaceDecal = makeLunaFaceGroup(lunaEyesOpenTex, 0.102, 0.0725, 0.034, 0.005, 4, 0.008);
 npc2HeadGroup.add(lunaFaceDecal);
-const lunaFaceDecalClosed = makeLunaFaceGroup(lunaEyesClosedTex, 0.102, 0.0725, 0.034, 0.005, 4, 0.014);
+const lunaFaceDecalClosed = makeLunaFaceGroup(lunaEyesClosedTex, 0.102, 0.0725, 0.034, 0.005, 4, 0.008);
 lunaFaceDecalClosed.visible = false;
 npc2HeadGroup.add(lunaFaceDecalClosed);
 
