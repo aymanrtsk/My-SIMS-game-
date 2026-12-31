@@ -494,7 +494,7 @@ let camPitch = Math.asin(0.8);
 const PITCH_MIN = 0.30;
 const PITCH_MAX = 1.35;
 const FP_PITCH_MIN = -1.45;
-const FP_PITCH_MAX = 1.45;
+const FP_PITCH_MAX = 0.9;
 
 const MIN_ZOOM = 0.14;
 const MIN_CAM_DIST = 0.8;
@@ -530,7 +530,7 @@ function placeCamera() {
     // Sync the view to where the player is facing when entering first person.
     camYaw = player.rotation.y;
     camPitch = 0;
-    camera.fov = 75;
+    camera.fov = 90;
     camera.updateProjectionMatrix();
   }
   if (!firstPerson && wasFirstPerson) {

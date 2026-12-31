@@ -453,7 +453,9 @@ function animate() {
     const power = Math.min(mag, 1);
     if (mag > 0.08) {
       const nx = stick.x / mag;
-      const ny = stick.y / mag;
+      const nyRaw = stick.y / mag;
+      // In first person, push stick up to walk forward.
+      const ny = firstPersonMode ? -nyRaw : nyRaw;
       const cy = Math.cos(camYaw);
       const sy = Math.sin(camYaw);
       // Soft start: small stick tilt = slow walk, full stick = fast run.
