@@ -530,6 +530,12 @@ function placeCamera() {
     // Sync the view to where the player is facing when entering first person.
     camYaw = player.rotation.y;
     camPitch = 0;
+    camera.fov = 75;
+    camera.updateProjectionMatrix();
+  }
+  if (!firstPerson && wasFirstPerson) {
+    camera.fov = 55;
+    camera.updateProjectionMatrix();
   }
   wasFirstPerson = firstPerson;
   firstPersonMode = firstPerson;
@@ -541,12 +547,12 @@ function placeCamera() {
     const fwdX = Math.sin(camYaw) * cp;
     const fwdY = sp;
     const fwdZ = Math.cos(camYaw) * cp;
-    const headY = player.position.y + 1.62;
-    // Sit a little in front of the face so the head is not seen.
+    const headY = player.position.y + 1.70;
+    // Sit a little in front of and above the face so the head is not seen.
     camera.position.set(
-      player.position.x + fwdX * 0.35,
-      headY + fwdY * 0.35,
-      player.position.z + fwdZ * 0.35
+      player.position.x + fwdX * 0.45,
+      headY + fwdY * 0.45 + 0.05,
+      player.position.z + fwdZ * 0.45
     );
     camera.lookAt(
       player.position.x + fwdX * 5,
