@@ -600,9 +600,9 @@ for (const t of [playerEyesOpenTex, playerEyesClosedTex]) {
 }
 // Each picture is cut in two halves, one for each eye. The halves meet at
 // the face center, and the sizes keep the eye centers at the same x as before.
-function makePlayerFaceGroup(tex, w, h, y, lift = 0.005, order = 4) {
+function makePlayerFaceGroup(tex, w, h, y, lift = 0.005, order = 4, gap = 0) {
   const grp = new THREE.Group();
-  const x = w / 2;   // puts the inner edge of each half at the face center
+  const x = w / 2 - gap;   // gap moves each half toward the face center
   const left = createFaceImage(tex, w, h, -x, y, lift, 0, 0.5);
   const right = createFaceImage(tex, w, h, x, y, lift, 0.5, 1);
   left.renderOrder = order;
@@ -611,9 +611,10 @@ function makePlayerFaceGroup(tex, w, h, y, lift = 0.005, order = 4) {
   return grp;
 }
 // Open and closed eyes are both 1336 x 474, so they line up in the same place.
-const playerFaceDecal = makePlayerFaceGroup(playerEyesOpenTex, 0.12613, 0.08950, 0.03886);
+// gap 0.010 pulls the two halves 0.010 closer to the face center.
+const playerFaceDecal = makePlayerFaceGroup(playerEyesOpenTex, 0.12613, 0.08950, 0.03886, 0.005, 4, 0.010);
 headGroup.add(playerFaceDecal);
-const playerFaceDecalClosed = makePlayerFaceGroup(playerEyesClosedTex, 0.12613, 0.08950, 0.03886);
+const playerFaceDecalClosed = makePlayerFaceGroup(playerEyesClosedTex, 0.12613, 0.08950, 0.03886, 0.005, 4, 0.010);
 playerFaceDecalClosed.visible = false;
 headGroup.add(playerFaceDecalClosed);
 
@@ -648,7 +649,7 @@ for (const t of playerMouthTex) {
 }
 const PLAYER_MOUTH_W = 0.200;
 const PLAYER_MOUTH_H = PLAYER_MOUTH_W * 620 / 1336;
-const PLAYER_MOUTH_Y = -0.0520;
+const PLAYER_MOUTH_Y = -0.0580;
 const playerMouthMeshes = [];
 for (let i = 0; i < playerMouthTex.length; i++) {
   const m = createFaceImage(playerMouthTex[i], PLAYER_MOUTH_W, PLAYER_MOUTH_H, 0, PLAYER_MOUTH_Y, 0.0058);
