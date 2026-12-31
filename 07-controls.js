@@ -644,8 +644,9 @@ el.addEventListener('pointermove', (e) => {
       lookLastX = e.clientX;
       lookLastY = e.clientY;
       camYaw -= dx * LOOK_SENS_YAW;
+      const pitchDelta = firstPersonMode ? -dy * LOOK_SENS_PITCH : dy * LOOK_SENS_PITCH;
       camPitch = THREE.MathUtils.clamp(
-        camPitch + dy * LOOK_SENS_PITCH,
+        camPitch + pitchDelta,
         firstPersonMode ? FP_PITCH_MIN : PITCH_MIN,
         firstPersonMode ? FP_PITCH_MAX : PITCH_MAX
       );
@@ -706,7 +707,7 @@ el.addEventListener('wheel', (e) => {
   if (firstPersonMode) {
     // In first person, scroll looks up and down.
     camPitch = THREE.MathUtils.clamp(
-      camPitch + e.deltaY * 0.0015,
+      camPitch - e.deltaY * 0.0015,
       FP_PITCH_MIN,
       FP_PITCH_MAX
     );
