@@ -453,9 +453,9 @@ const LUNA_HR = 0.18;
 function makeLunaFaceGroup(tex, w, h, y, lift, order, gap) {
   return makePlayerFaceGroup(tex, w * LUNA_FACE, h * LUNA_FACE, y * LUNA_FACE, lift, order, gap * LUNA_FACE, LUNA_HR);
 }
-const lunaFaceDecal = makeLunaFaceGroup(lunaEyesOpenTex, 0.1135, 0.0806, 0.03886, 0.005, 4, 0.010);
+const lunaFaceDecal = makeLunaFaceGroup(lunaEyesOpenTex, 0.102, 0.0725, 0.034, 0.005, 4, 0.014);
 npc2HeadGroup.add(lunaFaceDecal);
-const lunaFaceDecalClosed = makeLunaFaceGroup(lunaEyesClosedTex, 0.1135, 0.0806, 0.03886, 0.005, 4, 0.010);
+const lunaFaceDecalClosed = makeLunaFaceGroup(lunaEyesClosedTex, 0.102, 0.0725, 0.034, 0.005, 4, 0.014);
 lunaFaceDecalClosed.visible = false;
 npc2HeadGroup.add(lunaFaceDecalClosed);
 
@@ -470,9 +470,9 @@ for (const t of lunaMouthTex) {
   if ('colorSpace' in t) t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
 }
-const LUNA_MOUTH_W = 0.230 * LUNA_FACE;
+const LUNA_MOUTH_W = 0.260 * LUNA_FACE;
 const LUNA_MOUTH_H = LUNA_MOUTH_W * 620 / 1336;
-const LUNA_MOUTH_Y = -0.0580 * LUNA_FACE;
+const LUNA_MOUTH_Y = -0.0480 * LUNA_FACE;
 const lunaMouthMeshes = [];
 for (let i = 0; i < lunaMouthTex.length; i++) {
   const m = createFaceImage(lunaMouthTex[i], LUNA_MOUTH_W, LUNA_MOUTH_H, 0, LUNA_MOUTH_Y, 0.0058, 0, 1, LUNA_HR);
