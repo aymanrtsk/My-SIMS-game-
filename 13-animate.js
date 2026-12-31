@@ -1222,8 +1222,15 @@ function animate() {
     let pWantX;
     let pWantY;
     if (pStride < 0.2) {
-      // Test loop: while the player stands idle, move the pupils left and right.
-      pWantX = Math.sin(_gazePlayer.testT * 2.4) * 0.98;
+      // Test loop: while the player stands idle, move the pupils left and
+      // right, hold at each side, then move back.
+      const cyc = _gazePlayer.testT % 3.6;
+      let sideX;
+      if (cyc < 1.4) sideX = -1;
+      else if (cyc < 1.8) { const t = (cyc - 1.4) / 0.4; sideX = -1 + 2 * t * t * (3 - 2 * t); }
+      else if (cyc < 3.2) sideX = 1;
+      else { const t = (cyc - 3.2) / 0.4; sideX = 1 - 2 * t * t * (3 - 2 * t); }
+      pWantX = sideX;
       pWantY = 0;
     } else {
       pWantX = THREE.MathUtils.clamp(pEyeAimX * pGazeLookW + _gazePlayer.tx * pGazeIdleW, -1, 1);
@@ -1232,8 +1239,8 @@ function animate() {
     const pGazeK = 1 - Math.exp(-dt * 14);
     _gazePlayer.x += (pWantX - _gazePlayer.x) * pGazeK;
     _gazePlayer.y += (pWantY - _gazePlayer.y) * pGazeK;
-    // Up to 52 px left/right and 26 px up/down in the 1336 x 474 eye picture.
-    playerGazeUniform.value.set(_gazePlayer.x * 52 / 1336, _gazePlayer.y * 26 / 474);
+    // Up to 90 px left/right and 30 px up/down in the 1336 x 474 eye picture.
+    playerGazeUniform.value.set(_gazePlayer.x * 90 / 1336, _gazePlayer.y * 30 / 474);
   }
 
   // ===================== FEMALE NPC MOVEMENT + IDLE =====================
