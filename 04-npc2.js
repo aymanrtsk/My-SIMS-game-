@@ -433,7 +433,7 @@ npc2HeadGroup.position.set(0, 0.700 - NPC2_CHEST_Y, 0);
 npc2HeadGroup.scale.setScalar(FEMALE_BODY_TYPES.teen.headScale);
 npc2Chest.add(npc2HeadGroup);
 
-const npc2Head = addMesh(npc2HeadGroup, createSculptedHeadGeometry(0.27), skinMat);
+const npc2Head = addMesh(npc2HeadGroup, createSculptedHeadGeometry(0.08, 0.98, 1.00, 0.98), skinMat);
 npc2Head.receiveShadow = false;
 
 // Luna eyes: two flat pictures from images/luna. The open picture has the

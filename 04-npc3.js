@@ -379,7 +379,7 @@ npc3HeadGroup.position.set(0, 0.730 - NPC3_CHEST_Y, 0);
 npc3HeadGroup.scale.setScalar(NPC3_HEAD_SCALE);
 npc3Chest.add(npc3HeadGroup);
 
-const npc3Head = addMesh(npc3HeadGroup, createSculptedHeadGeometry(0.27), skinMat);
+const npc3Head = addMesh(npc3HeadGroup, createSculptedHeadGeometry(0.08, 0.98, 1.00, 0.98), skinMat);
 npc3Head.receiveShadow = false;
 
 for (const side of [-1, 1]) {

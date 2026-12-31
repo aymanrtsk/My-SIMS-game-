@@ -494,7 +494,7 @@ npcHeadGroup.position.set(0, 0.700 - NPC_CHEST_Y, 0);
 npcHeadGroup.scale.setScalar(FEMALE_BODY_TYPES.adult.headScale);
 npcChest.add(npcHeadGroup);
 
-const npcHead = addMesh(npcHeadGroup, createSculptedHeadGeometry(0.27), skinMat);
+const npcHead = addMesh(npcHeadGroup, createSculptedHeadGeometry(0.08, 0.98, 1.00, 0.98), skinMat);
 npcHead.receiveShadow = false;
 
 for (const side of [-1, 1]) {
