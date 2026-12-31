@@ -436,6 +436,78 @@ npc2Chest.add(npc2HeadGroup);
 const npc2Head = addMesh(npc2HeadGroup, createSculptedHeadGeometry(0.27), skinMat);
 npc2Head.receiveShadow = false;
 
+// Luna eyes: two flat pictures from images/luna. The open picture has the
+// eyes and brows. The closed picture is swapped in for the blink.
+const lunaEyesOpenTex = new THREE.TextureLoader().load('images/luna/eyes-open.png');
+const lunaEyesClosedTex = new THREE.TextureLoader().load('images/luna/eyes-closed.png');
+for (const t of [lunaEyesOpenTex, lunaEyesClosedTex]) {
+  if ('colorSpace' in t) t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+}
+// Luna's head is bigger than the player's, so scale the decal to match.
+const LUNA_FACE = 0.27 / 0.22;
+function makeLunaFaceGroup(tex, w, h, y, lift, order, gap) {
+  return makePlayerFaceGroup(tex, w * LUNA_FACE, h * LUNA_FACE, y * LUNA_FACE, lift, order, gap * LUNA_FACE, 0.27);
+}
+const lunaFaceDecal = makeLunaFaceGroup(lunaEyesOpenTex, 0.12613, 0.08950, 0.03886, 0.005, 4, 0.004);
+npc2HeadGroup.add(lunaFaceDecal);
+const lunaFaceDecalClosed = makeLunaFaceGroup(lunaEyesClosedTex, 0.12613, 0.08950, 0.03886, 0.005, 4, 0.004);
+lunaFaceDecalClosed.visible = false;
+npc2HeadGroup.add(lunaFaceDecalClosed);
+
+// Luna mouth: flat pictures from images/luna laid on the face like a sticker.
+const lunaMouthTex = [
+  new THREE.TextureLoader().load('images/luna/mouth-1-neutral.png'),
+  new THREE.TextureLoader().load('images/luna/mouth-2-open.png'),
+  new THREE.TextureLoader().load('images/luna/mouth-3-open-wide.png'),
+  new THREE.TextureLoader().load('images/luna/mouth-4-wide.png')
+];
+for (const t of lunaMouthTex) {
+  if ('colorSpace' in t) t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+}
+const LUNA_MOUTH_W = 0.200 * LUNA_FACE;
+const LUNA_MOUTH_H = LUNA_MOUTH_W * 620 / 1336;
+const LUNA_MOUTH_Y = -0.0580 * LUNA_FACE;
+const lunaMouthMeshes = [];
+for (let i = 0; i < lunaMouthTex.length; i++) {
+  const m = createFaceImage(lunaMouthTex[i], LUNA_MOUTH_W, LUNA_MOUTH_H, 0, LUNA_MOUTH_Y, 0.0058, 0, 1, 0.27);
+  m.renderOrder = 5;
+  m.visible = (i === 0);
+  npc2HeadGroup.add(m);
+  lunaMouthMeshes.push(m);
+}
+let lunaTalkAnim = 0;
+let lunaTalkClock = 0;
+let lunaMouthShown = 0;
+let lunaTalkPrev = 0;
+function startLunaTalk() {
+  lunaTalkAnim = 1.0;
+  lunaTalkClock = 0;
+}
+window.startLunaTalk = startLunaTalk;
+function updateLunaMouth(dt) {
+  const anim = (typeof npc2TalkAnim !== 'undefined') ? npc2TalkAnim : lunaTalkAnim;
+  if (anim > lunaTalkPrev + 0.001) lunaTalkClock = 0;
+  lunaTalkPrev = anim;
+  lunaTalkAnim = anim;
+  let idx = 0;
+  if (anim > 0) {
+    lunaTalkClock += dt;
+    const seq = [1, 2, 3, 2];
+    idx = seq[Math.floor(lunaTalkClock / 0.085) % seq.length];
+  } else {
+    lunaTalkClock = 0;
+  }
+  if (idx !== lunaMouthShown) {
+    lunaMouthShown = idx;
+    for (let i = 0; i < lunaMouthMeshes.length; i++) {
+      lunaMouthMeshes[i].visible = (i === idx);
+    }
+  }
+}
+window.updateLunaMouth = updateLunaMouth;
+
 for (const side of [-1, 1]) {
   const blush = new THREE.Mesh(new THREE.SphereGeometry(0.025, 14, 10), npc2BlushMat);
   blush.position.set(side * 0.086, -0.022, 0.143);
@@ -449,6 +521,9 @@ const npc2EyeL = createFlatEye('half', '#3d7d68', '#1a2e26', -1);
 const npc2EyeR = createFlatEye('half', '#3d7d68', '#1a2e26',  1);
 npc2HeadGroup.add(npc2EyeL.eyeGroup);
 npc2HeadGroup.add(npc2EyeR.eyeGroup);
+// The flat eyes are hidden because the picture eyes are used instead.
+npc2EyeL.eyeGroup.visible = false;
+npc2EyeR.eyeGroup.visible = false;
 
 // Eyebrows: flat pictures laid on the face like stickers.
 const npc2BrowL = createFlatBrow('female', '#4a2b19', -1);
@@ -475,6 +550,10 @@ npc2MouthGroup.add(npc2Mouth);
 const npc2MouthOpen = createFlatMouth('female', 0.088, 0.044, -0.056, true);
 npc2MouthOpen.visible = false;
 npc2MouthGroup.add(npc2MouthOpen);
+// The flat mouth is hidden because the picture mouths are used instead.
+npc2Mouth.visible = false;
+npc2MouthOpen.visible = false;
+npc2MouthGroup.visible = false;
 
 const npc2HairMesh = addMesh(npc2HeadGroup, createFemaleHairGeo2(), npc2HairMat);
 npc2HairMesh.receiveShadow = false;

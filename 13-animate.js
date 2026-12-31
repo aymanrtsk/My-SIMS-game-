@@ -1082,6 +1082,10 @@ function animate() {
       typeof npc2Mouth !== 'undefined' ? npc2Mouth : null,
       typeof npc2MouthOpen !== 'undefined' ? npc2MouthOpen : null
     );
+    if (typeof lunaMouthMeshes !== 'undefined') {
+      for (let i = 0; i < lunaMouthMeshes.length; i++) lunaMouthMeshes[i].visible = (i === 0);
+      if (typeof lunaMouthShown !== 'undefined') lunaMouthShown = 0;
+    }
     _closeDanceMouth(
       typeof npc3MouthGroup !== 'undefined' ? npc3MouthGroup : null,
       typeof npc3Mouth !== 'undefined' ? npc3Mouth : null,
@@ -1870,9 +1874,7 @@ function animate() {
 
     if (npc2TalkAnim > 0) npc2TalkAnim = Math.max(0, npc2TalkAnim - dt * 1.6);
     const talkBounce = Math.sin(npc2TalkAnim * Math.PI * 2) * 0.06;
-    updateTalkMouth(2, npc2TalkAnim,
-      typeof npc2Mouth !== 'undefined' ? npc2Mouth : null,
-      typeof npc2MouthOpen !== 'undefined' ? npc2MouthOpen : null, dt);
+    if (typeof updateLunaMouth === 'function') updateLunaMouth(dt);
 
     // ---- NPC base pose: Luna model walk with strong hip swing ----
     const npcIdleBend = 0.18 * nIdleW;
@@ -2097,9 +2099,9 @@ function animate() {
       THREE.MathUtils.clamp((targetHeadYaw - npc2HeadYaw) * 3.0, -1, 1),
       -THREE.MathUtils.clamp((targetHeadPitch - npc2HeadPitch) * 3.0, -1, 1),
       nLookW, dt);
-    for (const eye of [npc2EyeL, npc2EyeR]) {
-      setFlatEyeClosed(eye, npc2FinalEyeSY < 0.55);
-    }
+    const lunaClosed = npc2FinalEyeSY < 0.55;
+    if (typeof lunaFaceDecal !== 'undefined') lunaFaceDecal.visible = !lunaClosed;
+    if (typeof lunaFaceDecalClosed !== 'undefined') lunaFaceDecalClosed.visible = lunaClosed;
   }
   if (typeof npc3 !== 'undefined' && typeof npc3Hips !== 'undefined' && !npc3InRagdoll) {
 

@@ -600,11 +600,11 @@ for (const t of [playerEyesOpenTex, playerEyesClosedTex]) {
 }
 // Each picture is cut in two halves, one for each eye. The halves meet at
 // the face center, and the sizes keep the eye centers at the same x as before.
-function makePlayerFaceGroup(tex, w, h, y, lift = 0.005, order = 4, gap = 0) {
+function makePlayerFaceGroup(tex, w, h, y, lift = 0.005, order = 4, gap = 0, hr = 0.18) {
   const grp = new THREE.Group();
   const x = w / 2 - gap;   // gap moves each half toward the face center
-  const left = createFaceImage(tex, w, h, -x, y, lift, 0, 0.5);
-  const right = createFaceImage(tex, w, h, x, y, lift, 0.5, 1);
+  const left = createFaceImage(tex, w, h, -x, y, lift, 0, 0.5, hr);
+  const right = createFaceImage(tex, w, h, x, y, lift, 0.5, 1, hr);
   left.renderOrder = order;
   right.renderOrder = order;
   grp.add(left, right);

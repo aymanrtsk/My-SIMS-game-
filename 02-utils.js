@@ -863,8 +863,7 @@ function makeBrowTexture(style, color, flip) {
 
 // Flat face picture bent to follow the head. Returns a mesh.
 // xCenter/yCenter: where the picture sits on the face. lift: small gap above the skin.
-function createFaceImage(tex, width, height, xCenter, yCenter, lift, u0 = 0, u1 = 1) {
-  const hr = 0.18;
+function createFaceImage(tex, width, height, xCenter, yCenter, lift, u0 = 0, u1 = 1, hr = 0.18) {
   const geo = new THREE.PlaneGeometry(width, height, 20, 14);
   if (u0 !== 0 || u1 !== 1) {
     // Use only a part of the picture, from u0 to u1.
