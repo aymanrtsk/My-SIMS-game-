@@ -446,8 +446,10 @@ for (const t of [lunaEyesOpenTex, lunaEyesClosedTex]) {
 }
 // Luna's head is bigger than the player's, so scale the decal to match.
 const LUNA_FACE = 0.27 / 0.22;
-// Face curvature radius, matching the player's ratio (0.18 / 0.22).
-const LUNA_HR = 0.18 * (0.27 / 0.22);
+// Face curvature radius must match the actual head sphere radius (0.18 in
+// local space). The head group scale (1.06) handles Luna's bigger head, so
+// do not scale the radius here; scaling it made the face float away.
+const LUNA_HR = 0.18;
 function makeLunaFaceGroup(tex, w, h, y, lift, order, gap) {
   return makePlayerFaceGroup(tex, w * LUNA_FACE, h * LUNA_FACE, y * LUNA_FACE, lift, order, gap * LUNA_FACE, LUNA_HR);
 }
