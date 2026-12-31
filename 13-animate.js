@@ -248,6 +248,7 @@ const _lookStNpc3 = { head: null, timer: 0 };
 const _gazeNpc1 = { x: 0, y: 0, tx: 0, ty: 0, timer: 1.4 };
 const _gazeNpc2 = { x: 0, y: 0, tx: 0, ty: 0, timer: 2.2 };
 const _gazeNpc3 = { x: 0, y: 0, tx: 0, ty: 0, timer: 3.0 };
+const _gazePlayer = { x: 0, y: 0, tx: 0, ty: 0, timer: 1.8 };
 function updateEyeGaze(eyes, st, lookX, lookY, lookW, dt) {
   st.timer -= dt;
   if (st.timer <= 0) {
@@ -1186,6 +1187,33 @@ function animate() {
   if (playerFaceDecal.visible === playerBlinkClosed) {
     playerFaceDecal.visible = !playerBlinkClosed;
     playerFaceDecalClosed.visible = playerBlinkClosed;
+    if (typeof playerIrisDecal !== 'undefined') playerIrisDecal.visible = !playerBlinkClosed;
+  }
+  // ---- Player iris look toward the nearest character (or a small idle glance) ----
+  _gazePlayer.timer -= dt;
+  if (_gazePlayer.timer <= 0) {
+    _gazePlayer.timer = 1.4 + Math.random() * 2.6;
+    if (Math.random() < 0.75) {
+      _gazePlayer.tx = (Math.random() - 0.5) * 1.3;
+      _gazePlayer.ty = (Math.random() - 0.5) * 0.9;
+    } else {
+      _gazePlayer.tx = 0;
+      _gazePlayer.ty = 0;
+    }
+  }
+  if (typeof playerGazeUniform !== 'undefined') {
+    const pGazeBound = (typeof pGazeW === 'number') ? pGazeW : 0;
+    const pLookErrX = THREE.MathUtils.clamp((pTargetYaw - playerHeadYaw) * 3.0, -1, 1);
+    const pLookErrY = -THREE.MathUtils.clamp((pTargetPitch - playerHeadPitch) * 3.0, -1, 1);
+    const pGazeLookW = THREE.MathUtils.clamp(pGazeBound, 0, 1) * 0.85;
+    const pGazeIdleW = 1 - pGazeLookW;
+    const pWantX = pLookErrX * pGazeLookW + _gazePlayer.tx * pGazeIdleW;
+    const pWantY = pLookErrY * pGazeLookW + _gazePlayer.ty * pGazeIdleW;
+    const pGazeK = 1 - Math.exp(-dt * 14);
+    _gazePlayer.x += (pWantX - _gazePlayer.x) * pGazeK;
+    _gazePlayer.y += (pWantY - _gazePlayer.y) * pGazeK;
+    // Up to 40 px left/right and 24 px up/down in the 1336 x 474 eye picture.
+    playerGazeUniform.value.set(_gazePlayer.x * 40 / 1336, _gazePlayer.y * 24 / 474);
   }
 
   // ===================== FEMALE NPC MOVEMENT + IDLE =====================
