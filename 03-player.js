@@ -611,10 +611,10 @@ function makePlayerFaceGroup(tex, w, h, y, lift = 0.005, order = 4, gap = 0) {
   return grp;
 }
 // Open and closed eyes are both 1336 x 474, so they line up in the same place.
-// gap 0.010 pulls the two halves 0.010 closer to the face center.
-const playerFaceDecal = makePlayerFaceGroup(playerEyesOpenTex, 0.12613, 0.08950, 0.03886, 0.005, 4, 0.010);
+// gap 0.004 pulls the two halves 0.004 closer to the face center.
+const playerFaceDecal = makePlayerFaceGroup(playerEyesOpenTex, 0.12613, 0.08950, 0.03886, 0.005, 4, 0.004);
 headGroup.add(playerFaceDecal);
-const playerFaceDecalClosed = makePlayerFaceGroup(playerEyesClosedTex, 0.12613, 0.08950, 0.03886, 0.005, 4, 0.010);
+const playerFaceDecalClosed = makePlayerFaceGroup(playerEyesClosedTex, 0.12613, 0.08950, 0.03886, 0.005, 4, 0.004);
 playerFaceDecalClosed.visible = false;
 headGroup.add(playerFaceDecalClosed);
 
