@@ -590,8 +590,8 @@ for (const side of [-1, 1]) {
   headGroup.add(blush);
 }
 
-// Player eyes: two flat pictures from images/player. The open picture has the
-// eyes and irises. The closed picture is swapped in for the blink.
+// Player eyes: two flattened pictures from images/player. The open picture has
+// the eyes and irises. The closed picture is swapped in for the blink.
 const playerEyesOpenTex = new THREE.TextureLoader().load('images/player/eyes-open.png');
 const playerEyesClosedTex = new THREE.TextureLoader().load('images/player/eyes-closed.png');
 for (const t of [playerEyesOpenTex, playerEyesClosedTex]) {
@@ -610,10 +610,10 @@ function makePlayerFaceGroup(tex, w, h, y, lift = 0.005, order = 4) {
   grp.add(left, right);
   return grp;
 }
-// Open eyes (eyes-open.png): 1336 x 474. Closed eyes (eyes-closed.png): 1286 x 448.
+// Open and closed eyes are both 1336 x 474, so they line up in the same place.
 const playerFaceDecal = makePlayerFaceGroup(playerEyesOpenTex, 0.11466, 0.08136, 0.03886);
 headGroup.add(playerFaceDecal);
-const playerFaceDecalClosed = makePlayerFaceGroup(playerEyesClosedTex, 0.11037, 0.07690, 0.04110);
+const playerFaceDecalClosed = makePlayerFaceGroup(playerEyesClosedTex, 0.11466, 0.08136, 0.03886);
 playerFaceDecalClosed.visible = false;
 headGroup.add(playerFaceDecalClosed);
 
