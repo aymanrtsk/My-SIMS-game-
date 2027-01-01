@@ -240,17 +240,30 @@ let hipArousal = 0;         // 0 = soft, 1 = fully up
 let hipPartLenCur = HIP_PART_LEN;
 const _hpTargetDir = new THREE.Vector3();
 const _hpMouth = new THREE.Vector3();
-const _hpBaseW = new THREE.Vector3();
-let _hpMouthFwdX = 0, _hpMouthFwdZ = 1;
 const _hpHeadQ = new THREE.Quaternion();
 const _hpAim = new THREE.Vector3();
-const _hpMid = new THREE.Vector3();
-// When the tip is deep inside her mouth, the aim direction is held (latched).
-// So it does not chase her head point and wiggle when he pushes fully in.
-let hipMouthIn = false;
-const _hpMouthDir = new THREE.Vector3();
 // How far inside her head the aim point is, behind the lips.
 const HIP_MOUTH_INSIDE = 0.078;
+// Luna's mouth point in her head local space, including her head scale (1.06).
+// It sits on the mouth picture, a little inside the face.
+const HIP_LUNA_MOUTH = new THREE.Vector3(
+  0,
+  -0.0480 * (0.27 / 0.22) * 1.06,
+  0.143 * 1.06
+);
+// Chloe's and Mia's mouth picture point in their head local space, including
+// their head scale. It sits on the mouth picture, a little inside the face,
+// the same way as Luna's mouth point.
+const HIP_CHLOE_MOUTH = new THREE.Vector3(
+  0,
+  -0.056 * 1.04,
+  0.1628 * 0.834 * 1.04
+);
+const HIP_MIA_MOUTH = new THREE.Vector3(
+  0,
+  -0.056 * 1.36,
+  0.1628 * 0.834 * 1.36
+);
 
 function hipNearestNpcDist() {
   let best = Infinity;
@@ -366,6 +379,7 @@ function updatePlayerHipPart(dt) {
   }
   // During the Sync Dance with Chloe or Luna, the part points at her mouth.
   let mouthW = 0;
+  let mouthHold = 0;
   let _hpMouthObj = null;
   if (typeof activeNpc !== 'undefined') {
     if (activeNpc === 1 && typeof npcMouthGroup !== 'undefined') _hpMouthObj = npcMouthGroup;
@@ -374,55 +388,50 @@ function updatePlayerHipPart(dt) {
   }
   if (typeof syncDanceBlend !== 'undefined' && syncDanceBlend > 0.001 && _hpMouthObj) {
     _hpMouthObj.getWorldPosition(_hpMouth);
-    // The tip aims at a point inside her mouth, a few centimeters behind the lips.
     const _hpHeadObj = (typeof activeNpc !== 'undefined' && activeNpc === 3)
       ? (typeof npc3HeadGroup !== 'undefined' ? npc3HeadGroup : null)
       : ((typeof activeNpc !== 'undefined' && activeNpc === 2)
         ? (typeof npc2HeadGroup !== 'undefined' ? npc2HeadGroup : null)
         : (typeof npcHeadGroup !== 'undefined' ? npcHeadGroup : null));
+    // Aim at the point on her mouth picture, a little inside her face.
     if (_hpHeadObj) {
+      _hpHeadObj.getWorldPosition(_hpMouth);
       _hpHeadObj.getWorldQuaternion(_hpHeadQ);
-      _hpAim.set(0, 0, -HIP_MOUTH_INSIDE).applyQuaternion(_hpHeadQ);
+      if (typeof activeNpc !== 'undefined' && activeNpc === 2) {
+        _hpAim.copy(HIP_LUNA_MOUTH);
+      } else if (typeof activeNpc !== 'undefined' && activeNpc === 3) {
+        _hpAim.copy(HIP_MIA_MOUTH);
+      } else {
+        _hpAim.copy(HIP_CHLOE_MOUTH);
+      }
+      _hpAim.applyQuaternion(_hpHeadQ);
       _hpMouth.add(_hpAim);
     }
-    if (typeof hipPartBase !== 'undefined') hipPartBase.getWorldPosition(_hpBaseW);
-    else _hpBaseW.copy(_hpAnchor);
+    // Distance from the hips point to her lips.
+    const hpLipDist = _hpMouth.distanceTo(_hpAnchor);
+    // When he pushes fully in, his hips pass her mouth point. Then keep the
+    // aim point a little in front of the hips, so the part stays at her mouth
+    // height and points forward into her mouth. It does not turn back out.
     if (typeof player !== 'undefined') {
-      _hpMouthFwdX = Math.sin(player.rotation.y);
-      _hpMouthFwdZ = Math.cos(player.rotation.y);
-    }
-    // Keep the aim point in front of the base. If he pushes fully in, it stays
-    // a little ahead, so the part keeps pointing forward and does not turn back.
-    const baseAhead = (_hpMouth.x - _hpBaseW.x) * _hpMouthFwdX + (_hpMouth.z - _hpBaseW.z) * _hpMouthFwdZ;
-    if (baseAhead < 0.02) {
-      const fix = 0.02 - baseAhead;
-      _hpMouth.x += _hpMouthFwdX * fix;
-      _hpMouth.z += _hpMouthFwdZ * fix;
-    }
-    // Latch the aim when the tip reaches the mouth, or when her mouth is very
-    // close to the base (fully pushed in). Hold the direction while deep inside.
-    const tipToMouth = Math.hypot(_hpP.x - _hpMouth.x, _hpP.y - _hpMouth.y, _hpP.z - _hpMouth.z);
-    const mouthD = Math.hypot(_hpMouth.x - _hpBaseW.x, _hpMouth.y - _hpBaseW.y, _hpMouth.z - _hpBaseW.z);
-    // Forward distance of the aim point and of the tip, from the base.
-    const aimFwd = (_hpMouth.x - _hpBaseW.x) * _hpMouthFwdX + (_hpMouth.z - _hpBaseW.z) * _hpMouthFwdZ;
-    const tipFwd = (_hpP.x - _hpBaseW.x) * _hpMouthFwdX + (_hpP.z - _hpBaseW.z) * _hpMouthFwdZ;
-    if (!hipMouthIn) {
-      // The tip reached her mouth (halfway in), or her mouth is right at the base.
-      if ((tipToMouth < hipPartLenCur * 0.5 && aimFwd < tipFwd + 0.06) || mouthD < 0.09) {
-        _hpTargetDir.copy(_hpMouth).sub(_hpBaseW);
-        if (_hpTargetDir.lengthSq() > 1e-8) {
-          _hpMouthDir.copy(_hpTargetDir).normalize();
-          hipMouthIn = true;
-        }
+      const fwdX = Math.sin(player.rotation.y);
+      const fwdZ = Math.cos(player.rotation.y);
+      const ahead = (_hpMouth.x - _hpAnchor.x) * fwdX + (_hpMouth.z - _hpAnchor.z) * fwdZ;
+      const MIN_AHEAD = 0.05;
+      if (ahead < MIN_AHEAD) {
+        const fix = MIN_AHEAD - ahead;
+        _hpMouth.x += fwdX * fix;
+        _hpMouth.z += fwdZ * fix;
       }
-    } else if (aimFwd > tipFwd + 0.08) {
-      // Her mouth is clearly in front of the tip again: aim at the inside point.
-      hipMouthIn = false;
     }
+    // The part is held still in her mouth only while its tip reaches her lips.
+    // When he pulls back and the tip leaves her mouth, the part is free again
+    // and jiggles. While the tip is in her mouth, it does not jiggle.
+    const hpReach = hipPartLenCur;
+    const hpInMouth = Math.max(0, Math.min(1, (hpReach - hpLipDist) / 0.04));
     mouthW = Math.min(1, syncDanceBlend);
+    mouthHold = mouthW * hpInMouth;
+    // He stays aroused for the whole dance, so the free part stands up and jiggles.
     wantA = Math.max(wantA, mouthW);
-  } else {
-    hipMouthIn = false;
   }
   const aRate = wantA > hipArousal ? 0.18 : 0.5;
   hipArousal += (wantA - hipArousal) * (1 - Math.exp(-stepDt * aRate));
@@ -440,13 +449,15 @@ function updatePlayerHipPart(dt) {
 
   const steps = 4;
   const h = stepDt / steps;
+  // While the tip is in her mouth, hold it there. Out of her mouth it is free.
+  const inMouthW = mouthHold;
   // More drag when hard: the swing and jiggle get smaller, but never stop.
-  // In her mouth the part is calmer: more air drag, so it does not jiggle like crazy.
-  const airDrag = 1.6 + 1.6 * a + 3.6 * mouthW;
+  // In her mouth a lot of drag stops the jiggle, so the part stays still.
+  const airDrag = 1.6 + 1.6 * a + 3.6 * mouthW + 26 * inMouthW;
 
   for (let s = 0; s < steps; s++) {
-    // Gravity pulls the tip down.
-    _hpV.y -= 9.8 * h;
+    // Gravity pulls the tip down. Her mouth holds it, so it does not droop.
+    _hpV.y -= 9.8 * h * (1 - 0.98 * inMouthW);
     _hpP.addScaledVector(_hpV, h);
 
     // The part stays tied to the hips: the tip stays one length from the anchor.
@@ -465,27 +476,25 @@ function updatePlayerHipPart(dt) {
 
     // When aroused, a real force lifts the part toward the front and up.
     // No position changes: it is a spring force, so the swing stays real physics.
-    if (a > 0.001) {
+    if (a > 0.001 || mouthW > 0.001) {
       _hpDir.subVectors(_hpP, _hpAnchor);
       const curLen = _hpDir.length() || 0.0001;
       _hpDir.multiplyScalar(1 / curLen);
       if (mouthW > 0.001) {
-        if (hipMouthIn) {
-          // Deep inside: keep the held direction, do not chase her head.
-          _hpTargetDir.copy(_hpMouthDir);
-        } else {
-          // The middle of the part targets the point inside her mouth.
-          _hpMid.copy(_hpAnchor).addScaledVector(_hpDir, hipPartLenCur * 0.5);
-          _hpTargetDir.copy(_hpMouth).sub(_hpMid);
-          if (_hpTargetDir.lengthSq() > 1e-8) _hpTargetDir.normalize();
-          else _hpTargetDir.copy(_hpMouth).sub(_hpAnchor).normalize();
-        }
+        // Held in her mouth: point from the hips to the point inside her
+        // mouth again every step. It follows her head and does not move
+        // around when the hips shake.
+        _hpTargetDir.copy(_hpMouth).sub(_hpAnchor);
+        if (_hpTargetDir.lengthSq() > 1e-8) _hpTargetDir.normalize();
+        else _hpTargetDir.copy(_hpDir);
       } else {
         _hpTargetDir.copy(HIP_PART_STAND_DIR).applyQuaternion(_hpHipsQ);
       }
       const along = _hpDir.dot(_hpTargetDir);
       _hpRel.copy(_hpTargetDir).addScaledVector(_hpDir, -along);
-      _hpV.addScaledVector(_hpRel, a * (34 + 26 * mouthW) * h);
+      // In her mouth the pull is much stronger, so the part stays on target.
+      const pull = a * (34 + 26 * mouthW) + inMouthW * 260;
+      _hpV.addScaledVector(_hpRel, pull * h);
     }
   }
 

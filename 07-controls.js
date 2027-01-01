@@ -493,8 +493,12 @@ let camYaw = 0;
 let camPitch = Math.asin(0.8);
 const PITCH_MIN = 0.30;
 const PITCH_MAX = 1.35;
-const FP_PITCH_MIN = -1.45;
-const FP_PITCH_MAX = 0.9;
+const FP_PITCH_MIN = -1.52;
+const FP_PITCH_MAX = 1.25;
+// First-person eye point, measured from the center of the player's head.
+const FP_EYE_UP = 0.039;
+const FP_EYE_FWD = 0.24;
+const _fpHeadPos = new THREE.Vector3(0, 1.684, 0);
 
 const MIN_ZOOM = 0.14;
 const MIN_CAM_DIST = 0.8;
@@ -504,6 +508,15 @@ let firstPersonMode = false;
 let wasFirstPerson = false;
 let baseDist = 8;
 let camDist = 8;
+
+// First-person zoom: hold the zoom input to zoom in smoothly.
+// Let go and the view goes back to the neutral first-person shape.
+const FP_FOV = 90;
+const FP_ZOOM_FOV = 38;
+let fpZoom = 0;        // 0 = neutral, 1 = fully zoomed in
+let fpZoomHold = false; // true while the zoom input is held
+let fpWheelHold = 0;   // short zoom hold after a wheel zoom-in
+let fpZoomLast = performance.now();
 
 function updateCamDistance() {
   const aspect = window.innerWidth / window.innerHeight;
@@ -527,40 +540,75 @@ const camLookTarget = new THREE.Vector3();
 function placeCamera() {
   const firstPerson = (zoomFactor <= MIN_ZOOM + 0.001);
   if (firstPerson && !wasFirstPerson) {
-    // Sync the view to where the player is facing when entering first person.
-    camYaw = player.rotation.y;
+    // In third person, camYaw points from the player to the camera, so the
+    // view looks the other way. Flip it to keep the same view direction.
+    camYaw += Math.PI;
     camPitch = 0;
-    camera.fov = 90;
+    fpZoom = 0;
+    fpZoomHold = false;
+    fpWheelHold = 0;
+    fpZoomLast = performance.now();
+    camera.fov = FP_FOV;
     camera.updateProjectionMatrix();
   }
   if (!firstPerson && wasFirstPerson) {
+    // Back to third person: camYaw points from the player to the camera again.
+    camYaw += Math.PI;
+    // First-person pitch can be far outside the orbit range. Clamp it so the
+    // camera does not go under the floor or over the head.
+    camPitch = THREE.MathUtils.clamp(camPitch, PITCH_MIN, PITCH_MAX);
+    fpZoom = 0;
+    fpZoomHold = false;
+    fpWheelHold = 0;
     camera.fov = 55;
     camera.updateProjectionMatrix();
   }
   wasFirstPerson = firstPerson;
   firstPersonMode = firstPerson;
   if (typeof headGroup !== 'undefined') headGroup.visible = !firstPerson;
+  // Hide the neck too, so looking down does not show it.
+  if (typeof neckGroup !== 'undefined') neckGroup.visible = !firstPerson;
   // When fully zoomed in, switch to first-person view of the player.
   if (firstPerson) {
+    // Smooth zoom: ramp the zoom in while the input is held, and ramp it
+    // back to neutral when the input is let go.
+    const zNow = performance.now();
+    const zdt = Math.min((zNow - fpZoomLast) / 1000, 0.05);
+    fpZoomLast = zNow;
+    if (fpWheelHold > 0) fpWheelHold = Math.max(0, fpWheelHold - zdt);
+    const zTarget = (fpZoomHold || fpWheelHold > 0) ? 1 : 0;
+    const zRate = zTarget > fpZoom ? 6.5 : 5;
+    fpZoom += (zTarget - fpZoom) * (1 - Math.exp(-zdt * zRate));
+    if (Math.abs(fpZoom - zTarget) < 0.002) fpZoom = zTarget;
+    const zFov = FP_FOV - (FP_FOV - FP_ZOOM_FOV) * fpZoom;
+    if (Math.abs(camera.fov - zFov) > 0.001) {
+      camera.fov = zFov;
+      camera.updateProjectionMatrix();
+    }
     const cp = Math.cos(camPitch);
     const sp = Math.sin(camPitch);
-    const fwdX = Math.sin(camYaw) * cp;
-    const fwdY = sp;
-    const fwdZ = Math.cos(camYaw) * cp;
-    const headY = player.position.y + 1.70;
-    // Sit a little in front of and above the face so the head is not seen.
+    const fwdX = Math.sin(camYaw);
+    const fwdZ = Math.cos(camYaw);
+    // Put the camera at the player's eyes, so the view moves with the body.
+    _fpHeadPos.set(player.position.x, player.position.y + 1.684, player.position.z);
+    if (typeof headGroup !== 'undefined') {
+      headGroup.updateWorldMatrix(true, false);
+      headGroup.getWorldPosition(_fpHeadPos);
+    }
     camera.position.set(
-      player.position.x + fwdX * 0.6,
-      headY + fwdY * 0.6 + 0.08,
-      player.position.z + fwdZ * 0.6
+      player.position.x + fwdX * FP_EYE_FWD,
+      _fpHeadPos.y + FP_EYE_UP,
+      player.position.z + fwdZ * FP_EYE_FWD
     );
     camera.lookAt(
-      player.position.x + fwdX * 5,
-      headY + fwdY * 5,
-      player.position.z + fwdZ * 5
+      camera.position.x + fwdX * cp * 5,
+      camera.position.y + sp * 5,
+      camera.position.z + fwdZ * cp * 5
     );
     // Face the way the camera looks while in first person.
     player.rotation.y = camYaw;
+    // Keep the orbit target on the player, so leaving first person is smooth.
+    camLook.set(player.position.x, camFocusY, player.position.z);
     return;
   }
   const cp = Math.cos(camPitch);
@@ -606,6 +654,16 @@ function rightPairMidY() {
 }
 
 el.addEventListener('pointerdown', (e) => {
+  // Right mouse button in first person: hold to zoom in.
+  if (e.pointerType === 'mouse' && e.button === 2) {
+    if (firstPersonMode) {
+      fpZoomHold = true;
+      el.setPointerCapture(e.pointerId);
+      e.preventDefault();
+    }
+    return;
+  }
+
   const isLeft = e.clientX < window.innerWidth * 0.5;
 
   if (isLeft) {
@@ -627,11 +685,18 @@ el.addEventListener('pointerdown', (e) => {
       lookId = null;
       pinchPrev = rightPairDistance();
       pinchMidY = rightPairMidY();
+      // Two fingers on the right in first person: hold to zoom in.
+      if (firstPersonMode) fpZoomHold = true;
     }
   }
 
   el.setPointerCapture(e.pointerId);
   if (hint) hint.style.opacity = '0';
+});
+
+// A lost mouse capture also ends the zoom hold.
+el.addEventListener('lostpointercapture', (e) => {
+  if (e.pointerType === 'mouse') fpZoomHold = false;
 });
 
 el.addEventListener('pointermove', (e) => {
@@ -688,6 +753,11 @@ el.addEventListener('pointermove', (e) => {
 });
 
 function releasePointer(e) {
+  // Right mouse button let go: stop the first-person zoom.
+  if (e.pointerType === 'mouse' && e.button === 2) {
+    fpZoomHold = false;
+    return;
+  }
   if (stick.active && e.pointerId === stick.id) {
     stick.active = false;
     stick.id = null;
@@ -699,6 +769,8 @@ function releasePointer(e) {
     rightPointers.delete(e.pointerId);
     pinchPrev = 0;
     pinchMidY = 0;
+    // One finger left: the first-person zoom goes back to neutral.
+    fpZoomHold = false;
 
     if (rightPointers.size === 1) {
       const entry = rightPointers.entries().next().value;
@@ -715,17 +787,20 @@ function releasePointer(e) {
 el.addEventListener('pointerup', releasePointer);
 el.addEventListener('pointercancel', releasePointer);
 
+el.addEventListener('contextmenu', (e) => {
+  e.preventDefault();
+});
+
 el.addEventListener('wheel', (e) => {
   e.preventDefault();
-  if (firstPersonMode) {
-    // In first person, scroll looks up and down.
-    camPitch = THREE.MathUtils.clamp(
-      camPitch - e.deltaY * 0.0015,
-      FP_PITCH_MIN,
-      FP_PITCH_MAX
-    );
+  // In first person, a wheel zoom-in holds the zoom briefly, then it goes
+  // back to neutral. A wheel zoom-out leaves first person.
+  if (firstPersonMode && e.deltaY < 0) {
+    fpWheelHold = 0.5;
     return;
   }
+  // The wheel always zooms, in every mode. This lets the user leave first
+  // person with the wheel. In first person, drag to look up and down.
   zoomFactor = THREE.MathUtils.clamp(
     zoomFactor * (1 + e.deltaY * 0.0012),
     MIN_ZOOM,

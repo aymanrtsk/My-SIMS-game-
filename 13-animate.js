@@ -624,7 +624,7 @@ function animate() {
   let pTurnCrouch = 0;
   let pStepEnv = 0;
 
-  if (!anyHug && !playerTurnActive) {
+  if (!anyHug && !playerTurnActive && !firstPersonMode) {
     const turnX = (tvx !== 0 || tvz !== 0) ? tvx : velX;
     const turnZ = (tvx !== 0 || tvz !== 0) ? tvz : velZ;
     const turnMag = Math.hypot(turnX, turnZ);
@@ -747,7 +747,7 @@ function animate() {
   let pBodyTargetYaw = 0;
   let pBodyTargetPitch = 0;
 
-  if (!anyHug && !handHolding && !npcInRagdoll && pLookHead && pdist < 5.2 && pdist > 0.15) {
+  if (!anyHug && !handHolding && !npcInRagdoll && !firstPersonMode && pLookHead && pdist < 5.2 && pdist > 0.15) {
     const pLookW = smoothstep(5.2, 2.8, pdist) * (1 - 0.35 * pStride) * (1 - 0.9 * pTurnEnv);
 
     pLookHead.localToWorld(_lookTarget.set(0, 0.018, 0.160));
@@ -1077,15 +1077,14 @@ function animate() {
       }
     };
     _closeDanceMouth(
-      typeof npcMouthGroup !== 'undefined' ? npcMouthGroup : null,
-      typeof npcMouth !== 'undefined' ? npcMouth : null,
-      typeof npcMouthOpen !== 'undefined' ? npcMouthOpen : null
-    );
-    _closeDanceMouth(
       typeof npc2MouthGroup !== 'undefined' ? npc2MouthGroup : null,
       typeof npc2Mouth !== 'undefined' ? npc2Mouth : null,
       typeof npc2MouthOpen !== 'undefined' ? npc2MouthOpen : null
     );
+    if (typeof chloeMouthMeshes !== 'undefined') {
+      for (let i = 0; i < chloeMouthMeshes.length; i++) chloeMouthMeshes[i].visible = (i === 0);
+      if (typeof chloeMouthShown !== 'undefined') chloeMouthShown = 0;
+    }
     if (typeof lunaMouthMeshes !== 'undefined') {
       for (let i = 0; i < lunaMouthMeshes.length; i++) lunaMouthMeshes[i].visible = (i === 0);
       if (typeof lunaMouthShown !== 'undefined') lunaMouthShown = 0;
@@ -1433,9 +1432,7 @@ function animate() {
 
     if (npcTalkAnim > 0) npcTalkAnim = Math.max(0, npcTalkAnim - dt * 1.6);
     const talkBounce = Math.sin(npcTalkAnim * Math.PI * 2) * 0.06;
-    updateTalkMouth(1, npcTalkAnim,
-      typeof npcMouth !== 'undefined' ? npcMouth : null,
-      typeof npcMouthOpen !== 'undefined' ? npcMouthOpen : null, dt);
+    if (typeof updateChloeMouth === 'function') updateChloeMouth(dt);
 
     // ---- NPC base pose: foot-locked walk, longer steps, a smaller hip swing ----
     const npcStancePhase = npcWalkPhase - Math.PI * 0.6;
@@ -2783,8 +2780,9 @@ function animate() {
 
       // Head looks up toward player
       _sdNpcHeadGroup.position.x = 0;
-      // Mia lifts her head a little in this dance.
-      const sdHeadRX = sdIsMia ? -0.80 : -0.62;
+      // Mia and Luna lift their heads a little in this dance.
+      const sdIsLuna = (typeof activeNpc !== 'undefined' && activeNpc === 2);
+      const sdHeadRX = sdIsMia ? -0.80 : (sdIsLuna ? -0.80 : -0.62);
       _sdNpcHeadGroup.rotation.x = THREE.MathUtils.lerp(_sdNpcHeadGroup.rotation.x, sdHeadRX + syncBreath * 2.0, syncP);
       _sdNpcHeadGroup.rotation.y = THREE.MathUtils.lerp(_sdNpcHeadGroup.rotation.y, 0.05 * Math.sin(syncDanceTime * 1.2), syncP);
       _sdNpcHeadGroup.rotation.z = THREE.MathUtils.lerp(_sdNpcHeadGroup.rotation.z, 0.06 + sj * 0.04, syncP);
@@ -2831,9 +2829,13 @@ function animate() {
       }
 
       const syncReboundAmt = syncRebound.x * syncP;
-      _sdNpcSpine.rotation.x -= syncReboundAmt * 0.55;
+      // Sync Dance system: on a push she leans back at the waist and tips her
+      // head down to keep her mouth on the part. Her knees and feet stay
+      // planted on the ground. So the part stays in her mouth.
+      // Mia is shorter, so her waist leans back more to move her mouth the same.
+      _sdNpcSpine.rotation.x -= syncReboundAmt * (sdIsMia ? 0.91 : 0.67);
       _sdNpcSpine.rotation.z += syncReboundAmt * 0.12;
-      _sdNpcHeadGroup.rotation.x -= syncReboundAmt * 0.50;
+      _sdNpcHeadGroup.rotation.x += syncReboundAmt * 1.33;
       _sdNpcHeadGroup.rotation.y += syncReboundAmt * 0.25;
       _sdNpcHeadGroup.rotation.z += syncReboundAmt * 0.20;
 
@@ -2887,11 +2889,13 @@ function animate() {
         let sdClosed = null;
         let sdOpen = null;
         if (activeNpc === 1) {
-          if (typeof npcMouth !== 'undefined') sdClosed = npcMouth;
-          if (typeof npcMouthOpen !== 'undefined') sdOpen = npcMouthOpen;
+          // Chloe uses the O shape mouth (picture 5) during the Sync Dance.
+          if (typeof chloeMouthMeshes !== 'undefined' && chloeMouthMeshes.length > 0) sdClosed = chloeMouthMeshes[0];
+          if (typeof chloeMouthMeshes !== 'undefined' && chloeMouthMeshes.length > 4) sdOpen = chloeMouthMeshes[4];
         } else if (activeNpc === 2) {
+          // Luna uses the O shape mouth (picture 5) during the Sync Dance.
           if (typeof lunaMouthMeshes !== 'undefined' && lunaMouthMeshes.length > 0) sdClosed = lunaMouthMeshes[0];
-          if (typeof lunaMouthMeshes !== 'undefined' && lunaMouthMeshes.length > 3) sdOpen = lunaMouthMeshes[3];
+          if (typeof lunaMouthMeshes !== 'undefined' && lunaMouthMeshes.length > 4) sdOpen = lunaMouthMeshes[4];
         } else if (activeNpc === 3) {
           if (typeof npc3Mouth !== 'undefined') sdClosed = npc3Mouth;
           if (typeof npc3MouthOpen !== 'undefined') sdOpen = npc3MouthOpen;
@@ -2929,6 +2933,9 @@ function animate() {
     for (const eye of [npcEyeL, npcEyeR]) {
       setFlatEyeClosed(eye, npcFinalEyeSY < 0.55);
     }
+    const chloeClosed = npcFinalEyeSY < 0.55;
+    if (typeof chloeFaceDecal !== 'undefined') chloeFaceDecal.visible = !chloeClosed;
+    if (typeof chloeFaceDecalClosed !== 'undefined') chloeFaceDecalClosed.visible = chloeClosed;
   }
 
   // ===================== HAND HOLD PHYSICS + IK =====================

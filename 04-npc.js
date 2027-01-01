@@ -505,11 +505,34 @@ for (const side of [-1, 1]) {
   npcHeadGroup.add(blush);
 }
 
+// Chloe eyes: two flat pictures from images/chloe. The open picture has the
+// eyes and brows. The closed picture is swapped in for the blink.
+const chloeEyesOpenTex = new THREE.TextureLoader().load('images/chloe/eyes-open.png');
+const chloeEyesClosedTex = new THREE.TextureLoader().load('images/chloe/eyes-closed.png');
+for (const t of [chloeEyesOpenTex, chloeEyesClosedTex]) {
+  if ('colorSpace' in t) t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+}
+// Chloe's head is a bit bigger than the player's, so scale the decal to match.
+const CHLOE_FACE = 0.27 / 0.22;
+const CHLOE_HR = 0.18;
+function makeChloeFaceGroup(tex, w, h, y, lift, order, gap) {
+  return makePlayerFaceGroup(tex, w * CHLOE_FACE, h * CHLOE_FACE, y * CHLOE_FACE, lift, order, gap * CHLOE_FACE, CHLOE_HR);
+}
+const chloeFaceDecal = makeChloeFaceGroup(chloeEyesOpenTex, 0.113, 0.081, 0.034, 0.005, 4, 0.004);
+npcHeadGroup.add(chloeFaceDecal);
+const chloeFaceDecalClosed = makeChloeFaceGroup(chloeEyesClosedTex, 0.113, 0.081, 0.034, 0.005, 4, 0.004);
+chloeFaceDecalClosed.visible = false;
+npcHeadGroup.add(chloeFaceDecalClosed);
+
 // Eyes: flat pictures laid on the face like stickers.
 const npcEyeL = createFlatEye('half', '#3d7d68', '#1a2e26', -1);
 const npcEyeR = createFlatEye('half', '#3d7d68', '#1a2e26',  1);
 npcHeadGroup.add(npcEyeL.eyeGroup);
 npcHeadGroup.add(npcEyeR.eyeGroup);
+// The flat eyes are hidden because the picture eyes are used instead.
+npcEyeL.eyeGroup.visible = false;
+npcEyeR.eyeGroup.visible = false;
 
 // Eyebrows: flat pictures laid on the face like stickers.
 const npcBrowL = createFlatBrow('female', '#4a2b19', -1);
@@ -531,11 +554,66 @@ const npcMouthGroup = new THREE.Group();
 npcHeadGroup.add(npcMouthGroup);
 
 const npcMouth = createFlatMouth('female', 0.088, 0.044, -0.056, false);
+npcMouth.visible = false;
 npcMouthGroup.add(npcMouth);
 
 const npcMouthOpen = createFlatMouth('female', 0.088, 0.044, -0.056, true);
 npcMouthOpen.visible = false;
 npcMouthGroup.add(npcMouthOpen);
+
+// Chloe mouth: flat pictures from images/chloe laid on the face like a sticker.
+const chloeMouthTex = [
+  new THREE.TextureLoader().load('images/chloe/mouth-1-neutral.png'),
+  new THREE.TextureLoader().load('images/chloe/mouth-2-open.png'),
+  new THREE.TextureLoader().load('images/chloe/mouth-3-open-wide.png'),
+  new THREE.TextureLoader().load('images/chloe/mouth-4-wide.png'),
+  new THREE.TextureLoader().load('images/chloe/mouth-5-o.png')
+];
+for (const t of chloeMouthTex) {
+  if ('colorSpace' in t) t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+}
+const CHLOE_MOUTH_W = 0.290 * CHLOE_FACE;
+const CHLOE_MOUTH_H = CHLOE_MOUTH_W * 620 / 1336;
+const CHLOE_MOUTH_Y = -0.0480 * CHLOE_FACE;
+const chloeMouthMeshes = [];
+for (let i = 0; i < chloeMouthTex.length; i++) {
+  const m = createFaceImage(chloeMouthTex[i], CHLOE_MOUTH_W, CHLOE_MOUTH_H, 0, CHLOE_MOUTH_Y, 0.0058, 0, 1, CHLOE_HR);
+  m.renderOrder = 5;
+  m.visible = (i === 0);
+  npcHeadGroup.add(m);
+  chloeMouthMeshes.push(m);
+}
+let chloeTalkAnim = 0;
+let chloeTalkClock = 0;
+let chloeMouthShown = 0;
+let chloeTalkPrev = 0;
+function startChloeTalk() {
+  chloeTalkAnim = 1.0;
+  chloeTalkClock = 0;
+}
+window.startChloeTalk = startChloeTalk;
+function updateChloeMouth(dt) {
+  const anim = (typeof npcTalkAnim !== 'undefined') ? npcTalkAnim : chloeTalkAnim;
+  if (anim > chloeTalkPrev + 0.001) chloeTalkClock = 0;
+  chloeTalkPrev = anim;
+  chloeTalkAnim = anim;
+  let idx = 0;
+  if (anim > 0) {
+    chloeTalkClock += dt;
+    const seq = [1, 2, 4, 3, 2];
+    idx = seq[Math.floor(chloeTalkClock / 0.085) % seq.length];
+  } else {
+    chloeTalkClock = 0;
+  }
+  if (idx !== chloeMouthShown) {
+    chloeMouthShown = idx;
+    for (let i = 0; i < chloeMouthMeshes.length; i++) {
+      chloeMouthMeshes[i].visible = (i === idx);
+    }
+  }
+}
+window.updateChloeMouth = updateChloeMouth;
 
 const npcHairMesh = addMesh(npcHeadGroup, createFemaleHairGeo(), npcHairMat);
 npcHairMesh.receiveShadow = false;

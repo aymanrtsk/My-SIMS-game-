@@ -345,6 +345,10 @@
     const e = { rd: rd, id: id, isLuna: id === 2, isMia: id === 3, timer: 4.0 };
     npcRds.push(e);
     closeNpcEyes(id, true);
+    if (id === 1) {
+      if (typeof chloeFaceDecal !== 'undefined') chloeFaceDecal.visible = false;
+      if (typeof chloeFaceDecalClosed !== 'undefined') chloeFaceDecalClosed.visible = true;
+    }
     if (id === 2) {
       if (typeof lunaFaceDecal !== 'undefined') lunaFaceDecal.visible = false;
       if (typeof lunaFaceDecalClosed !== 'undefined') lunaFaceDecalClosed.visible = true;
@@ -832,6 +836,10 @@
     npcRds.splice(idx, 1);
     removeRd(e.rd);
     closeNpcEyes(e.id, false);
+    if (e.id === 1) {
+      if (typeof chloeFaceDecal !== 'undefined') chloeFaceDecal.visible = true;
+      if (typeof chloeFaceDecalClosed !== 'undefined') chloeFaceDecalClosed.visible = false;
+    }
     if (e.id === 2) {
       if (typeof lunaFaceDecal !== 'undefined') lunaFaceDecal.visible = true;
       if (typeof lunaFaceDecalClosed !== 'undefined') lunaFaceDecalClosed.visible = false;
@@ -877,6 +885,10 @@
       const e = hadNpcs[i];
       removeRd(e.rd);
       closeNpcEyes(e.id, false);
+      if (e.id === 1) {
+        if (typeof chloeFaceDecal !== 'undefined') chloeFaceDecal.visible = true;
+        if (typeof chloeFaceDecalClosed !== 'undefined') chloeFaceDecalClosed.visible = false;
+      }
       if (e.id === 2) {
         if (typeof lunaFaceDecal !== 'undefined') lunaFaceDecal.visible = true;
         if (typeof lunaFaceDecalClosed !== 'undefined') lunaFaceDecalClosed.visible = false;
