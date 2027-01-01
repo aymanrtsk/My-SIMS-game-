@@ -390,11 +390,56 @@ for (const side of [-1, 1]) {
   npc3HeadGroup.add(blush);
 }
 
+// Loads a face picture and makes its colors stronger. Room light makes
+// the pictures look pale, so the picture is redrawn with more color.
+function loadMiaVividTex(url, saturate) {
+  const t = new THREE.Texture();
+  new THREE.ImageLoader().load(url, (img) => {
+    const c = document.createElement('canvas');
+    c.width = img.width;
+    c.height = img.height;
+    const ctx = c.getContext('2d');
+    if (ctx) {
+      if (typeof ctx.filter === 'string') ctx.filter = 'saturate(' + saturate + ') contrast(1.05)';
+      ctx.drawImage(img, 0, 0);
+      t.image = c;
+      t.needsUpdate = true;
+    }
+  });
+  if ('colorSpace' in t) t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+const MIA_VIVID = 1.55;
+
+// Mia eyes: two flat pictures from images/mia. The open picture has the
+// eyes and brows. The closed picture is swapped in for the blink.
+const miaEyesOpenTex = loadMiaVividTex('images/mia/eyes-open.png', MIA_VIVID);
+const miaEyesClosedTex = loadMiaVividTex('images/mia/eyes-closed.png', MIA_VIVID);
+// Face curvature radius must match the head sphere radius (0.18 local).
+// The head group scale (1.36) makes Mia's head bigger, so keep the radius
+// in local space.
+const MIA_FACE = 0.27 / 0.22;
+const MIA_HR = 0.18;
+function makeMiaFaceGroup(tex, w, h, y, lift, order, gap) {
+  return makePlayerFaceGroup(tex, w * MIA_FACE, h * MIA_FACE, y * MIA_FACE, lift, order, gap * MIA_FACE, MIA_HR);
+}
+// Mia's eyes are 1.46 times bigger than Luna's. A larger gap pulls the two
+// eye halves closer to each other. The center is moved down a little.
+const miaFaceDecal = makeMiaFaceGroup(miaEyesOpenTex, 0.1645, 0.1179, 0.0332, 0.005, 4, 0.0145);
+npc3HeadGroup.add(miaFaceDecal);
+const miaFaceDecalClosed = makeMiaFaceGroup(miaEyesClosedTex, 0.1645, 0.1179, 0.0332, 0.005, 4, 0.0145);
+miaFaceDecalClosed.visible = false;
+npc3HeadGroup.add(miaFaceDecalClosed);
+
 // Eyes: flat pictures laid on the face like stickers.
 const npc3EyeL = createFlatEye('half', '#3d78c8', '#16273f', -1);
 const npc3EyeR = createFlatEye('half', '#3d78c8', '#16273f',  1);
 npc3HeadGroup.add(npc3EyeL.eyeGroup);
 npc3HeadGroup.add(npc3EyeR.eyeGroup);
+// The flat eyes are hidden because the picture eyes are used instead.
+npc3EyeL.eyeGroup.visible = false;
+npc3EyeR.eyeGroup.visible = false;
 
 // Eyebrows: flat pictures laid on the face like stickers.
 const npc3BrowL = createFlatBrow('female', '#241c20', -1);
@@ -416,11 +461,62 @@ const npc3MouthGroup = new THREE.Group();
 npc3HeadGroup.add(npc3MouthGroup);
 
 const npc3Mouth = createFlatMouth('female', 0.088, 0.044, -0.056, false);
+npc3Mouth.visible = false;
 npc3MouthGroup.add(npc3Mouth);
 
 const npc3MouthOpen = createFlatMouth('female', 0.088, 0.044, -0.056, true);
 npc3MouthOpen.visible = false;
 npc3MouthGroup.add(npc3MouthOpen);
+
+// Mia mouth: flat pictures from images/mia laid on the face like a sticker.
+const miaMouthTex = [
+  loadMiaVividTex('images/mia/mouth-1-neutral.png', MIA_VIVID),
+  loadMiaVividTex('images/mia/mouth-2-open.png', MIA_VIVID),
+  loadMiaVividTex('images/mia/mouth-3-open-wide.png', MIA_VIVID),
+  loadMiaVividTex('images/mia/mouth-4-wide.png', MIA_VIVID),
+  loadMiaVividTex('images/mia/mouth-5-o.png', MIA_VIVID)
+];
+const MIA_MOUTH_W = 0.325 * MIA_FACE;
+const MIA_MOUTH_H = MIA_MOUTH_W * 620 / 1336;
+const MIA_MOUTH_Y = -0.0480 * MIA_FACE;
+const miaMouthMeshes = [];
+for (let i = 0; i < miaMouthTex.length; i++) {
+  const m = createFaceImage(miaMouthTex[i], MIA_MOUTH_W, MIA_MOUTH_H, 0, MIA_MOUTH_Y, 0.0058, 0, 1, MIA_HR);
+  m.renderOrder = 5;
+  m.visible = (i === 0);
+  npc3HeadGroup.add(m);
+  miaMouthMeshes.push(m);
+}
+let miaTalkAnim = 0;
+let miaTalkClock = 0;
+let miaMouthShown = 0;
+let miaTalkPrev = 0;
+function startMiaTalk() {
+  miaTalkAnim = 1.0;
+  miaTalkClock = 0;
+}
+window.startMiaTalk = startMiaTalk;
+function updateMiaMouth(dt) {
+  const anim = (typeof npc3TalkAnim !== 'undefined') ? npc3TalkAnim : miaTalkAnim;
+  if (anim > miaTalkPrev + 0.001) miaTalkClock = 0;
+  miaTalkPrev = anim;
+  miaTalkAnim = anim;
+  let idx = 0;
+  if (anim > 0) {
+    miaTalkClock += dt;
+    const seq = [1, 2, 4, 3, 2];
+    idx = seq[Math.floor(miaTalkClock / 0.085) % seq.length];
+  } else {
+    miaTalkClock = 0;
+  }
+  if (idx !== miaMouthShown) {
+    miaMouthShown = idx;
+    for (let i = 0; i < miaMouthMeshes.length; i++) {
+      miaMouthMeshes[i].visible = (i === idx);
+    }
+  }
+}
+window.updateMiaMouth = updateMiaMouth;
 
 const npc3HairMesh = addMesh(npc3HeadGroup, createBobHairGeo3(), npc3HairMat);
 npc3HairMesh.receiveShadow = false;

@@ -353,6 +353,10 @@
       if (typeof lunaFaceDecal !== 'undefined') lunaFaceDecal.visible = false;
       if (typeof lunaFaceDecalClosed !== 'undefined') lunaFaceDecalClosed.visible = true;
     }
+    if (id === 3) {
+      if (typeof miaFaceDecal !== 'undefined') miaFaceDecal.visible = false;
+      if (typeof miaFaceDecalClosed !== 'undefined') miaFaceDecalClosed.visible = true;
+    }
     if (playerRd) linkRds(playerRd, rd);
     return e;
   }
@@ -844,6 +848,10 @@
       if (typeof lunaFaceDecal !== 'undefined') lunaFaceDecal.visible = true;
       if (typeof lunaFaceDecalClosed !== 'undefined') lunaFaceDecalClosed.visible = false;
     }
+    if (e.id === 3) {
+      if (typeof miaFaceDecal !== 'undefined') miaFaceDecal.visible = true;
+      if (typeof miaFaceDecalClosed !== 'undefined') miaFaceDecalClosed.visible = false;
+    }
     resetNpcPose(e.id);
     if (npcRds.length === 0) {
       if (playerKin) {
@@ -892,6 +900,10 @@
       if (e.id === 2) {
         if (typeof lunaFaceDecal !== 'undefined') lunaFaceDecal.visible = true;
         if (typeof lunaFaceDecalClosed !== 'undefined') lunaFaceDecalClosed.visible = false;
+      }
+      if (e.id === 3) {
+        if (typeof miaFaceDecal !== 'undefined') miaFaceDecal.visible = true;
+        if (typeof miaFaceDecalClosed !== 'undefined') miaFaceDecalClosed.visible = false;
       }
     }
     npcRds.length = 0;

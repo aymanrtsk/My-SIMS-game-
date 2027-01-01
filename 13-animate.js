@@ -176,6 +176,18 @@ let syncPrevBob = 0;
 let syncPrevShift = 0;
 const _syncFront = new THREE.Vector3();
 const _syncTarget = new THREE.Vector3();
+const _syncMouthTmp = new THREE.Vector3();
+const _syncMouthAim = new THREE.Vector3();
+const _syncMouthQ = new THREE.Quaternion();
+// Mia's mouth height in the world, smoothed. His hips stay level with it.
+let syncMiaMouthY = 0.815;
+// Mia's hands on his thighs: spring positions, so they stick by physics.
+const syncMiaHandL = { pos: new THREE.Vector3(), vel: new THREE.Vector3(), init: false };
+const syncMiaHandR = { pos: new THREE.Vector3(), vel: new THREE.Vector3(), init: false };
+const _syncHandGoalP = new THREE.Vector3();
+const _syncHandGoalN = new THREE.Vector3();
+const _syncHandForce = new THREE.Vector3();
+const _syncHandOff = new THREE.Vector3();
 
 const _lookTarget = new THREE.Vector3();
 const _lookLocal = new THREE.Vector3();
@@ -1055,6 +1067,10 @@ function animate() {
   if (typeof syncDanceBlend !== 'undefined' && syncDanceBlend <= 0.001) {
     syncBodyShift = 0;
     syncBodyVel = 0;
+    syncMiaMouthY = 0.815;
+    if (typeof npc3Spine !== 'undefined') npc3Spine.position.y = 0.03;
+    syncMiaHandL.init = false;
+    syncMiaHandR.init = false;
     syncRebound.x = 0;
     syncRebound.v = 0;
     syncWasInRange = false;
@@ -1089,11 +1105,10 @@ function animate() {
       for (let i = 0; i < lunaMouthMeshes.length; i++) lunaMouthMeshes[i].visible = (i === 0);
       if (typeof lunaMouthShown !== 'undefined') lunaMouthShown = 0;
     }
-    _closeDanceMouth(
-      typeof npc3MouthGroup !== 'undefined' ? npc3MouthGroup : null,
-      typeof npc3Mouth !== 'undefined' ? npc3Mouth : null,
-      typeof npc3MouthOpen !== 'undefined' ? npc3MouthOpen : null
-    );
+    if (typeof miaMouthMeshes !== 'undefined') {
+      for (let i = 0; i < miaMouthMeshes.length; i++) miaMouthMeshes[i].visible = (i === 0);
+      if (typeof miaMouthShown !== 'undefined') miaMouthShown = 0;
+    }
   }
 
   for (const h of hearts) {
@@ -2309,9 +2324,7 @@ function animate() {
 
     if (npc3TalkAnim > 0) npc3TalkAnim = Math.max(0, npc3TalkAnim - dt * 1.6);
     const talkBounce = Math.sin(npc3TalkAnim * Math.PI * 2) * 0.06;
-    updateTalkMouth(3, npc3TalkAnim,
-      typeof npc3Mouth !== 'undefined' ? npc3Mouth : null,
-      typeof npc3MouthOpen !== 'undefined' ? npc3MouthOpen : null, dt);
+    if (typeof updateMiaMouth === 'function') updateMiaMouth(dt);
 
     // ---- NPC base pose ----
     const npcIdleBend = 0.18 * nIdleW;
@@ -2564,6 +2577,9 @@ function animate() {
     for (const eye of [npc3EyeL, npc3EyeR]) {
       setFlatEyeClosed(eye, npc3FinalEyeSY < 0.55);
     }
+    const miaClosed = npc3FinalEyeSY < 0.55;
+    if (typeof miaFaceDecal !== 'undefined') miaFaceDecal.visible = !miaClosed;
+    if (typeof miaFaceDecalClosed !== 'undefined') miaFaceDecalClosed.visible = miaClosed;
   }
 
   // ===================== NPC-NPC COLLISION =====================
@@ -2697,24 +2713,50 @@ function animate() {
       }
       syncBodyShift = THREE.MathUtils.clamp(syncBodyShift, -0.32, 0.34);
 
-      const SYNC_LEG_LEN = 0.84;
-      const syncLegAngle = Math.asin(THREE.MathUtils.clamp(syncBodyShift / SYNC_LEG_LEN, -0.45, 0.45));
-      const syncLiftComp = SYNC_LEG_LEN * (1 - Math.cos(syncLegAngle));
+      // Mia: he leans forward a little. His hips and upper body move toward
+      // her, and his feet stay planted on the ground, a little behind him.
+      const syncLean = sdIsMia ? 0.055 : 0;
+      const syncHipShift = syncBodyShift + syncLean;
 
-      hips.position.z = syncBodyShift;
+      // Mia is small: her mouth is lower than his hips. He bends his knees so
+      // his hips stay at her mouth height, also when he pushes. Then the part
+      // stays level with her mouth and goes straight in and out of it.
+      const SYNC_LEG_LEN = 0.84;
+      const syncLegAngle = Math.asin(THREE.MathUtils.clamp(syncHipShift / SYNC_LEG_LEN, -0.45, 0.45));
+      let syncCrouch = 0;
+      if (sdIsMia) {
+        // The part anchor sits HIP_PART_PIVOT_Y below his hips center.
+        const syncWantY = syncMiaMouthY - HIP_PART_PIVOT_Y;
+        // Total drop of the hips from his standing height.
+        const syncDrop = Math.max(0.005, Math.min(0.55, HIP_Y - 0.004 - syncWantY));
+        // Find the knee bend that gives this drop.
+        let lo = 0.02;
+        let hi = 0.75;
+        for (let it = 0; it < 12; it++) {
+          const mid = (lo + hi) * 0.5;
+          const d = SYNC_LEG_LEN - (0.44 * Math.cos(syncLegAngle - mid) + 0.40 * Math.cos(syncLegAngle + mid));
+          if (d < syncDrop) lo = mid; else hi = mid;
+        }
+        syncCrouch = (lo + hi) * 0.5;
+      }
+      const syncLiftComp = SYNC_LEG_LEN -
+        (0.44 * Math.cos(syncLegAngle - syncCrouch) + 0.40 * Math.cos(syncLegAngle + syncCrouch));
+
+      hips.position.z = syncHipShift;
       // Lower torso stays on the hips. Bend at the waist so the upper body stays in place.
       spine.position.z = 0;
       const SYNC_SPINE_LEN = 0.44;
-      const syncBend = -Math.asin(THREE.MathUtils.clamp(syncBodyShift / SYNC_SPINE_LEN, -0.62, 0.62));
+      const syncBend = -Math.asin(THREE.MathUtils.clamp(syncBodyShift / SYNC_SPINE_LEN, -0.62, 0.62))
+        + Math.asin(THREE.MathUtils.clamp(syncLean / SYNC_SPINE_LEN, -0.62, 0.62));
       spine.rotation.x = THREE.MathUtils.lerp(spine.rotation.x, syncBend, syncP);
       hips.position.y = THREE.MathUtils.lerp(hips.position.y, HIP_Y - 0.004 - syncLiftComp, syncP);
 
-      legL.hip.rotation.x = THREE.MathUtils.lerp(legL.hip.rotation.x, -0.02 + syncLegAngle, syncP);
-      legR.hip.rotation.x = THREE.MathUtils.lerp(legR.hip.rotation.x, -0.02 + syncLegAngle, syncP);
-      legL.knee.rotation.x = THREE.MathUtils.lerp(legL.knee.rotation.x, 0.04, syncP);
-      legR.knee.rotation.x = THREE.MathUtils.lerp(legR.knee.rotation.x, 0.04, syncP);
-      legL.ankle.rotation.x = THREE.MathUtils.lerp(legL.ankle.rotation.x, -0.02 - syncLegAngle, syncP);
-      legR.ankle.rotation.x = THREE.MathUtils.lerp(legR.ankle.rotation.x, -0.02 - syncLegAngle, syncP);
+      legL.hip.rotation.x = THREE.MathUtils.lerp(legL.hip.rotation.x, -0.02 + syncLegAngle - syncCrouch, syncP);
+      legR.hip.rotation.x = THREE.MathUtils.lerp(legR.hip.rotation.x, -0.02 + syncLegAngle - syncCrouch, syncP);
+      legL.knee.rotation.x = THREE.MathUtils.lerp(legL.knee.rotation.x, 0.04 + 2 * syncCrouch, syncP);
+      legR.knee.rotation.x = THREE.MathUtils.lerp(legR.knee.rotation.x, 0.04 + 2 * syncCrouch, syncP);
+      legL.ankle.rotation.x = THREE.MathUtils.lerp(legL.ankle.rotation.x, -0.02 - syncLegAngle - syncCrouch, syncP);
+      legR.ankle.rotation.x = THREE.MathUtils.lerp(legR.ankle.rotation.x, -0.02 - syncLegAngle - syncCrouch, syncP);
 
       // ---- Auto beat bob (mini-game button) ----
       const syncAutoOn = !!(window.MiniGame && window.MiniGame.autoBeat);
@@ -2738,30 +2780,72 @@ function animate() {
         }
       }
 
+      // Mia: her body follows the bob in Auto Beat, and in manual movement
+      // her body follows his slider movement the same way.
+      let miaBob = 0;
+      if (sdIsMia) {
+        miaBob = syncAutoOn
+          ? spineBob
+          : THREE.MathUtils.clamp(-0.90 * syncBodyShift, -0.34, 0.34);
+      }
+
       // ---- Soft whole-body jiggle on her for every movement ----
       const syncJigBoost = syncDeepMode ? 2.0 : 1.0;
-      syncJelly.v += ((spineBob - syncPrevBob) + (syncBodyShift - syncPrevShift) * 2.2) * 60 * syncJigBoost;
+      const sdBobDrive = sdIsMia ? miaBob : spineBob;
+      syncJelly.v += ((sdBobDrive - syncPrevBob) + (syncBodyShift - syncPrevShift) * 2.2) * 60 * syncJigBoost;
       spring(syncJelly, 0, 70, 4.5, dt);
       syncJelly.x = THREE.MathUtils.clamp(syncJelly.x, -0.40, 0.40);
-      syncPrevBob = spineBob;
+      syncPrevBob = sdBobDrive;
       syncPrevShift = syncBodyShift;
       const sj = syncJelly.x * syncP;
 
+      // Mia: her hips and legs move with the head bob, and her feet stay on
+      // the ground in the same place. Part of the bob comes from her waist
+      // lean, part from her hips.
+      const miaSpineBob = miaBob * 0.60;
+      let miaHipShiftZ = 0;
+      let miaHipDrop = 0;
+      if (sdIsMia) {
+        miaHipShiftZ = 0.26 * miaBob;  // small move toward him and back
+        miaHipDrop = THREE.MathUtils.clamp(0.10 * miaBob + 0.030, 0, 0.09);
+      }
+
       // Mia (child, activeNpc 3) stands upright. The others sit back on their heels.
       const kneeHipY = 0.26;
-      const sdHipY = sdIsMia ? (NPC3_HIP_Y + sj * 0.010) : (kneeHipY + sj * 0.018);
-      const sdHipZ = sdIsMia ? (sj * 0.02) : (-0.15 + sj * 0.04);
-      const sdHipRX = sdIsMia ? (0.02 + sj * 0.05) : (-0.06 + sj * 0.09);
+      const sdHipY = sdIsMia ? (NPC3_HIP_Y - miaHipDrop) : (kneeHipY + sj * 0.018);
+      const sdHipZ = sdIsMia ? miaHipShiftZ : (-0.15 + sj * 0.04);
+      const sdHipRX = sdIsMia ? 0.02 : (-0.06 + sj * 0.09);
       _sdNpcHips.position.y = THREE.MathUtils.lerp(_sdNpcHips.position.y, sdHipY, syncP);
       _sdNpcHips.position.z = THREE.MathUtils.lerp(_sdNpcHips.position.z, sdHipZ, syncP);
       _sdNpcHips.rotation.x = THREE.MathUtils.lerp(_sdNpcHips.rotation.x, sdHipRX, syncP);
       _sdNpcHips.rotation.y = THREE.MathUtils.lerp(_sdNpcHips.rotation.y, 0, syncP);
       _sdNpcHips.rotation.z = THREE.MathUtils.lerp(_sdNpcHips.rotation.z, syncSway * 0.3, syncP);
 
-      const sdHipLegX = sdIsMia ? (-0.02 + sj * 0.03) : (-1.05 + sj * 0.07);
+      let sdHipLegX = sdIsMia ? -0.02 : (-1.05 + sj * 0.07);
       const sdHipLegZ = sdIsMia ? 0.02 : 0.06;
-      const sdKneeX = sdIsMia ? (0.04 - sj * 0.03) : (2.62 - sj * 0.14);
-      const sdAnkleX = sdIsMia ? (-0.02 + sj * 0.02) : (1.55 + sj * 0.06);
+      let sdKneeX = sdIsMia ? 0.04 : (2.62 - sj * 0.14);
+      let sdAnkleX = sdIsMia ? -0.02 : (1.55 + sj * 0.06);
+      if (sdIsMia) {
+        // Her ankles stay in the same place on the ground while her hips
+        // move down a little and forward and back.
+        const MIA_L1 = 0.39;
+        const MIA_L2 = 0.35;
+        const MIA_REST_ANKLE_Y = -0.73985;
+        const miaHipRX = 0.02;
+        const tgtY = MIA_REST_ANKLE_Y + miaHipDrop * Math.cos(miaHipRX) - miaHipShiftZ * Math.sin(miaHipRX);
+        const tgtZ = -miaHipDrop * Math.sin(miaHipRX) - miaHipShiftZ * Math.cos(miaHipRX);
+        const dLen = Math.min(MIA_L1 + MIA_L2 - 0.0002, Math.max(0.1, Math.hypot(tgtY, tgtZ)));
+        const cosB = THREE.MathUtils.clamp(
+          (dLen * dLen - MIA_L1 * MIA_L1 - MIA_L2 * MIA_L2) / (2 * MIA_L1 * MIA_L2), -1, 1);
+        const kneeBend = Math.acos(cosB);
+        const reachA = Math.atan2(-tgtZ, -tgtY);
+        const kneeOff = Math.atan2(MIA_L2 * Math.sin(kneeBend), MIA_L1 + MIA_L2 * Math.cos(kneeBend));
+        const th1 = reachA - kneeOff;
+        const th2 = th1 + kneeBend;
+        sdHipLegX = th1;
+        sdKneeX = kneeBend;
+        sdAnkleX = -th2;
+      }
       _sdNpcLegL.hip.rotation.x = THREE.MathUtils.lerp(_sdNpcLegL.hip.rotation.x, sdHipLegX, syncP);
       _sdNpcLegR.hip.rotation.x = THREE.MathUtils.lerp(_sdNpcLegR.hip.rotation.x, sdHipLegX, syncP);
       _sdNpcLegL.hip.rotation.z = THREE.MathUtils.lerp(_sdNpcLegL.hip.rotation.z, -sdHipLegZ, syncP);
@@ -2784,13 +2868,16 @@ function animate() {
       const sdIsLuna = (typeof activeNpc !== 'undefined' && activeNpc === 2);
       const sdHeadRX = sdIsMia ? -0.80 : (sdIsLuna ? -0.80 : -0.62);
       _sdNpcHeadGroup.rotation.x = THREE.MathUtils.lerp(_sdNpcHeadGroup.rotation.x, sdHeadRX + syncBreath * 2.0, syncP);
-      _sdNpcHeadGroup.rotation.y = THREE.MathUtils.lerp(_sdNpcHeadGroup.rotation.y, 0.05 * Math.sin(syncDanceTime * 1.2), syncP);
-      _sdNpcHeadGroup.rotation.z = THREE.MathUtils.lerp(_sdNpcHeadGroup.rotation.z, 0.06 + sj * 0.04, syncP);
+      // Mia keeps her head straight ahead, so the part goes straight in and out of her mouth.
+      _sdNpcHeadGroup.rotation.y = THREE.MathUtils.lerp(_sdNpcHeadGroup.rotation.y, sdIsMia ? 0 : 0.05 * Math.sin(syncDanceTime * 1.2), syncP);
+      _sdNpcHeadGroup.rotation.z = THREE.MathUtils.lerp(_sdNpcHeadGroup.rotation.z, sdIsMia ? 0 : (0.06 + sj * 0.04), syncP);
 
-      // Apply the auto beat bob to her spine and head
-      if (syncAutoOn) {
-        _sdNpcSpine.rotation.x += spineBob * syncP;
-        _sdNpcHeadGroup.rotation.x -= spineBob * 0.92 * syncP;
+      // Apply the auto beat bob to her spine and head.
+      // Mia also bobs in manual movement, from his slider movement.
+      if (syncAutoOn || sdIsMia) {
+        const sdBob = sdIsMia ? miaSpineBob : spineBob;
+        _sdNpcSpine.rotation.x += sdBob * syncP;
+        _sdNpcHeadGroup.rotation.x -= sdBob * 0.92 * syncP;
       }
 
       // ---- Two-way physics: her head and his hips push each other ----
@@ -2824,7 +2911,8 @@ function animate() {
 
       // Her head pushes his hips back (opposite force on his hips spring)
       // Her head pushes his hips back in all modes (normal, fast and deep)
-      if (syncInRange) {
+      // With Mia's Auto Beat on, her head bobs and his hips stay still.
+      if (syncInRange && !(sdIsMia && syncAutoOn)) {
         syncBodyVel -= pen * 220 * dt;
       }
 
@@ -2834,10 +2922,36 @@ function animate() {
       // planted on the ground. So the part stays in her mouth.
       // Mia is shorter, so her waist leans back more to move her mouth the same.
       _sdNpcSpine.rotation.x -= syncReboundAmt * (sdIsMia ? 0.91 : 0.67);
-      _sdNpcSpine.rotation.z += syncReboundAmt * 0.12;
+      // Mia does not tilt sideways when pushed, so the part stays in her mouth.
+      const sdSideTilt = sdIsMia ? 0 : 1;
+      _sdNpcSpine.rotation.z += syncReboundAmt * 0.12 * sdSideTilt;
       _sdNpcHeadGroup.rotation.x += syncReboundAmt * 1.33;
-      _sdNpcHeadGroup.rotation.y += syncReboundAmt * 0.25;
-      _sdNpcHeadGroup.rotation.z += syncReboundAmt * 0.20;
+      _sdNpcHeadGroup.rotation.y += syncReboundAmt * 0.25 * sdSideTilt;
+      _sdNpcHeadGroup.rotation.z += syncReboundAmt * 0.20 * sdSideTilt;
+
+      // Mia: a small head tilt holds her mouth at the same height while her
+      // head bobs and her body reacts. Then the part stays level and in her
+      // mouth. With Auto Beat on, his hips do not move.
+      if (sdIsMia) {
+        _sdNpc.updateMatrixWorld(true);
+        _sdNpcHeadGroup.getWorldPosition(_syncFront);
+        _sdNpcHeadGroup.getWorldQuaternion(_syncMouthQ);
+        _syncMouthAim.copy(HIP_MIA_MOUTH).applyQuaternion(_syncMouthQ);
+        _syncMouthTmp.copy(_syncFront).add(_syncMouthAim);
+        if (!syncAutoOn) {
+          // Manual: the held height follows her natural mouth height.
+          syncMiaMouthY += (_syncMouthTmp.y - syncMiaMouthY) * (1 - Math.exp(-Math.min(dt, 0.033) * 4));
+        }
+        const miaMouthErr = syncMiaMouthY - _syncMouthTmp.y;
+        // How much her mouth height changes per small head tilt (about her x axis).
+        _syncMouthAim.set(1, 0, 0).applyQuaternion(_syncMouthQ);
+        const rX = _syncMouthTmp.x - _syncFront.x;
+        const rZ = _syncMouthTmp.z - _syncFront.z;
+        const dYdTilt = _syncMouthAim.z * rX - _syncMouthAim.x * rZ;
+        if (Math.abs(dYdTilt) > 1e-4) {
+          _sdNpcHeadGroup.rotation.x += THREE.MathUtils.clamp(miaMouthErr / dYdTilt, -0.6, 0.6);
+        }
+      }
 
       // Hands on player's hips (NPC)
       player.updateMatrixWorld(true);
@@ -2845,12 +2959,53 @@ function animate() {
 
       // Mia is much shorter: his hips are at her head height, so her arms
       // would cross her own hair. She holds his legs lower, under her bob.
-      const syncGrabX = sdIsMia ? 0.085 : 0.16;
-      const syncGrabY = sdIsMia ? -0.30 : -0.03;
-      const syncGrabZ = sdIsMia ? 0.105 : 0.02;
+      if (sdIsMia) {
+        // Her hands hold his thighs: the points are on the thighs, so they
+        // follow the thighs when his knees bend. Her left hand is on his right.
+        legR.hip.localToWorld(_syncHandGoalP.set(0, -0.30, 0.07));
+        legL.hip.localToWorld(_syncHandGoalN.set(0, -0.30, 0.07));
+      } else {
+        hips.localToWorld(_syncHandGoalP.set( 0.16, -0.03, 0.02));
+        hips.localToWorld(_syncHandGoalN.set(-0.16, -0.03, 0.02));
+      }
 
-      hips.localToWorld(_hhTargetP.set( syncGrabX, syncGrabY, syncGrabZ));
-      hips.localToWorld(_hhTargetN.set(-syncGrabX, syncGrabY, syncGrabZ));
+      if (sdIsMia) {
+        // Her hands follow his thighs with a spring, so they stick to them.
+        const handStepDt = Math.min(dt, 0.033);
+        const handSub = 3;
+        const hhDt = handStepDt / handSub;
+        const handK = 200;
+        const handC = 18;
+        const handLeash = 0.06;
+        for (const handPair of [[syncMiaHandL, _syncHandGoalP], [syncMiaHandR, _syncHandGoalN]]) {
+          const hand = handPair[0];
+          const goal = handPair[1];
+          if (!hand.init) {
+            hand.pos.copy(goal);
+            hand.vel.set(0, 0, 0);
+            hand.init = true;
+          }
+          for (let hi2 = 0; hi2 < handSub; hi2++) {
+            _syncHandForce.subVectors(goal, hand.pos).multiplyScalar(handK);
+            hand.vel.addScaledVector(_syncHandForce, hhDt);
+            hand.vel.multiplyScalar(Math.max(0, 1 - handC * hhDt));
+            hand.pos.addScaledVector(hand.vel, hhDt);
+            _syncHandOff.subVectors(hand.pos, goal);
+            if (_syncHandOff.lengthSq() > handLeash * handLeash) {
+              _syncHandOff.setLength(handLeash);
+              hand.pos.copy(goal).add(_syncHandOff);
+            }
+          }
+          if (hand.vel.lengthSq() > 25) hand.vel.setLength(5);
+        }
+        _hhTargetP.copy(syncMiaHandL.pos);
+        _hhTargetN.copy(syncMiaHandR.pos);
+      } else {
+        syncMiaHandL.init = false;
+        syncMiaHandR.init = false;
+        _hhTargetP.copy(_syncHandGoalP);
+        _hhTargetN.copy(_syncHandGoalN);
+      }
 
       _sdNpc.getWorldQuaternion(_hhNpcQ);
       _hhPoleP.set(-1, -0.55, -0.35).applyQuaternion(_hhNpcQ).normalize();
@@ -2897,8 +3052,9 @@ function animate() {
           if (typeof lunaMouthMeshes !== 'undefined' && lunaMouthMeshes.length > 0) sdClosed = lunaMouthMeshes[0];
           if (typeof lunaMouthMeshes !== 'undefined' && lunaMouthMeshes.length > 4) sdOpen = lunaMouthMeshes[4];
         } else if (activeNpc === 3) {
-          if (typeof npc3Mouth !== 'undefined') sdClosed = npc3Mouth;
-          if (typeof npc3MouthOpen !== 'undefined') sdOpen = npc3MouthOpen;
+          // Mia uses the O shape mouth (picture 5) during the Sync Dance.
+          if (typeof miaMouthMeshes !== 'undefined' && miaMouthMeshes.length > 0) sdClosed = miaMouthMeshes[0];
+          if (typeof miaMouthMeshes !== 'undefined' && miaMouthMeshes.length > 4) sdOpen = miaMouthMeshes[4];
         }
         if (sdClosed && sdOpen) {
           sdClosed.visible = false;

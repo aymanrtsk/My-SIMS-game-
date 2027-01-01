@@ -138,6 +138,9 @@ function startBackHug() {
   }, 4850);
 }
 
+// How far Mia stands back in the Sync Dance. 13-animate.js uses the same value.
+const SYNC_MIA_BACK = 0.17;
+
 function startSyncDance() {
   if (syncDanceActive || hugActive || backHugActive || doggyActive) return;
   cancelHandHold();
@@ -152,7 +155,9 @@ function startSyncDance() {
   const pFwdX = Math.sin(player.rotation.y);
   const pFwdZ = Math.cos(player.rotation.y);
   const pairLimit = LIMIT - 0.15;
-  const standDist = 0.34;
+  // Mia stands farther back: otherwise her small body is pressed into the player.
+  const syncIsMia = (typeof activeNpc !== 'undefined' && activeNpc === 3);
+  const standDist = syncIsMia ? (0.34 + SYNC_MIA_BACK) : 0.34;
 
   syncTargetNX = THREE.MathUtils.clamp(player.position.x + pFwdX * standDist, -pairLimit, pairLimit);
   syncTargetNZ = THREE.MathUtils.clamp(player.position.z + pFwdZ * standDist, -pairLimit, pairLimit);

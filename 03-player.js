@@ -259,10 +259,12 @@ const HIP_CHLOE_MOUTH = new THREE.Vector3(
   -0.056 * 1.04,
   0.1628 * 0.834 * 1.04
 );
+// Mia's mouth picture center, the same way as Luna's: on the mouth picture
+// and a little inside the face. Her head scale is 1.36.
 const HIP_MIA_MOUTH = new THREE.Vector3(
   0,
-  -0.056 * 1.36,
-  0.1628 * 0.834 * 1.36
+  -0.0480 * (0.27 / 0.22) * 1.36,
+  0.143 * 1.36
 );
 
 function hipNearestNpcDist() {
@@ -406,6 +408,15 @@ function updatePlayerHipPart(dt) {
       }
       _hpAim.applyQuaternion(_hpHeadQ);
       _hpMouth.add(_hpAim);
+    }
+    // Mia is small. Point the part straight forward from the hips at her mouth
+    // height, with no side tilt, so it goes straight in and out of her mouth.
+    if (typeof player !== 'undefined' && typeof activeNpc !== 'undefined' && activeNpc === 3) {
+      const miaFwdX = Math.sin(player.rotation.y);
+      const miaFwdZ = Math.cos(player.rotation.y);
+      let miaAhead = (_hpMouth.x - _hpAnchor.x) * miaFwdX + (_hpMouth.z - _hpAnchor.z) * miaFwdZ;
+      if (miaAhead < 0.05) miaAhead = 0.05;
+      _hpMouth.set(_hpAnchor.x + miaFwdX * miaAhead, _hpMouth.y, _hpAnchor.z + miaFwdZ * miaAhead);
     }
     // Distance from the hips point to her lips.
     const hpLipDist = _hpMouth.distanceTo(_hpAnchor);

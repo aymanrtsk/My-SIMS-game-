@@ -1,6 +1,6 @@
 # Mia images
 
-Pictures for Mia's face. The files are not added yet.
+Pictures for Mia's face.
 
 - `eyes-open.png`: Mia's eyes, open.
 - `eyes-closed.png`: Mia's eyes, closed for the blink.
