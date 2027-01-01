@@ -573,7 +573,7 @@
       hips.position.x = 0;
       hips.position.y = THREE.MathUtils.lerp(hips.position.y, DG_P_HIP_REST - dgHipDrop, dgP);
       hips.position.z = THREE.MathUtils.lerp(hips.position.z, dgLeanShift, dgP);
-      hips.rotation.x = THREE.MathUtils.lerp(hips.rotation.x, 0.05, dgP);
+      hips.rotation.x = THREE.MathUtils.lerp(hips.rotation.x, -0.05, dgP);
       hips.rotation.y = THREE.MathUtils.lerp(hips.rotation.y, 0, dgP);
       hips.rotation.z = THREE.MathUtils.lerp(hips.rotation.z, 0, dgP);
 
@@ -581,14 +581,14 @@
       // the other way, so the upper body moves, but less than the hips.
       spine.position.z = 0;
       spine.position.y = 0.03 + dgHipDrop * dgP;
-      const dgTorsoLean = 0.12 - dgLeanShift * 1.20;
+      const dgTorsoLean = -0.18 - dgLeanShift * 0.60;
       spine.rotation.x = THREE.MathUtils.lerp(spine.rotation.x, dgTorsoLean, dgP);
       spine.rotation.y = THREE.MathUtils.lerp(spine.rotation.y, 0, dgP);
       spine.rotation.z = THREE.MathUtils.lerp(spine.rotation.z, 0, dgP);
       spine.scale.set(1, 1, 1);
 
       headGroup.position.x = 0;
-      headGroup.rotation.x = THREE.MathUtils.lerp(headGroup.rotation.x, -0.05, dgP);
+      headGroup.rotation.x = THREE.MathUtils.lerp(headGroup.rotation.x, -0.10, dgP);
       headGroup.rotation.y = THREE.MathUtils.lerp(headGroup.rotation.y, 0, dgP);
       headGroup.rotation.z = THREE.MathUtils.lerp(headGroup.rotation.z, 0, dgP);
 
@@ -612,8 +612,8 @@
       const DG_MIA_HIP_X = 0.06;     // small pelvis tip: her hips go back a little
       // Gentle bend: hips tip + waist together are about 20 degrees.
       // She stands and leans forward a little, and does not bend more.
-      const DG_MIA_BEND = 0.36;
-      const DG_MIA_HEAD_X = -0.22;   // head lifts, so she looks ahead
+      const DG_MIA_BEND = 0.55;
+      const DG_MIA_HEAD_X = -0.30;   // head lifts, so she looks ahead
       const dgIsMia = (typeof activeNpc !== 'undefined' && activeNpc === 3);
       const dgNpcZ = THREE.MathUtils.clamp(dgNpcShift, -0.02, 0.10);
       const dgKneeDz = THREE.MathUtils.clamp(DG_NPC_KNEE_Z - dgNpcZ, -0.20, 0.20);
@@ -713,9 +713,9 @@
 
         // Physical reaction only on contact: pelvis tips, chest dips, head lags.
         const dgReact = dgTouch ? Math.min(0.20, dgPen * 2.4 + dgApproach * 0.22) * dgP : 0;
-        spring(dgNpcPitch, dgReact * 0.9, 120, 12, dt);
-        spring(dgNpcTorso, dgReact * 0.55, 90, 9, dt);
-        spring(dgNpcHead, -dgReact * 0.5, 80, 8, dt);
+        spring(dgNpcPitch, dgReact * 1.1, 120, 12, dt);
+        spring(dgNpcTorso, dgReact * 0.7, 90, 9, dt);
+        spring(dgNpcHead, -dgReact * 0.6, 80, 8, dt);
 
         // Soft body jiggle on her from the push.
         const dgNpcShiftDelta = dgNpcShift - dgPrevNpcShift;

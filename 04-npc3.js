@@ -414,8 +414,8 @@ const MIA_VIVID = 1.55;
 
 // Mia eyes: two flat pictures from images/mia. The open picture has the
 // eyes and brows. The closed picture is swapped in for the blink.
-const miaEyesOpenTex = loadMiaVividTex('images/mia/eyes-open.png', MIA_VIVID);
-const miaEyesClosedTex = loadMiaVividTex('images/mia/eyes-closed.png', MIA_VIVID);
+const miaEyesOpenTex = loadMiaVividTex('images/mia/eyes-open.png?v=243', MIA_VIVID);
+const miaEyesClosedTex = loadMiaVividTex('images/mia/eyes-closed.png?v=243', MIA_VIVID);
 // Face curvature radius must match the head sphere radius (0.18 local).
 // The head group scale (1.36) makes Mia's head bigger, so keep the radius
 // in local space.
@@ -426,9 +426,9 @@ function makeMiaFaceGroup(tex, w, h, y, lift, order, gap) {
 }
 // Mia's eyes are 1.46 times bigger than Luna's. A larger gap pulls the two
 // eye halves closer to each other. The center is moved down a little.
-const miaFaceDecal = makeMiaFaceGroup(miaEyesOpenTex, 0.1645, 0.1179, 0.0332, 0.005, 4, 0.0145);
+const miaFaceDecal = makeMiaFaceGroup(miaEyesOpenTex, 0.181, 0.1297, 0.025, 0.005, 4, 0.0);
 npc3HeadGroup.add(miaFaceDecal);
-const miaFaceDecalClosed = makeMiaFaceGroup(miaEyesClosedTex, 0.1645, 0.1179, 0.0332, 0.005, 4, 0.0145);
+const miaFaceDecalClosed = makeMiaFaceGroup(miaEyesClosedTex, 0.181, 0.1297, 0.025, 0.005, 4, 0.0);
 miaFaceDecalClosed.visible = false;
 npc3HeadGroup.add(miaFaceDecalClosed);
 
@@ -470,15 +470,15 @@ npc3MouthGroup.add(npc3MouthOpen);
 
 // Mia mouth: flat pictures from images/mia laid on the face like a sticker.
 const miaMouthTex = [
-  loadMiaVividTex('images/mia/mouth-1-neutral.png', MIA_VIVID),
-  loadMiaVividTex('images/mia/mouth-2-open.png', MIA_VIVID),
-  loadMiaVividTex('images/mia/mouth-3-open-wide.png', MIA_VIVID),
-  loadMiaVividTex('images/mia/mouth-4-wide.png', MIA_VIVID),
-  loadMiaVividTex('images/mia/mouth-5-o.png', MIA_VIVID)
+  loadMiaVividTex('images/mia/mouth-1-neutral.png?v=243', MIA_VIVID),
+  loadMiaVividTex('images/mia/mouth-2-open.png?v=243', MIA_VIVID),
+  loadMiaVividTex('images/mia/mouth-3-open-wide.png?v=243', MIA_VIVID),
+  loadMiaVividTex('images/mia/mouth-4-wide.png?v=243', MIA_VIVID),
+  loadMiaVividTex('images/mia/mouth-5-o.png?v=243', MIA_VIVID)
 ];
 const MIA_MOUTH_W = 0.325 * MIA_FACE;
 const MIA_MOUTH_H = MIA_MOUTH_W * 620 / 1336;
-const MIA_MOUTH_Y = -0.0480 * MIA_FACE;
+const MIA_MOUTH_Y = -0.0400 * MIA_FACE;
 const miaMouthMeshes = [];
 for (let i = 0; i < miaMouthTex.length; i++) {
   const m = createFaceImage(miaMouthTex[i], MIA_MOUTH_W, MIA_MOUTH_H, 0, MIA_MOUTH_Y, 0.0058, 0, 1, MIA_HR);

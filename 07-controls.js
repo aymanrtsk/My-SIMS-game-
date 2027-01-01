@@ -211,12 +211,13 @@ function startDoggy() {
   const pairLimit = LIMIT - 0.15;
   const gap = 0.16; // his pelvis sits closer behind her hips
 
-  doggyTargetNX = THREE.MathUtils.clamp(_dgNpc.position.x, -pairLimit, pairLimit);
-  doggyTargetNZ = THREE.MathUtils.clamp(npc.position.z, -pairLimit, pairLimit);
   doggyTargetNYaw = Math.atan2(dirX, dirZ);
 
-  doggyTargetPX = THREE.MathUtils.clamp(doggyTargetNX - dirX * gap, -pairLimit, pairLimit);
-  doggyTargetPZ = THREE.MathUtils.clamp(doggyTargetNZ - dirZ * gap, -pairLimit, pairLimit);
+  // Mia travels to the player: the player stays, she comes to him.
+  doggyTargetPX = THREE.MathUtils.clamp(player.position.x, -pairLimit, pairLimit);
+  doggyTargetPZ = THREE.MathUtils.clamp(player.position.z, -pairLimit, pairLimit);
+  doggyTargetNX = THREE.MathUtils.clamp(player.position.x + dirX * gap, -pairLimit, pairLimit);
+  doggyTargetNZ = THREE.MathUtils.clamp(player.position.z + dirZ * gap, -pairLimit, pairLimit);
   doggyTargetPYaw = doggyTargetNYaw;
 
   doggyStartPX = player.position.x;
