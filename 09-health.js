@@ -26,7 +26,12 @@ let npcStaggerDirZ = 1;
 let npcStaggerPower = 1;
 const NPC_STAGGER_DUR = 0.06;
 
-function triggerNpcHitReaction(fx, fz) {
+function triggerNpcHitReaction(fx, fz, id) {
+  // System NPCs have their own hit reaction.
+  if (id && id !== 1) {
+    if (window.NPCSystem && window.NPCSystem.hitReaction) window.NPCSystem.hitReaction(id, fx, fz);
+    return;
+  }
   // The hit animation only exists on Chloe.
   if (typeof activeNpc !== 'undefined' && activeNpc !== 1) return;
   const L = Math.hypot(fx, fz) || 1;
@@ -51,6 +56,14 @@ function updateHealthUI() {
   if (npcHpFill) npcHpFill.style.width = (npcHealthById[1] / NPC_MAX_HP * 100) + '%';
   if (npc2HpFill) npc2HpFill.style.width = (npcHealthById[2] / NPC_MAX_HP * 100) + '%';
   if (npc3HpFill) npc3HpFill.style.width = (npcHealthById[3] / NPC_MAX_HP * 100) + '%';
+  if (window.NPCSystem && window.NPCSystem.list) {
+    for (const st of window.NPCSystem.list) {
+      if (st.hpFill) {
+        if (!npcHealthById[st.id]) npcHealthById[st.id] = NPC_MAX_HP;
+        st.hpFill.style.width = (npcHealthById[st.id] / NPC_MAX_HP * 100) + '%';
+      }
+    }
+  }
 }
 
 function startNpcStagger(fx, fz, power, targetId) {
@@ -73,6 +86,18 @@ function startNpcStagger(fx, fz, power, targetId) {
     const lz = npcStaggerDirX * sy + npcStaggerDirZ * cy;
     npcPush.leanZ.v -= lx * 12 * power;
     npcPush.leanX.v += lz * 12 * power;
+  } else if (window.NPCSystem && window.NPCSystem.pushOf) {
+    const sp = window.NPCSystem.pushOf(npcStaggerId);
+    const sr = window.NPCSystem.get && window.NPCSystem.get(npcStaggerId);
+    if (sp && sr) {
+      sp.slideX += npcStaggerDirX * 2.2 * power;
+      sp.slideZ += npcStaggerDirZ * 2.2 * power;
+      const cy = Math.cos(sr.root.rotation.y), sy = Math.sin(sr.root.rotation.y);
+      const lx = npcStaggerDirX * cy - npcStaggerDirZ * sy;
+      const lz = npcStaggerDirX * sy + npcStaggerDirZ * cy;
+      sp.leanZ.v -= lx * 12 * power;
+      sp.leanX.v += lz * 12 * power;
+    }
   }
 }
 
@@ -92,7 +117,7 @@ function damageNpc(amount, fx, fz, targetId) {
     const power = Math.max(0.7, Math.min(1.8, amount / 25));
     startNpcStagger(fx, fz, power, id);
   } else {
-    triggerNpcHitReaction(fx, fz);
+    triggerNpcHitReaction(fx, fz, id);
   }
 }
 
@@ -102,10 +127,20 @@ function updateNpcStagger(dt) {
   if (npcStaggerTime >= NPC_STAGGER_DUR) {
     npcStaggerActive = false;
 
-    const carryX = npcPush.slideX;
-    const carryZ = npcPush.slideZ;
-    npcPush.slideX = 0;
-    npcPush.slideZ = 0;
+    let carryX = npcPush.slideX;
+    let carryZ = npcPush.slideZ;
+    if (npcStaggerId === 1) {
+      npcPush.slideX = 0;
+      npcPush.slideZ = 0;
+    } else if (window.NPCSystem && window.NPCSystem.pushOf) {
+      const sp = window.NPCSystem.pushOf(npcStaggerId);
+      if (sp) {
+        carryX = sp.slideX;
+        carryZ = sp.slideZ;
+        sp.slideX = 0;
+        sp.slideZ = 0;
+      }
+    }
 
     if (window.Ragdoll && window.Ragdoll.startNpc) {
       window.Ragdoll.startNpc(npcStaggerDirX, npcStaggerDirZ, npcStaggerPower, carryX, carryZ, npcStaggerId);

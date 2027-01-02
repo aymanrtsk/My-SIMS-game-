@@ -25,6 +25,9 @@
     return !!getNpcEntry(id);
   }
   function npcRootById(id) {
+    if (window.NPCSystem && window.NPCSystem.get && window.NPCSystem.get(id)) {
+      return window.NPCSystem.get(id).root;
+    }
     if (id === 3) return npc3;
     if (id === 2) return npc2;
     return npc;
@@ -331,7 +334,10 @@
   function buildNpcRd(id) {
     let rd;
     try {
-      if (id === 3) {
+      const sysNpc = (window.NPCSystem && window.NPCSystem.get) ? window.NPCSystem.get(id) : null;
+      if (sysNpc) {
+        rd = buildRd(sysNpc.root, sysNpc.ragdollScale, sysNpc.groups(), BONE_DEFS, SHARED_JOINTS, 1, sysNpc.legScale);
+      } else if (id === 3) {
         rd = buildRd(npc3, NPC3_SCALE, npcGroups3(), BONE_DEFS, SHARED_JOINTS, 1, (NPC3_UPLEG + NPC3_LOLEG) / 0.88);
       } else if (id === 2) {
         rd = buildRd(npc2, NPC2_SCALE, npcGroups2(), BONE_DEFS, SHARED_JOINTS, 1, (NPC2_UPLEG + NPC2_LOLEG) / NPC2_SCALE);
@@ -450,6 +456,9 @@
     return [typeof eyeL !== 'undefined' ? eyeL : null, typeof eyeR !== 'undefined' ? eyeR : null];
   }
   function npcEyes(id) {
+    if (window.NPCSystem && window.NPCSystem.get && window.NPCSystem.get(id)) {
+      return window.NPCSystem.get(id).eyes;
+    }
     if (id === 3) return [typeof npc3EyeL !== 'undefined' ? npc3EyeL : null, typeof npc3EyeR !== 'undefined' ? npc3EyeR : null];
     if (id === 2) return [typeof npc2EyeL !== 'undefined' ? npc2EyeL : null, typeof npc2EyeR !== 'undefined' ? npc2EyeR : null];
     return [typeof npcEyeL !== 'undefined' ? npcEyeL : null, typeof npcEyeR !== 'undefined' ? npcEyeR : null];
@@ -674,10 +683,13 @@
     if (interactBtn2) interactBtn2.classList.remove('show');
     const _btn3b = document.getElementById('interactBtn3');
     if (_btn3b) _btn3b.classList.remove('show');
+    if (window.NPCSystem && window.NPCSystem.buttons) {
+      for (const _sb of window.NPCSystem.buttons()) _sb.classList.remove('show');
+    }
 
     if (id === 3) { if (window.resetNpc3Skirt) window.resetNpc3Skirt(); }
     else if (id === 2) { if (window.resetNpc2Skirt) window.resetNpc2Skirt(); }
-    else { if (window.resetNpcSkirt) window.resetNpcSkirt(); }
+    else if (id === 1) { if (window.resetNpcSkirt) window.resetNpcSkirt(); }
 
     refreshActive();
   }
@@ -746,6 +758,10 @@
   }
 
   function resetNpcPose(id) {
+    if (window.NPCSystem && window.NPCSystem.get && window.NPCSystem.get(id)) {
+      window.NPCSystem.get(id).resetPose();
+      return;
+    }
     if (id === 3) {
       if (isFinite(npc3.position.x)) npc3.position.x = THREE.MathUtils.clamp(npc3.position.x, -LIMIT + 0.05, LIMIT - 0.05);
       else npc3.position.x = 0;

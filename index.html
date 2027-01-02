@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>My Room</title>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 <div id="hint">Left: move · Right: look · Two fingers right: zoom and move up/down</div>
@@ -28,13 +28,24 @@
     <div class="hp-label">Mia</div>
     <div class="hp-bar"><div id="npc3HpFill" class="hp-fill"></div></div>
   </div>
+  <div class="hp-box">
+    <div class="hp-label">Leo</div>
+    <div class="hp-bar"><div id="npc4HpFill" class="hp-fill"></div></div>
+  </div>
 </div>
 
 <button id="interactBtn">Talk to Chloe</button>
 <button id="interactBtn2">Talk to Luna</button>
 <button id="interactBtn3">Talk to Mia</button>
+<button id="interactBtn4">Talk to Leo</button>
 <button id="releaseHandBtn">Let Go</button>
+<button id="combatBtn">Combat</button>
 <button id="attackBtn">Punch</button>
+<button id="fightBtn">Fight</button>
+<div id="fightSlider">
+  <div id="fightSliderTrack"></div>
+  <div id="fightSliderKnob"></div>
+</div>
 <button id="getUpBtn">Get Up</button>
 
 <div id="npcPanel">
@@ -108,22 +119,23 @@
 
 <script src="01-room.js?v=243"></script>
 <script src="02-utils.js?v=243"></script>
-<script src="03-player.js?v=243"></script>
+<script src="03-player.js?v=244"></script>
 <script src="04-npc.js?v=243"></script>
 <script src="04-npc2.js?v=243"></script>
 <script src="04-npc3.js?v=243"></script>
 <script src="05-sims.js?v=243"></script>
 <script src="05-npc2-sims.js?v=243"></script>
 <script src="05-npc3-sims.js?v=243"></script>
-<script src="06-state.js?v=243"></script>
-<script src="07-controls.js?v=243"></script>
-<script src="08-attack.js?v=243"></script>
-<script src="09-health.js?v=243"></script>
+<script src="06-state.js?v=244"></script>
+<script src="07-controls.js?v=255"></script>
+<script src="08-attack.js?v=251"></script>
+<script src="09-health.js?v=244"></script>
 <script src="10-interactions.js?v=243"></script>
 <script src="11-minigame.js?v=243"></script>
-<script src="12-ragdoll.js?v=243"></script>
+<script src="12-ragdoll.js?v=244"></script>
 <script src="12b-bump-balance.js?v=243"></script>
-<script src="13-animate.js?v=243"></script>
-<script src="14-customize.js?v=243"></script>
+<script src="13-animate.js?v=283"></script>
+<script src="15-npc-system.js?v=28"></script>
+<script src="14-customize.js?v=244"></script>
 </body>
 </html>

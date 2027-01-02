@@ -338,6 +338,9 @@ if (interactBtn3) {
   });
 }
 
+// System NPCs (15-npc-system.js) make their own interact button in the NPC system.
+// One button for each new NPC: interactBtn<id>.
+
 if (releaseHandBtn) {
   releaseHandBtn.addEventListener('pointerdown', stopUIEvent);
   releaseHandBtn.addEventListener('click', (e) => {
@@ -395,7 +398,12 @@ if (talkBtn) {
   talkBtn.addEventListener('click', (e) => {
     e.stopPropagation();
     if (typeof startPlayerTalk === 'function') startPlayerTalk();
-    if (activeNpc === 3) {
+    if (window.NPCSystem && window.NPCSystem.get && window.NPCSystem.get(activeNpc)) {
+      const sysNpc = window.NPCSystem.get(activeNpc);
+      const lines = sysNpc.cfg.lines || ['Hi!'];
+      if (npcDialogue) npcDialogue.textContent = lines[Math.floor(Math.random() * lines.length)];
+      sysNpc.talkAnim = 1.0;
+    } else if (activeNpc === 3) {
       const miaLines = [
         "Um... hi. I'm Mia.",
         "Your room is really big.",
@@ -426,7 +434,7 @@ if (hugBtn) {
   hugBtn.addEventListener('click', (e) => {
     e.stopPropagation();
     if (activeNpc !== 1) {
-      const nm = activeNpc === 3 ? 'Mia' : 'Luna';
+      const nm = activeNpc === 3 ? 'Mia' : (activeNpc === 2 ? 'Luna' : (activeNpc === 4 ? 'Leo' : 'Chloe'));
       if (npcDialogue) npcDialogue.textContent = nm + " smiles and waves. (Hug with " + nm + " coming soon.)";
       activeNpcTalk();
       return;
@@ -439,6 +447,12 @@ if (backHugBtn) {
   backHugBtn.addEventListener('pointerdown', stopUIEvent);
   backHugBtn.addEventListener('click', (e) => {
     e.stopPropagation();
+    if (window.NPCSystem && window.NPCSystem.get && window.NPCSystem.get(activeNpc) && activeNpc !== 1 && activeNpc !== 2 && activeNpc !== 3) {
+      const sysNpc = window.NPCSystem.get(activeNpc);
+      if (npcDialogue) npcDialogue.textContent = sysNpc.name + " smiles. (Sync with " + sysNpc.name + " coming soon.)";
+      activeNpcTalk();
+      return;
+    }
     if (npcPanel) npcPanel.classList.remove('open');
     npcPanelOpen = false;
     if (wohoMenu) wohoMenu.classList.add('open');
@@ -450,7 +464,7 @@ if (holdHandsBtn) {
   holdHandsBtn.addEventListener('click', (e) => {
     e.stopPropagation();
     if (activeNpc !== 1) {
-      const nm = activeNpc === 3 ? 'Mia' : 'Luna';
+      const nm = activeNpc === 3 ? 'Mia' : (activeNpc === 2 ? 'Luna' : (activeNpc === 4 ? 'Leo' : 'Chloe'));
       if (npcDialogue) npcDialogue.textContent = nm + " reaches for your hand. (Hold hands with " + nm + " coming soon.)";
       activeNpcTalk();
       return;
@@ -463,7 +477,17 @@ if (followBtn) {
   followBtn.addEventListener('pointerdown', stopUIEvent);
   followBtn.addEventListener('click', (e) => {
     e.stopPropagation();
-    if (activeNpc === 3) {
+    if (window.NPCSystem && window.NPCSystem.get && window.NPCSystem.get(activeNpc) && activeNpc !== 1 && activeNpc !== 2 && activeNpc !== 3) {
+      const sysNpc = window.NPCSystem.get(activeNpc);
+      sysNpc.following = !sysNpc.following;
+      followBtn.textContent = sysNpc.following ? 'Stay here' : 'Follow me';
+      if (npcDialogue) {
+        npcDialogue.textContent = sysNpc.following
+          ? "Okay! I'll follow you around."
+          : "Okay, I'll wait right here.";
+      }
+      sysNpc.talkAnim = 1.0;
+    } else if (activeNpc === 3) {
       npc3Following = !npc3Following;
       followBtn.textContent = npc3Following ? 'Stay here' : 'Follow me';
       if (npcDialogue) {
@@ -543,7 +567,122 @@ let camFocusY = 1.02;
 const camLook = new THREE.Vector3(0, camFocusY, 0);
 const camLookTarget = new THREE.Vector3();
 
+// ============ COMBAT MODE CAMERA ============
+// Combat mode: third-person camera behind the player's back, moved a little
+// to the right so the player sits left of center in the view.
+let combatMode = false;
+const COMBAT_SIDE = 0.34;      // how far the camera moves to the right
+const COMBAT_BACK = 2.10;      // how far the camera stands behind the player
+const COMBAT_LOOK_AHEAD = 1.60; // look point ahead of the player
+const COMBAT_LOOK_HEIGHT = 1.20;
+const COMBAT_PITCH_MIN = 0.05;
+const COMBAT_PITCH_MAX = 1.15;
+const COMBAT_PITCH_START = 0.22;
+const COMBAT_FOV = 68; // wider view in combat mode
+let combatFovOn = false;
+const _combatPos = new THREE.Vector3();
+const _combatLook = new THREE.Vector3();
+const _combatPosCur = new THREE.Vector3();
+const _combatLookCur = new THREE.Vector3();
+let combatCamInit = false;
+let combatCamLast = performance.now();
+// Smooth player turn in combat mode.
+let combatYaw = 0;            // current player yaw in combat mode
+let combatYawLast = performance.now();
+let combatTurnRate = 0;       // radians per second, for the turn animation
+const COMBAT_TURN_MAX = 4.6;  // fastest turn speed, radians per second
+
+function placeCombatCamera() {
+  const now = performance.now();
+  const dt = Math.min((now - combatCamLast) / 1000, 0.05);
+  combatCamLast = now;
+
+  // camYaw is the look direction. The player always faces that direction.
+  const fwdX = -Math.sin(camYaw);
+  const fwdZ = -Math.cos(camYaw);
+  const rgtX = -fwdZ;
+  const rgtZ = fwdX;
+  const cp = Math.cos(camPitch);
+  const sp = Math.sin(camPitch);
+  const lookY = player.position.y + COMBAT_LOOK_HEIGHT;
+  _combatPos.set(
+    player.position.x - fwdX * cp * COMBAT_BACK + rgtX * COMBAT_SIDE,
+    lookY + sp * COMBAT_BACK,
+    player.position.z - fwdZ * cp * COMBAT_BACK + rgtZ * COMBAT_SIDE
+  );
+  _combatLook.set(
+    player.position.x + fwdX * COMBAT_LOOK_AHEAD + rgtX * COMBAT_SIDE,
+    lookY,
+    player.position.z + fwdZ * COMBAT_LOOK_AHEAD + rgtZ * COMBAT_SIDE
+  );
+  // Punch kick: the camera pushes a little forward and down, then returns.
+  const kick = (typeof cmbPunchKick !== 'undefined') ? cmbPunchKick : 0;
+  _combatPos.x += fwdX * 0.20 * kick;
+  _combatPos.z += fwdZ * 0.20 * kick;
+  _combatPos.y -= 0.035 * kick;
+  if (!combatCamInit) {
+    _combatPosCur.copy(_combatPos);
+    _combatLookCur.copy(_combatLook);
+    combatCamInit = true;
+  } else {
+    const k = 1 - Math.exp(-dt * 10);
+    _combatPosCur.lerp(_combatPos, k);
+    _combatLookCur.lerp(_combatLook, k);
+  }
+  camera.position.copy(_combatPosCur);
+  camera.lookAt(_combatLookCur);
+}
+
 function placeCamera() {
+  if (combatMode) {
+    if (wasFirstPerson) {
+      wasFirstPerson = false;
+      fpZoom = 0;
+      fpZoomHold = false;
+      fpWheelHold = 0;
+      camera.fov = 55;
+      camera.updateProjectionMatrix();
+    }
+    const kickFov = (typeof cmbPunchKick !== 'undefined') ? cmbPunchKick : 0;
+    const fovT = COMBAT_FOV + 4.5 * kickFov;
+    if (!combatFovOn || Math.abs(camera.fov - fovT) > 0.01) {
+      combatFovOn = true;
+      camera.fov = fovT;
+      camera.updateProjectionMatrix();
+    }
+    firstPersonMode = false;
+    if (typeof headGroup !== 'undefined') headGroup.visible = true;
+    if (typeof neckGroup !== 'undefined') neckGroup.visible = true;
+    // The player turns smoothly to face the camera's look direction.
+    const yawNow = performance.now();
+    const yawDt = Math.min((yawNow - combatYawLast) / 1000, 0.05);
+    combatYawLast = yawNow;
+    if (!combatCamInit) {
+      combatYaw = player.rotation.y;
+      combatTurnRate = 0;
+    } else if (yawDt > 0.0001) {
+      const targetYaw = camYaw + Math.PI;
+      let diff = targetYaw - combatYaw;
+      diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+      const k = 1 - Math.exp(-yawDt * 6);
+      let step = diff * k;
+      const maxStep = COMBAT_TURN_MAX * yawDt;
+      if (step > maxStep) step = maxStep;
+      else if (step < -maxStep) step = -maxStep;
+      combatYaw += step;
+      combatTurnRate += (step / yawDt - combatTurnRate) * (1 - Math.exp(-yawDt * 14));
+    }
+    player.rotation.y = combatYaw;
+    camLook.set(player.position.x, camFocusY, player.position.z);
+    placeCombatCamera();
+    return;
+  }
+  combatCamInit = false;
+  if (combatFovOn) {
+    combatFovOn = false;
+    camera.fov = 55;
+    camera.updateProjectionMatrix();
+  }
   const firstPerson = (zoomFactor <= MIN_ZOOM + 0.001);
   if (firstPerson && !wasFirstPerson) {
     // In third person, camYaw points from the player to the camera, so the
@@ -729,11 +868,9 @@ el.addEventListener('pointermove', (e) => {
       lookLastY = e.clientY;
       camYaw -= dx * LOOK_SENS_YAW;
       const pitchDelta = firstPersonMode ? -dy * LOOK_SENS_PITCH : dy * LOOK_SENS_PITCH;
-      camPitch = THREE.MathUtils.clamp(
-        camPitch + pitchDelta,
-        firstPersonMode ? FP_PITCH_MIN : PITCH_MIN,
-        firstPersonMode ? FP_PITCH_MAX : PITCH_MAX
-      );
+      const pMin = combatMode ? COMBAT_PITCH_MIN : (firstPersonMode ? FP_PITCH_MIN : PITCH_MIN);
+      const pMax = combatMode ? COMBAT_PITCH_MAX : (firstPersonMode ? FP_PITCH_MAX : PITCH_MAX);
+      camPitch = THREE.MathUtils.clamp(camPitch + pitchDelta, pMin, pMax);
     }
   } else if (rightPointers.size === 2) {
     const d = rightPairDistance();
