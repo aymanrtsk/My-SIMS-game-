@@ -279,6 +279,13 @@ function hipNearestNpcDist() {
     const d = Math.hypot(g.position.x - player.position.x, g.position.z - player.position.z);
     if (d < best) best = d;
   }
+  // System NPCs (15-npc-system.js).
+  if (window.NPCSystem && window.NPCSystem.roots) {
+    for (const g of window.NPCSystem.roots()) {
+      const d = Math.hypot(g.position.x - player.position.x, g.position.z - player.position.z);
+      if (d < best) best = d;
+    }
+  }
   return best;
 }
 

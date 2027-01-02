@@ -97,6 +97,28 @@ const NPC_MATS = {
   mia: { top: npc3TopMat, tights: npc3TightsMat, waist: npc3WaistMat, shoe: npc3ShoeMat, sole: npc3SoleMat }
 };
 
+// ---- System NPCs (15-npc-system.js): every one joins the Style menu ----
+if (window.NPCSystem && window.NPCSystem.list) {
+  for (const sysNpc of window.NPCSystem.list) {
+    const sk = sysNpc.key;
+    if (!CUSTOM_TARGETS.some((t) => t.id === sk)) CUSTOM_TARGETS.push({ id: sk, label: sysNpc.name });
+    NPC_CUSTOM[sk] = {
+      part: 'top',
+      eyes: 'half',
+      items: { jacket: 0, top: 0, bottom: 0, shoes: 0 },
+      colors: {
+        head: sysNpc.eyeColor || '#5a3a1e',
+        jacket: '#323640',
+        top: hexOf(sysNpc.mats.top),
+        bottom: hexOf(sysNpc.mats.tights),
+        shoes: hexOf(sysNpc.mats.shoe)
+      },
+      removed: { head: false, jacket: true, top: false, bottom: false, shoes: false }
+    };
+    NPC_MATS[sk] = sysNpc.mats;
+  }
+}
+
 const SHIRT_ROUGH = 0.88;
 const PANTS_ROUGH = 0.92;
 const SHOE_ROUGH = 0.55;
@@ -217,6 +239,10 @@ function applyEyesFor(targetId) {
   if (targetId === 'chloe') { st = NPC_CUSTOM.chloe; eyes = [npcEyeL, npcEyeR]; brows = [npcBrowL, npcBrowR]; }
   else if (targetId === 'luna') { st = NPC_CUSTOM.luna; eyes = [npc2EyeL, npc2EyeR]; brows = [npc2BrowL, npc2BrowR]; }
   else if (targetId === 'mia') { st = NPC_CUSTOM.mia; eyes = [npc3EyeL, npc3EyeR]; brows = [npc3BrowL, npc3BrowR]; }
+  if (!st && window.NPCSystem && window.NPCSystem.list) {
+    const sysNpc = window.NPCSystem.list.find((s) => s.key === targetId);
+    if (sysNpc) { st = NPC_CUSTOM[targetId]; eyes = sysNpc.eyes; brows = sysNpc.brows; }
+  }
   if (!st || !eyes) return;
   const color = st.colors.head || '#8f8f8f';
   const ring = darkenHex(color, 0.72);
@@ -390,7 +416,13 @@ function customTargetObj() {
     case 'chloe': return npc;
     case 'luna': return npc2;
     case 'mia': return npc3;
-    default: return player;
+    default: {
+      if (window.NPCSystem && window.NPCSystem.list) {
+        const sysNpc = window.NPCSystem.list.find((s) => s.key === PLAYER_CUSTOM.target);
+        if (sysNpc) return sysNpc.root;
+      }
+      return player;
+    }
   }
 }
 
@@ -470,5 +502,11 @@ applyEyesFor('player');
 applyEyesFor('chloe');
 applyEyesFor('luna');
 applyEyesFor('mia');
+if (window.NPCSystem && window.NPCSystem.list) {
+  for (const sysNpc of window.NPCSystem.list) {
+    applyNpcCustom(sysNpc.key);
+    applyEyesFor(sysNpc.key);
+  }
+}
 window.PlayerCustomize = PLAYER_CUSTOM;
 window.NpcCustomize = NPC_CUSTOM;

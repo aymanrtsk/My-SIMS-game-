@@ -75,6 +75,7 @@ let talkIdx = 0;
 // ---- Active NPC helpers (1 = Chloe, 2 = Luna, 3 = Mia) ----
 function activeNpcPick(part) {
   const id = (typeof activeNpc !== 'undefined') ? activeNpc : 1;
+  if (window.NPCSystem && window.NPCSystem.get && window.NPCSystem.get(id)) return window.NPCSystem.pick(id, part);
   if (id === 3) {
     switch (part) {
       case undefined: return npc3;
@@ -119,6 +120,7 @@ function activeNpcPick(part) {
 
 function activeNpcVelZero() {
   const id = (typeof activeNpc !== 'undefined') ? activeNpc : 1;
+  if (window.NPCSystem && window.NPCSystem.velZero && window.NPCSystem.get(id)) { window.NPCSystem.velZero(id); return; }
   if (id === 3) { npc3VelX = 0; npc3VelZ = 0; }
   else if (id === 2) { npc2VelX = 0; npc2VelZ = 0; }
   else { npcVelX = 0; npcVelZ = 0; }
@@ -127,6 +129,7 @@ function activeNpcVelZero() {
 function activeNpcTalk() {
   if (typeof startPlayerTalk === 'function') startPlayerTalk();
   const id = (typeof activeNpc !== 'undefined') ? activeNpc : 1;
+  if (window.NPCSystem && window.NPCSystem.talk && window.NPCSystem.get(id)) { window.NPCSystem.talk(id); return; }
   if (id === 3) { if (typeof npc3TalkAnim !== 'undefined') npc3TalkAnim = 1.0; }
   else if (id === 2) { if (typeof npc2TalkAnim !== 'undefined') npc2TalkAnim = 1.0; }
   else npcTalkAnim = 1.0;
